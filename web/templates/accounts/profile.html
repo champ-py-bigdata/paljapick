@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}내 프로필{% endblock %}
+
+{% block content %}
+  <h1>내 프로필</h1>
+
+  <p>아이디: {{ request.user.username }}</p>
+  <p>이메일: {{ request.user.email|default:"-" }}</p>
+
+  <div style="margin-top:16px; display:flex; gap:12px;">
+    <a class="btn" href="{% url 'logout' %}">로그아웃</a>
+    <a class="btn" href="/reading/new">사주 먼저 보기</a>
+    <a class="btn" href="/reading/mine">내 사주 보기</a>
+    <a class="btn" href="/my-sessions">내 상담 보기</a>
+  </div>
+{% endblock %}

@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8" />
+<h1>팔자픽 시연</h1>
+<button id="go">테스트 시작</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+function log(...a){ out.textContent += a.join(' ') + '\n'; }
+
+async function go() {
+  try {
+    // 1) 카테고리
+    const cat = await (await fetch("/api/categories")).json();
+    log("카테고리:", JSON.stringify(cat, null, 2));
+
+    // 2) 세션 생성
+    const cs = await (await fetch("/api/session", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({category_key:"LOVE"})
+    })).json();
+    const sid = cs.session_id;
+    log("세션:", sid);
+
+    // 3) 채팅 1턴
+    const r1 = await (await fetch(`/api/session/${sid}/messages`, {
+      method:"POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({message:"요즘 연애가 고민이에요. 제가 어떤 점을 유의하면 좋을까요?"})
+    })).json();
+    log("AI:", r1.reply);
+  } catch (e) {
+    log("에러:", e);
+  }
+}
+document.getElementById('go').addEventListener('click', go);
+</script>

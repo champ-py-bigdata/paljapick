@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}팔자픽{% endblock %}</title>
+
+  <!-- 공통 CSS: 단일 스타일 -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <main class="container">
+    {# 기존 content 블록 유지 + 디자인 호환 body 블록 추가 #}
+    {% block content %}
+      {% block body %}{% endblock %}
+    {% endblock %}
+  </main>
+
+  {# 공통 스크립트(있으면 사용) #}
+  {# <script src="{% static 'js/app.js' %}"></script> #}
+
+  {% block extra_js %}{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

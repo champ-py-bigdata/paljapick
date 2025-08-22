@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}로그인{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- 배경 -->
+  <img src="{% static 'img/background_full.png' %}" alt="배경" class="background">
+
+  <!-- 로고(홈으로) -->
+  <a href="{% url 'home' %}">
+    <img src="{% static 'img/paljapick_Logo.png' %}" alt="로고" class="button logo">
+  </a>
+
+  <!-- 회원가입 버튼 -->
+  <a href="{% url 'signup' %}">
+    <img src="{% static 'img/login_signup.png' %}" alt="회원가입" class="button login_signup">
+  </a>
+
+  <!-- 장식/라벨 UI -->
+  <img src="{% static 'img/login.png' %}" alt="로그인" class="ui login_login">
+  <img src="{% static 'img/welcome.png' %}" alt="환영합니다" class="ui login_welcome">
+  <img src="{% static 'img/email.png' %}" alt="이메일" class="ui login_label-email">
+  <img src="{% static 'img/password.png' %}" alt="비밀번호" class="ui login_label-password">
+  <img src="{% static 'img/paljafriend_bubble.png' %}" alt="팔자친구 말풍선" class="ui paljafriend_bubble">
+
+  <!-- 메시지 표시 -->
+  {% if messages %}
+    <div class="login-messages" style="position:absolute; top:46vh; left:52vw; transform:translate(-50%,-50%); z-index:5;">
+      <ul class="messages">
+        {% for m in messages %}
+          <li>{{ m }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <!-- 로그인 폼 -->
+  <form
+    action="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}"
+    method="post"
+    autocomplete="on"
+  >
+    {% csrf_token %}
+
+    <!-- 아이디(또는 이메일) -->
+    <input
+      id="id_username"
+      name="username"
+      class="login_input-email"
+      type="text"  <!-- 이메일을 강제하지 않음: username일 수도 있으므로 -->
+      placeholder="아이디(또는 이메일)"
+      autocomplete="username"
+      required
+      aria-label="아이디"
+    />
+
+    <!-- 비밀번호 -->
+    <input
+      id="id_password"
+      name="password"
+      class="login_input-password"
+      type="password"
+      placeholder="비밀번호"
+      autocomplete="current-password"
+      required
+      aria-label="비밀번호"
+    />
+
+    <!-- 제출 버튼 -->
+    <button type="submit" class="button login_arrow" aria-label="로그인">
+      <img src="{% static 'img/arrow.png' %}" alt="로그인">
+    </button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}팔자픽 - 카테고리{% endblock %}
+
+{# 선택: 기본 스타일이 없다면 최소 그리드 스타일 제공(있으면 무시됨) #}
+{% block extra_css %}
+<style>
+  .container{max-width:960px;margin:24px auto;padding:0 16px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;}
+  .cat-card{
+    display:flex;flex-direction:column;gap:6px;align-items:flex-start;
+    padding:14px;border:2px solid #ddd;border-radius:12px;background:#fff;cursor:pointer;
+    transition:transform .08s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .cat-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.06);}
+  .cat-icon{font-size:22px;opacity:.9}
+  .cat-label{font-weight:700}
+  .cat-tags{font-size:12px;opacity:.75}
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="container">
+  <h1>상담 카테고리 선택</h1>
+  <p style="opacity:.8;margin:8px 0 20px">원하는 카테고리를 선택하면 새 상담 세션이 생성됩니다.</p>
+  <div id="cats" class="grid" aria-live="polite"></div>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(async function() {
+  const wrap = document.getElementById("cats");
+
+  function setEmpty(msg){
+    wrap.innerHTML = `<div style="opacity:.7">${msg}</div>`;
+  }
+
+  function card(cat) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cat-card";
+    if (cat.color) btn.style.borderColor = cat.color;
+
+    btn.innerHTML = `
+      <div class="cat-icon">${cat.icon || "🔮"}</div>
+      <div class="cat-label">${cat.label || cat.key}</div>
+      ${Array.isArray(cat.tags) && cat.tags.length
+        ? `<div class="cat-tags">${cat.tags.slice(0,3).join(" · ")}</div>`
+        : ``}
+    `;
+
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/session", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ category_key: cat.key })
+        });
+        if (!r.ok) throw new Error("create_session failed");
+        const d = await r.json();
+        if (d.session_id) location.href = `/chat/${d.session_id}`;
+        else throw new Error("no session_id");
+      } catch(e) {
+        console.error(e);
+        btn.disabled = false;
+        alert("세션 생성에 실패했습니다. 다시 시도해주세요.");
+      }
+    };
+    return btn;
+  }
+
+  try {
+    setEmpty("불러오는 중…");
+    const r = await fetch("/api/categories");
+    if (!r.ok) throw new Error("categories fetch failed");
+    const d = await r.json();
+    const cats = d.categories || [];
+    if (!cats.length) return setEmpty("활성화된 카테고리가 없습니다. 관리자에게 문의하세요.");
+
+    wrap.innerHTML = "";
+    cats.forEach(c => wrap.appendChild(card(c)));
+  } catch (e) {
+    console.error(e);
+    setEmpty("카테고리를 불러오지 못했습니다.");
+  }
+})();
+</script>
+{% endblock %}

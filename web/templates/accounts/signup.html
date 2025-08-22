@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}팔자픽 : 회원가입{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- 배경 -->
+  <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
+
+  <!-- 로고(홈으로) -->
+  <a href="{% url 'home' %}">
+    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="로고">
+  </a>
+
+  <!-- 라벨/장식 (이미지 파일이 없으면 제거해도 됩니다) -->
+  <img class="ui signup_signup"        src="{% static 'img/signup.png' %}"               alt="회원가입">
+  <img class="ui signup_saju-info"     src="{% static 'img/signup_saju-info.png' %}"     alt="사주 정보">
+  <img class="ui signup_name"          src="{% static 'img/signup_name.png' %}"          alt="아이디">
+  <img class="ui signup_email"         src="{% static 'img/email.png' %}"                alt="이메일">
+  <img class="ui signup_password"      src="{% static 'img/password.png' %}"             alt="비밀번호">
+  <img class="ui signup_login-info"    src="{% static 'img/signup_login-info.png' %}"    alt="로그인 정보">
+  <img class="ui login_bubble"         src="{% static 'img/login_bubble.png' %}"         alt="로그인하러 가기">
+
+  <!-- 안내/에러 메시지 -->
+  {% if messages %}
+    <div class="signup-messages" style="position:absolute; top:46vh; left:52vw; transform:translate(-50%,-50%); z-index:5;">
+      <ul class="messages">
+        {% for m in messages %}
+          <li>{{ m }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <!-- 회원가입 폼: signup_view가 기대하는 name들(username/email/password/password2) -->
+  <form action="{% url 'signup' %}" method="post" autocomplete="on">
+    {% csrf_token %}
+
+    <!-- 아이디 -->
+    <label class="sr-only" for="id_username">아이디</label>
+    <input
+      id="id_username"
+      name="username"
+      class="signup_input-name"
+      type="text"
+      placeholder="아이디"
+      autocomplete="username"
+      required
+      aria-label="아이디"
+    />
+
+    <!-- 이메일(선택) -->
+    <label class="sr-only" for="id_email">이메일</label>
+    <input
+      id="id_email"
+      name="email"
+      class="signup_input-email"
+      type="email"
+      placeholder="example@mail.com"
+      autocomplete="email"
+      aria-label="이메일"
+    />
+
+    <!-- 비밀번호 -->
+    <label class="sr-only" for="id_password">비밀번호</label>
+    <input
+      id="id_password"
+      name="password"
+      class="signup_input-password"
+      type="password"
+      placeholder="비밀번호"
+      autocomplete="new-password"
+      required
+      aria-label="비밀번호"
+    />
+
+    <!-- 비밀번호 확인 -->
+    <label class="sr-only" for="id_password2">비밀번호 확인</label>
+    <input
+      id="id_password2"
+      name="password2"
+      class="signup_input-password"
+      type="password"
+      placeholder="비밀번호 확인"
+      autocomplete="new-password"
+      required
+      aria-label="비밀번호 확인"
+      style="top: calc( var(--signup-password-top, 72vh) + 56px );"
+    />
+
+    <!-- 제출 버튼 -->
+    <button type="submit" class="button signup_arrow" aria-label="회원가입">
+      <img src="{% static 'img/arrow.png' %}" alt="가입하기">
+    </button>
+  </form>
+
+  <!-- 로그인 바로가기 -->
+  <a href="{% url 'login' %}" class="button" style="position:absolute; right:4vw; bottom:4vh;">로그인</a>
+</div>
+{% endblock %}

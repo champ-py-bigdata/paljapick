@@ -1,0 +1,55 @@
+{# web/templates/my_sessions.html #}
+{% extends "base.html" %}
+{% block title %}팔자픽 - 내 세션{% endblock %}
+
+{% block content %}
+<main class="container">
+  <h1>최근 상담 세션</h1>
+  <table class="table" id="tbl">
+    <thead>
+      <tr>
+        <th>카테고리</th>
+        <th>상태</th>
+        <th>시작</th>
+        <th>종료</th>
+        <th>액션</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(async function(){
+  const tbody = document.querySelector("#tbl tbody");
+  function row(s) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${s.category_label || "일반"}</td>
+      <td>${s.status}</td>
+      <td>${s.started_at || "-"}</td>
+      <td>${s.ended_at || "-"}</td>
+      <td>
+        <a href="/chat/${s.id}">열기</a>
+        &nbsp;|&nbsp;
+        <a href="/api/debug/session/${s.id}/txt" target="_blank">TXT</a>
+        &nbsp;|&nbsp;
+        <a href="/api/debug/session/${s.id}/csv" target="_blank">CSV</a>
+      </td>
+    `;
+    return tr;
+  }
+
+  try {
+    const r = await fetch("/api/sessions");
+    const d = await r.json();
+    (d.sessions || []).forEach(s => tbody.appendChild(row(s)));
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5">불러오기 실패</td></tr>`;
+    console.error(e);
+  }
+})();
+</script>
+{% endblock %}

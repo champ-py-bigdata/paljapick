@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}팔자픽 : 사주팔자{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- 배경 -->
+  <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
+
+  <!-- 로고(홈으로) -->
+  <a href="{% url 'home' %}">
+    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="홈">
+  </a>
+
+  <!-- 장식/테이블 이미지 -->
+  <img class="ui saju_profile" src="{% static 'img/saju_profile.png' %}" alt="프로필 장식">
+  <img class="ui saju_table2"  src="{% static 'img/saju_table2.png' %}"  alt="오행/십성 표">
+  <img class="ui saju_table_label2"  src="{% static 'img/table1_name.png' %}"  alt="사주팔자 만세력">
+
+  <!-- 이전 표(만세력)로 이동 -->
+  <a href="/reading/{{ reading.id }}?v=1" class="button saju_arrow2" aria-label="사주팔자 만세력 확인하기">
+    <img src="{% static 'img/arrow.png' %}" alt="화살표">
+  </a>
+
+  <!-- 팔자친구로 이동(선택) -->
+  <a href="/categories" class="btn" style="position:absolute; right:2rem; bottom:2rem;">팔자친구로 이동</a>
+</div>
+{% endblock %}
