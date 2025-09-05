@@ -44,3 +44,4 @@ body_*.json
 msgs.json
 end_headers.txt
 end.json
+!.env.example
