@@ -1,29 +1,328 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "base.html" %}{% load static %}
+{% block title %}팔자픽: 내 사주 보기{% endblock %}
 
-{% block title %}팔자픽 : 내 사주팔자 보러가기{% endblock %}
+{% block extra_css %}
+<style>
+/* ===== 공통 ===== */
+.saju-canvas{ position:relative; overflow:visible; }
+.background{
+  position:fixed; inset:0; width:100%; height:100%;
+  object-fit:cover; z-index:-1; pointer-events:none;
+}
 
-{% block content %}
-<div class="container">
+/* 우상단 기와+큰종(합성본) — 이미지는 클릭 막음 */
+.saju-bg{
+  position:absolute; top:0; right:0;
+  width:28vw; max-width:440px;
+  transform:none !important; z-index:1;
+  pointer-events:none;
+}
+
+/* 종 핫스팟(투명 버튼) — 이 영역만 클릭 */
+.bell-hotspot{
+  position:absolute; z-index:2;
+  right:8.9vw; top:22.6vh;           /* 필요 시 0.1~0.2 단위로 미세조정 */
+  width:5.6vw; height:10.8vh;        /* 종 영역 */
+  display:block; cursor:pointer;
+  /* 디버그 가이드(잠깐 켜서 위치 맞추기)
+  outline:2px dashed rgba(0,0,0,.15);
+  background:rgba(255,0,0,.03);
+  */
+}
+.bell-hotspot:focus-visible{ outline:3px solid #eb2929; outline-offset:3px; border-radius:10px; }
+
+/* ===== 페이지 레이아웃 ===== */
+.page{
+  position:relative;
+  display:flex; flex-direction:column; align-items:stretch; /* ← 왼쪽 정렬 */
+  gap:3.2vh;
+  padding:14.8vh 6vw 8vh;                      /* 더 위에서 시작(100% 배율에서 표 다 보이게) */
+}
+
+/* 타이틀(좌측) */
+.saju-title-wrap{
+  display:flex; align-items:center; gap:0.8vw;
+  align-self:flex-start;
+  margin-left:6vw;                             /* 배경 좌측 여백에 맞춤 */
+}
+.saju-title-wrap .arrow{ width:6vw; max-width:100px; height:auto; display:block; }
+.saju-title{
+  font-family:'YoonDokrip', system-ui, "Apple SD Gothic Neo", "Segoe UI", Roboto, Arial;
+  font-weight:900; color:#1e1a19; letter-spacing:.02em;
+  font-size:clamp(20px, 1.8vw, 30px);
+}
+
+/* ===== 도넛+표 묶음: ‘표 중앙선’ 기준으로 도넛 정렬 ===== */
+.columns{
+  display:flex; justify-content:center; align-items:flex-start;
+  gap:8vw; width:100%;
+  margin-top:-4.2vh;                           /* 세트 전체를 더 위로 */
+}
+
+/* 각 세트(도넛+표)를 grid로 쌓아 같은 중앙선에 고정 */
+.col{
+  display:grid;
+  grid-template-rows:auto auto;
+  justify-items:center;                        /* 도넛도 표도 같은 중앙선 */
+  align-items:start;
+  row-gap:1.2vh;                               /* 도넛-표 간격 좁힘 */
+  width:min(520px, 34vw);
+}
+
+/* 도넛: 살짝 축소해서 위로 더 붙은 느낌 & 100%에서 표 전부 보장 */
+.chart-box{
+  width:min(220px, 16.5vw);
+  height:min(220px, 16.5vw);
+}
+
+/* 표 카드(제목/표 한 덩어리) */
+.table-card{
+  width:100%;
+  margin:0 auto;
+  background:#fff;
+  border:1px solid #e6d8b6;
+  border-radius:12px;
+  box-shadow:0 6px 18px rgba(0,0,0,.06);
+  overflow:hidden;
+}
+
+/* 제목을 카드(하얀 표) 기준 ‘정중앙’으로 — grid로 정확 정렬 */
+.table-title{
+  background:#f6e8c8;
+  border-bottom:1px solid #d4c39d;
+  padding:10px 12px;
+  display:grid; place-items:center;            /* 가로세로 정확 중앙 */
+  width:100%;                                  /* 카드 너비 = 하얀 표 너비 */
+  text-align:center; font-weight:900;
+  font-family:'YoonDokrip', system-ui, "Apple SD Gothic Neo", "Segoe UI", Roboto, Arial;
+  transform: translateX(var(--title-nudge, 0%)); /* ↓ 눈보정 변수 */
+}
+
+.styled-table{ width:100%; border-collapse:collapse; background:#fff; }
+.styled-table td{
+  border-top:1px solid #d4c39d;
+  padding:10px 12px;
+  text-align:center; vertical-align:middle;
+  font-family:'YoonDokrip', system-ui, "Apple SD Gothic Neo", "Segoe UI", Roboto, Arial;
+}
+.styled-table tr:first-child td{ border-top:none; }
+.styled-table td:first-child{ width:40%; font-weight:800; }
+
+/* 오행 컬러 + 도넛/제목 시각 보정 */
+:root{
+  --elem-wood:#00b386; --elem-fire:#ff6b6b;
+  --elem-earth:#f0b44d; --elem-metal:#9aa3ad; --elem-water:#3fa9f5;
+
+  /* (옵션) 눈보정: 표 첫/둘째 열 비율로 살짝 치우쳐 보일 때 */
+  --donut-nudge-left:  -1.5%;  /* 왼쪽 도넛을 표 중심에서 왼쪽으로 */
+  --donut-nudge-right:  1.0%;  /* 오른쪽 도넛을 표 중심에서 오른쪽으로 */
+  --title-nudge-left:  -0.5%;  /* 왼쪽 표 제목 살짝 왼쪽/오른쪽 이동 */
+  --title-nudge-right:  0.5%;
+}
+.tr-elem-목 td:first-child{ color:var(--elem-wood); }
+.tr-elem-화 td:first-child{ color:var(--elem-fire); }
+.tr-elem-토 td:first-child{ color:var(--elem-earth); }
+.tr-elem-금 td:first-child{ color:var(--elem-metal); }
+.tr-elem-수 td:first-child{ color:var(--elem-water); }
+
+.col-left  .chart-box{ transform:translateX(var(--donut-nudge-left)); }
+.col-right .chart-box{ transform:translateX(var(--donut-nudge-right)); }
+.col-left  .table-title{ --title-nudge: var(--title-nudge-left); }
+.col-right .table-title{ --title-nudge: var(--title-nudge-right); }
+
+/* 반응형 */
+@media (max-width:1100px){
+  .columns{ gap:6.5vw; margin-top:-3.6vh; }
+}
+@media (max-width:820px){
+  .page{ padding-top:18vh; }
+  .columns{ flex-direction:column; gap:3.6vh; }
+  .col{ width:min(640px, 88vw); }
+  .chart-box{ width:min(280px, 48vw); height:min(280px, 48vw); }
+  .bell-hotspot{ right:10.5vw; top:22.5vh; width:14vw; height:16vh; } /* 모바일 대략치 */
+  :root{
+    --donut-nudge-left:-0.5%;
+    --donut-nudge-right:0.5%;
+    --title-nudge-left:-0.2%;
+    --title-nudge-right:0.2%;
+  }
+}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="container saju-canvas">
   <!-- 배경 -->
-  <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
+  <img class="background" src="{% static 'img/background_full.png' %}?v=bg2" alt="배경">
 
-  <!-- 로고(홈으로) -->
-  <a href="{% url 'home' %}">
+  <!-- 홈 로고 -->
+  <a href="{% url 'web:home' %}">
     <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="홈">
   </a>
 
-  <!-- 장식/테이블 이미지 -->
-  <img class="ui saju_table2" src="{% static 'img/saju_table2.png' %}" alt="오행표">
-  <img class="ui saju_table3" src="{% static 'img/saju_table3.png' %}" alt="십성표">
-  <img class="ui saju_table_label2"  src="{% static 'img/table1_name.png' %}"  alt="사주팔자 만세력">
+  <!-- 우상단 기와+종(합성본) — 클릭 불가 -->
+  <img class="ui saju-bg" src="{% static 'img/saju_background_plus.png' %}?v=1" alt="기와와 종">
 
-  <!-- 이전 표(만세력)로 이동 -->
-  <a href="/reading/{{ reading.id }}?v=1" class="button flip-x saju_arrow2" aria-label="사주팔자 만세력 확인하기">
-    <img src="{% static 'img/arrow.png' %}" alt="화살표">
-  </a>
+  <!-- 종 핫스팟(투명, 이 영역만 클릭) -->
+  <!-- ✅ 네임스페이스 적용: web:categories -->
+  <a class="bell-hotspot" href="{% url 'web:categories' %}" aria-label="팔자친구 상담하기"></a>
 
-  <!-- 팔자친구로 이동(선택) -->
-  <a href="/categories" class="btn" style="position:absolute; right:2rem; bottom:2rem;">팔자친구로 이동</a>
+  <!-- 콘텐츠 -->
+  <section class="page">
+    <!-- 타이틀 (왼쪽 정렬) -->
+    <div class="saju-title-wrap">
+      <a href="?v=1" aria-label="이전으로">
+        <img class="arrow" src="{% static 'img/consult/arrow-left.png' %}" alt="이전">
+      </a>
+      <div class="saju-title">사주팔자표</div>
+    </div>
+
+    <!-- 도넛 + 표 -->
+    <div class="columns">
+      <div class="col col-left">
+        <div class="chart-box"><canvas id="elemDonut" aria-label="오행 도넛"></canvas></div>
+        <div class="table-card">
+          <div class="table-title">오행</div>
+          <table class="styled-table" id="tblFive"><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="col col-right">
+        <div class="chart-box"><canvas id="tenDonut" aria-label="십성 도넛"></canvas></div>
+        <div class="table-card">
+          <div class="table-title">십성</div>
+          <table class="styled-table" id="tblTen"><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<script>
+/* ===== 데이터 ===== */
+const elem = JSON.parse('{{ elements_json|default:"{}"|escapejs }}');
+const ten  = JSON.parse('{{ ten_gods_json|default:"{}"|escapejs }}');
+
+const FIVE_ORDER = ['목','화','토','금','수'];
+const TEN_ORDER  = ['상관','식신','정재','편재','정관','편관','정인','편인','겁재','비견'];
+
+const COLORS_ELEM = { '목':'#00b386','화':'#ff6b6b','토':'#f0b44d','금':'#9aa3ad','수':'#3fa9f5' };
+const COLORS_TEN  = ['#dcdcdc','#cfcfcf','#c4c4c4','#b9b9b9','#aeaeae','#a3a3a3','#989898','#8d8d8d','#828282','#777'];
+
+/* 유틸 */
+const num = x => (typeof x === 'number' ? x : (x ? Number(x) : 0));
+const fmt = v => (Math.round(num(v)*10)/10).toFixed(1);
+const han = k => ({'목':'木','화':'火','토':'土','금':'金','수':'水'})[k] || '';
+
+function remarkFive(v){
+  const x = num(v);
+  if(x >= 35) return '과다';
+  if(x === 0) return '부족';
+  if(x >= 20 && x <= 30) return '발달';
+  if(x >= 10 && x <= 15) return '적정';
+  return '보통';
+}
+
+/* 동률 우선: (1) preferredKey(주도/주성) (2) 고정 순서 */
+function resolveTieByPriority(data, priority, preferredKey){
+  const values = priority.map(k => num(data[k]));
+  const maxVal = Math.max(...values);
+  const maxKeys = priority.filter((k,i)=>values[i]===maxVal);
+  if(maxVal <= 0) return null;
+  if(preferredKey && maxKeys.includes(preferredKey)) return preferredKey;
+  return maxKeys[0];
+}
+
+/* 표 (2열) */
+function fillFiveTable(data){
+  const tbody = document.querySelector('#tblFive tbody'); if(!tbody) return;
+  tbody.innerHTML = '';
+  FIVE_ORDER.forEach(k=>{
+    const v = fmt(data[k] || 0);
+    const tr = document.createElement('tr');
+    tr.className = `tr-elem-${k}`;
+    tr.innerHTML = `<td>${k}(${han(k)})</td><td>${v}% ${remarkFive(v)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+function fillTenTable(data){
+  const tbody = document.querySelector('#tblTen tbody'); if(!tbody) return;
+  tbody.innerHTML = '';
+  TEN_ORDER.forEach(k=>{
+    const val = num(data[k] || 0);
+    const text = val ? `${fmt(val)}%` : '-';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${k}</td><td>${text}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* 도넛(색 영역 위 숫자 + 중앙 큰 글자) */
+function donutWithCenterLabel(canvasId, sourceData, order, preferredKey, palette, centerColor){
+  const el = document.getElementById(canvasId);
+  if(!el || !sourceData) return;
+
+  const labels = order.slice();
+  const values = labels.map(k => num(sourceData[k]));
+  if(values.every(v => v === 0)) return;
+
+  const bg = labels.map((k,i)=> palette[k] || palette[i] || '#ccc');
+
+  const centerKey = resolveTieByPriority(sourceData, order, preferredKey) || '-';
+  const CenterLabel = {
+    id:'centerLabel',
+    afterDraw(chart){
+      const {ctx, chartArea:{left,right,top,bottom}} = chart;
+      const x=(left+right)/2, y=(top+bottom)/2;
+      const innerR = chart.getDatasetMeta(0).data[0]?.innerRadius || 60;
+      const size = Math.max(20, Math.min(44, innerR*0.42));
+      ctx.save();
+      ctx.font = `800 ${size}px YoonDokrip, system-ui, "Apple SD Gothic Neo", "Segoe UI", Roboto, Arial`;
+      ctx.fillStyle = centerColor(centerKey) || '#222';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(centerKey, x, y);
+      ctx.restore();
+    }
+  };
+
+  new Chart(el, {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data: values, backgroundColor:bg, borderWidth:0 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'58%',
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ enabled:true, callbacks:{ label:ctx=>`${ctx.label}: ${fmt(ctx.parsed)}%` } },
+        datalabels:{
+          anchor:'center', align:'center',
+          formatter:(v)=> v? `${fmt(v)}%` : '',
+          color:'#222',
+          textStrokeColor:'rgba(255,255,255,.95)', textStrokeWidth:3,
+          font:(ctx)=>{
+            const innerR = ctx.chart.getDatasetMeta(0).data[0]?.innerRadius || 60;
+            return { weight:'700', family:'YoonDokrip, system-ui', size: Math.max(11, Math.min(16, innerR*0.18)) };
+          },
+          clip:true
+        }
+      }
+    },
+    plugins:[ChartDataLabels, CenterLabel]
+  });
+}
+
+const preferredFive = typeof elem?.주도 === 'string' ? elem.주도 : null;
+const preferredTen  = typeof ten?.주성  === 'string' ? ten.주성  : null;
+
+donutWithCenterLabel('elemDonut', elem, FIVE_ORDER, preferredFive,
+  COLORS_ELEM, (k)=>COLORS_ELEM[k]||'#333');
+donutWithCenterLabel('tenDonut',  ten,  TEN_ORDER,  preferredTen,
+  TEN_ORDER.reduce((a,k,i)=>(a[k]=COLORS_TEN[i],a),{}), ()=> '#222');
+
+fillFiveTable(elem || {});
+fillTenTable(ten  || {});
+</script>
 {% endblock %}

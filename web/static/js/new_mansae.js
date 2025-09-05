@@ -1,26 +1,35 @@
-// static/js/new_mansae.js
+// static/js/new_mansae.js — unified ids + proper .active + robust handlers
 document.addEventListener("DOMContentLoaded", function () {
-  // 요소 가져오기
-  const btnGenderM = document.getElementById("btn-gender-m");
-  const btnGenderF = document.getElementById("btn-gender-f");
-  const markGenderM = document.getElementById("mark-gender-m");
-  const markGenderF = document.getElementById("mark-gender-f");
+  // 헬퍼: 둘 중 존재하는 ID를 집어옴
+  const pick = (...ids) => {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) return el;
+    }
+    return null;
+  };
 
-  const btnSolar = document.getElementById("btn-solar");
-  const btnLunar = document.getElementById("btn-lunar");
-  const markSolar = document.getElementById("mark-solar");
-  const markLunar = document.getElementById("mark-lunar");
+  // 요소들
+  const btnGenderM   = pick("btn-gender-m");
+  const btnGenderF   = pick("btn-gender-f");
+  const markGenderM  = pick("mark-gender-m");
+  const markGenderF  = pick("mark-gender-f");
 
-  const inputGender = document.getElementById("id_gender");
-  const inputCalendar = document.getElementById("id_calendar_type");
+  const btnSolar     = pick("btn-solar");
+  const btnLunar     = pick("btn-lunar");
+  const markSolar    = pick("mark-solar");
+  const markLunar    = pick("mark-lunar");
 
-  const y = document.getElementById("signupBirthyear");
-  const m = document.getElementById("signupBirthmonth");
-  const d = document.getElementById("signupBirthday");
-  const birthDateHidden = document.getElementById("id_birth_date");
+  const inputGender   = pick("id_gender");
+  const inputCalendar = pick("id_calendar_type");
 
-  const timeInput = document.getElementById("signupBirthtime");
-  const unknownChk = document.getElementById("id_unknown_birth_time");
+  const y = pick("sajuBirthyear",  "signupBirthyear");
+  const m = pick("sajuBirthmonth", "signupBirthmonth");
+  const d = pick("sajuBirthday",   "signupBirthday");
+  const birthDateHidden = pick("id_birth_date");
+
+  const timeInput = pick("sajuBirthtime", "signupBirthtime");
+  const unknownChk = pick("id_unknown_birth_time");
 
   const form = (y && y.form) || (timeInput && timeInput.form) || document.querySelector("form");
 
@@ -28,30 +37,36 @@ document.addEventListener("DOMContentLoaded", function () {
   const on = (el, evt, fn) => el && el.addEventListener(evt, fn);
   const pad2 = (n) => String(n).padStart(2, "0");
 
+  // 마크 표시 유틸
+  const showOnly = (toShow, group) => {
+    group.forEach(el => el && el.classList.remove("active"));
+    toShow && toShow.classList.add("active");
+  };
+
+  // 성별
   function setGender(g) {
     if (!inputGender) return;
     inputGender.value = g === "F" ? "F" : "M";
-    if (markGenderM) markGenderM.classList.toggle("is-active", inputGender.value === "M");
-    if (markGenderF) markGenderF.classList.toggle("is-active", inputGender.value === "F");
+    showOnly(inputGender.value === "M" ? markGenderM : markGenderF, [markGenderM, markGenderF]);
   }
 
+  // 양/음력
   function setCalendar(c) {
     if (!inputCalendar) return;
-    inputCalendar.value = c === "LUNAR" ? "LUNAR" : "SOLAR";
-    if (markSolar) markSolar.classList.toggle("is-active", inputCalendar.value === "SOLAR");
-    if (markLunar) markLunar.classList.toggle("is-active", inputCalendar.value === "LUNAR");
+    inputCalendar.value = (c === "LUNAR") ? "LUNAR" : "SOLAR";
+    showOnly(inputCalendar.value === "SOLAR" ? markSolar : markLunar, [markSolar, markLunar]);
   }
 
+  // 숨은 날짜 필드 갱신
   function updateBirthDateHidden() {
     if (!birthDateHidden) return;
     const yy = y && y.value ? y.value.trim() : "";
     const mm = m && m.value ? m.value.trim() : "";
     const dd = d && d.value ? d.value.trim() : "";
-    if (yy && mm && dd) {
-      birthDateHidden.value = `${yy}-${pad2(mm)}-${pad2(dd)}`;
-    }
+    if (yy && mm && dd) birthDateHidden.value = `${yy}-${pad2(mm)}-${pad2(dd)}`;
   }
 
+  // 출생시각 모름 토글
   function toggleBirthTime() {
     if (!unknownChk || !timeInput) return;
     if (unknownChk.checked) {
@@ -64,17 +79,18 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // 초기 반영 (템플릿의 hidden 기본값 기준)
+  // 초기 상태(템플릿 기본 hidden 값 반영 + 마크 숨김)
+  [markGenderM, markGenderF, markSolar, markLunar].forEach(el => el && el.classList.remove("active"));
   setGender(inputGender ? inputGender.value : "M");
   setCalendar(inputCalendar ? inputCalendar.value : "SOLAR");
   toggleBirthTime();
   updateBirthDateHidden();
 
-  // 이벤트 바인딩
+  // 이벤트
   on(btnGenderM, "click", () => setGender("M"));
   on(btnGenderF, "click", () => setGender("F"));
-  on(btnSolar, "click", () => setCalendar("SOLAR"));
-  on(btnLunar, "click", () => setCalendar("LUNAR"));
+  on(btnSolar,   "click", () => setCalendar("SOLAR"));
+  on(btnLunar,   "click", () => setCalendar("LUNAR"));
 
   on(unknownChk, "change", toggleBirthTime);
   on(y, "input", updateBirthDateHidden);
@@ -91,32 +107,3 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 });
-
-// ===== 출생시각 모름: 체크 시 시간 입력 비활성화 =====
-(function () {
-  const chk = document.getElementById('id_unknown_birth_time');
-  const timeInput = document.getElementById('signupBirthtime');
-  if (!chk || !timeInput) return;
-
-  function toggleBirthTime() {
-    if (chk.checked) {
-      timeInput.value = '';
-      timeInput.setAttribute('disabled', 'disabled');
-      timeInput.classList.add('is-disabled');
-    } else {
-      timeInput.removeAttribute('disabled');
-      timeInput.classList.remove('is-disabled');
-    }
-  }
-  // 최초 반영 + 이벤트
-  toggleBirthTime();
-  chk.addEventListener('change', toggleBirthTime);
-
-  // 안전장치: 제출 전 한 번 더 비우기
-  const form = timeInput.form;
-  if (form) {
-    form.addEventListener('submit', function () {
-      if (chk.checked) timeInput.value = '';
-    });
-  }
-})();

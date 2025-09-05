@@ -15,11 +15,18 @@ from .models_extra import (
 class ConversationMessageInline(admin.TabularInline):
     model = ConversationMessageInlineModel   # FK 없는 테이블용 프록시 모델
     fk_name = "session"                      # models_extra.ConversationMessageInlineModel 의 필드명
-    fields = ("role", "content", "created_at")
-    readonly_fields = ("role", "content", "created_at")
+    fields = ("role", "content", "created_at", "is_deleted")
+    readonly_fields = ("role", "content", "created_at", "is_deleted")
     extra = 0
     can_delete = False
     ordering = ("created_at",)
+
+    # 읽기 전용 인라인
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 # ─────────────────────────────────────────────────────────────
 # Category
@@ -39,6 +46,7 @@ class SajuReadingAdmin(admin.ModelAdmin):
     list_display = ("id", "user_id", "calendar_type", "created_at", "model_version")
     list_filter = ("calendar_type",)
     search_fields = ("user_id",)
+    ordering = ("-created_at",)
 
 # ─────────────────────────────────────────────────────────────
 # ConversationSession (리스트 화면 업그레이드 + 메시지 인라인)
@@ -89,6 +97,7 @@ class ConversationMessageAdmin(admin.ModelAdmin):
     list_filter = ("role", "is_deleted")
     search_fields = ("session_id", "content")
     readonly_fields = ("created_at",)
+    ordering = ("-created_at",)
 
 # ─────────────────────────────────────────────────────────────
 # EmailQueue
@@ -98,6 +107,7 @@ class EmailQueueAdmin(admin.ModelAdmin):
     list_display = ("id", "session_id", "to_email", "status", "send_at", "attempt_count", "updated_at")
     list_filter = ("status",)
     search_fields = ("to_email", "session_id")
+    ordering = ("-updated_at",)
 
 # ─────────────────────────────────────────────────────────────
 # UserProfile (managed=False)
@@ -108,6 +118,7 @@ class UserProfileAdmin(admin.ModelAdmin):
                     "birth_date_input", "birth_time_unknown", "created_at", "updated_at", "is_deleted")
     list_filter = ("gender", "calendar_type", "birth_time_unknown", "is_deleted")
     search_fields = ("user_id", "name")
+    ordering = ("-updated_at",)
 
 # ─────────────────────────────────────────────────────────────
 # PromptTemplate (managed=False)
@@ -118,3 +129,4 @@ class PromptTemplateAdmin(admin.ModelAdmin):
     list_filter = ("is_active", "category_id", "model_hint")
     search_fields = ("name",)
     readonly_fields = ("created_at", "updated_at")
+    ordering = ("name",)

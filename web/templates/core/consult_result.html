@@ -1,0 +1,158 @@
+{# web/templates/core/consult_result.html — FINAL (POST → consult:send_summary_email) #}
+{% extends "base.html" %}
+{% load static %}
+{% block title %}상담 요약{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'blog/consult.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'blog/consult_result.css' %}?v=20250825-3">
+<style>
+  :root{
+    --bg-img: url("{% static 'img/background_mainpage.png' %}") !important;
+    --bg-x: 49%;
+    --logo-x: 2vw; --logo-y: 2vh; --logo-w: clamp(160px,16vw,240px);
+    --paper-top: 8vh; --paper-inset-top: 12%; --scroll-max: 1200px;
+    --res-logo-dx: -8vw; --res-logo-dy: -10vh;
+    --res-main-btn-dx: -10vw; --res-main-btn-dy: -6vh; --res-arrow-gap: 14px;
+  }
+  .canvas{ max-width: 1100px; margin: 2vh auto 4vh; }
+  .friend-logo{ transform: translate(var(--res-logo-dx), var(--res-logo-dy)); z-index:3; pointer-events:none; }
+
+  .actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px }
+  .btn{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:10px; cursor:pointer; background:#fff; border:1px solid rgba(43,43,43,.35); }
+  .btn[disabled]{ opacity:.6; cursor:not-allowed }
+  .btn img{ width:18px; height:18px; object-fit:contain; display:block }
+
+  .btn-lg-img{
+    position:relative; display:inline-block; height:66px; width: calc(66px * 1.44);
+    background:url("{% static 'img/consult/main_page.png' %}") center/contain no-repeat;
+    border:none; text-indent:-9999px; overflow:hidden; cursor:pointer;
+  }
+  .btn-lg-img::after{
+    content:""; position:absolute; right:calc(-6px - var(--res-arrow-gap)); top:50%; transform:translateY(-50%);
+    width:60px; height:60px; background:url("{% static 'img/consult/arrow-right.png' %}") center/contain no-repeat;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); pointer-events:none;
+  }
+  @media (min-width:1100px){
+    .btn-lg-img{ position:absolute; right: calc(18px + var(--res-main-btn-dx)); bottom: calc(16px + var(--res-main-btn-dy)); }
+  }
+  .toolbar .right{ margin-left:auto; display:flex; gap:8px }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <a class="logo-link" href="{% url 'web:home' %}" aria-label="홈으로">
+    <img class="logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+  </a>
+
+  <div class="canvas">
+    <div class="layer ink ink-mask"></div>
+    <img class="friend-logo" src="{% static 'img/consult/friend_logo.png' %}" alt="팔자친구">
+
+    <div class="inner">
+      <div class="toolbar">
+        <div class="pill">상담 요약</div>
+        <div class="right">
+          <a class="btn" href="/categories">카테고리로</a>
+        </div>
+      </div>
+
+      <section id="resultSection" class="result-section" aria-labelledby="resultTitle">
+        <div class="result-head">
+          <h3 id="resultTitle" class="title">📋 요약</h3>
+          <div style="margin-left:auto"><span id="catBadge" class="pill">-</span></div>
+        </div>
+
+        <div id="summaryBox" class="result-card empty" aria-live="polite">
+          방금 상담 요약이 비어있어요. (이전 페이지에서 요약을 생성해 주세요)
+        </div>
+
+        <!-- 액션: 복사 / 다운로드 / 이메일 / 메인 -->
+        <div class="actions">
+          <button id="btnCopy" class="btn" type="button">
+            <img src="{% static 'img/consult/brush.png' %}" alt="" aria-hidden="true"> 복사
+          </button>
+          <button id="btnDownload" class="btn" type="button">
+            <img src="{% static 'img/consult/scroll.png' %}" alt="" aria-hidden="true"> 요약 다운로드
+          </button>
+
+          <!-- 이메일: 폼 POST (send_summary_email) -->
+          <form id="emailForm" method="post" action="{% url 'consult:send_summary_email' %}" style="display:inline">
+            {% csrf_token %}
+            <textarea name="summary" id="sumField" hidden></textarea>
+            <button id="btnEmail" class="btn" type="submit">
+              <img src="{% static 'img/email.png' %}" alt="" aria-hidden="true"> 이메일로 받기
+            </button>
+          </form>
+
+          <a href="{% url 'web:home' %}" class="btn-lg-img">메인화면 가기</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const LABELS={ love:"연애/인간관계", money:"금전/재물", career:"진로/학업", health:"건강/생활습관",
+                 self:"성격/자아성찰", mind:"심리/감정관리", future:"미래예측", decide:"결정도우미", reading:"사주풀이" };
+  const SUMMARY_KEY="consult_last_summary";
+  const SUMMARY_CAT="consult_last_category";
+
+  const $box=document.getElementById('summaryBox');
+  const $cat=document.getElementById('catBadge');
+  const $copy=document.getElementById('btnCopy');
+  const $dl=document.getElementById('btnDownload');
+  const $emailBtn=document.getElementById('btnEmail');
+  const $emailForm=document.getElementById('emailForm');
+  const $sumField=document.getElementById('sumField');
+
+  const summary=(localStorage.getItem(SUMMARY_KEY)||"").trim();
+  const catKey=(localStorage.getItem(SUMMARY_CAT)||"").trim();
+
+  // 표시
+  $cat.textContent=LABELS[catKey]||catKey||"-";
+  if(summary){
+    $box.textContent=summary;
+    $box.classList.remove('empty');
+  }else{
+    $box.textContent="방금 상담 요약이 비어있어요. (이전 페이지에서 요약을 생성해 주세요)";
+    $box.classList.add('empty');
+  }
+
+  // 복사
+  $copy.addEventListener('click', async ()=>{
+    try{
+      await navigator.clipboard.writeText($box.textContent||"");
+      alert("클립보드에 복사했습니다.");
+    }catch{
+      alert("복사 권한이 거부되었어요. 길게 눌러 복사해 주세요.");
+    }
+  });
+
+  // 다운로드
+  $dl.addEventListener('click', ()=>{
+    const safe=(LABELS[catKey]||catKey||'general').replace(/[\\/:*?"<>|]+/g,'-');
+    const fileName=`paljapick_summary_${safe}.txt`;
+    const blob=new Blob([$box.textContent||""],{type:"text/plain;charset=utf-8"});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=fileName;
+    document.body.appendChild(a); a.click(); URL.revokeObjectURL(a.href); a.remove();
+  });
+
+  // 이메일 제출: hidden textarea에 요약 주입 → 폼 POST
+  $emailForm.addEventListener('submit', (e)=>{
+    if(!$box.textContent.trim()){
+      e.preventDefault();
+      alert("보낼 요약이 없어요.");
+      return;
+    }
+    $sumField.value=$box.textContent;
+    $emailBtn.disabled=true;
+    $emailBtn.textContent="보내는 중…";
+  });
+})();
+</script>
+{% endblock %}

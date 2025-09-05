@@ -1,29 +1,23 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "base.html" %}{% load static %}
+{% block title %}팔자픽: 내 사주 보기{% endblock %}
 
-{% block title %}팔자픽 : 내 사주팔자 보러가기{% endblock %}
-
-{% block content %}
+{% block body %}
 <div class="container">
-  <!-- 배경 -->
   <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
-
-  <!-- 로고(홈으로) -->
-  <a href="{% url 'home' %}">
+  <a href="{% url 'web:home' %}">
     <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="홈">
   </a>
 
-  <!-- 장식/테이블 이미지 -->
+  <!-- ✅ 기존 아트(백업본 유지) -->
   <img class="ui saju_profile" src="{% static 'img/saju_profile.png' %}" alt="프로필 장식">
   <img class="ui saju_table1"  src="{% static 'img/saju_table1.png' %}"  alt="사주팔자 만세력">
   <img class="ui saju_table_label1"  src="{% static 'img/table2_name.png' %}"  alt="오행 및 십성 표">
 
-  <!-- 다음 표(오행/십성)로 이동 -->
-  <a href="/reading/{{ reading.id }}?v=2" class="button saju_arrow1" aria-label="오행 및 십성 표 확인하기">
-    <img src="{% static 'img/arrow.png' %}" alt="화살표">
+  <!-- 다음 페이지로 -->
+  <a href="?v=2" class="button saju_arrow1" aria-label="오행 및 십성 표 확인하기">
+    <img src="{% static 'img/arrow.png' %}" alt="다음">
   </a>
-
-  <!-- 팔자친구로 이동(선택) -->
-  <a href="/categories" class="btn" style="position:absolute; right:2rem; bottom:2rem;">팔자친구로 이동</a>
 </div>
 {% endblock %}
+
+{% block extra_css %}{% endblock %}

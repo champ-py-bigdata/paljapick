@@ -1,89 +1,148 @@
+{# web/templates/core/categories.html — FINAL #}
 {% extends "base.html" %}
+{% load static %}
+
 {% block title %}팔자픽 - 카테고리{% endblock %}
 
-{# 선택: 기본 스타일이 없다면 최소 그리드 스타일 제공(있으면 무시됨) #}
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'blog/consult.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'blog/categories.css' %}?v=20250825-3">
 <style>
-  .container{max-width:960px;margin:24px auto;padding:0 16px;}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;}
-  .cat-card{
-    display:flex;flex-direction:column;gap:6px;align-items:flex-start;
-    padding:14px;border:2px solid #ddd;border-radius:12px;background:#fff;cursor:pointer;
-    transition:transform .08s ease, border-color .15s ease, box-shadow .15s ease;
+  :root{
+    /* 배경/레이아웃 공통 변수 */
+    --bg-img: url("{% static 'img/background_mainpage.png' %}") !important;
+    --bg-x: 50%;
+    --paper-top: 8vh;
+    --paper-inset-top: 12%;
+    --scroll-max: 1200px;
+    --canvas-max-w: 1180px;
+
+    /* 위치 조정 값 */
+    --cat-logo-dx: -10vw;
+    --cat-logo-dy: -6vh;
+    --cat-grid-dx: -6vw;
+    --cat-grid-dy: -4vh;
   }
-  .cat-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.06);}
-  .cat-icon{font-size:22px;opacity:.9}
-  .cat-label{font-weight:700}
-  .cat-tags{font-size:12px;opacity:.75}
+
+  .canvas{
+    max-width: min(95vw, var(--canvas-max-w));
+    margin: 2vh auto 4vh;
+    position: relative;
+  }
+
+  /* ✅ 오버레이가 클릭을 가로채지 않도록 */
+  .layer.ink,
+  .ink-mask{
+    pointer-events: none !important;
+    z-index: 0 !important;
+  }
+
+  .friend-logo{
+    left: 6%;
+    top: calc(var(--paper-inset-top) * .12);
+    width: min(460px, 40%);
+    height: auto;
+    z-index: 1;
+    pointer-events: none;
+    transform: translate(var(--cat-logo-dx), var(--cat-logo-dy));
+    position: relative;
+  }
+
+  .inner{
+    position: relative;
+    z-index: 2; /* ✅ 카테고리 영역이 항상 위 */
+  }
+
+  .cat-grid{
+    width: min(var(--scroll-max), 92vw);
+    margin: 0 auto;
+    transform: translate(var(--cat-grid-dx), var(--cat-grid-dy));
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: min(2.2vw, 22px);
+  }
+
+  /* 링크를 버튼처럼 보이게 */
+  .cat-link{
+    display: block;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    line-height: 0;
+  }
+  .cat-link img{
+    width: 100%;
+    height: auto;
+    display: block;
+    transition: transform .12s ease;
+  }
+  .cat-link:focus img,
+  .cat-link:hover img{
+    transform: translateY(-2px) scale(1.01);
+  }
+
+  /* 모바일 대응 */
+  @media (max-width: 820px){
+    .cat-grid{
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<main class="container">
-  <h1>상담 카테고리 선택</h1>
-  <p style="opacity:.8;margin:8px 0 20px">원하는 카테고리를 선택하면 새 상담 세션이 생성됩니다.</p>
-  <div id="cats" class="grid" aria-live="polite"></div>
-</main>
+<div class="page-wrap">
+  <a class="logo-link" href="{% url 'web:home' %}" aria-label="홈으로">
+    <img class="logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+  </a>
+
+  <div class="canvas">
+    <div class="layer ink ink-mask"></div>
+
+    <img class="friend-logo" src="{% static 'img/consult/friend_logo.png' %}" alt="팔자친구">
+
+    <div class="inner">
+      <div class="toolbar">
+        <div class="pill">상담 카테고리를 선택하세요</div>
+      </div>
+
+      <div class="cat-grid">
+        <a class="cat-link" href="{% url 'web:choose_category' 'love' %}"   aria-label="연애/인간관계">
+          <img src="{% static 'img/categories/love.png' %}"   alt="연애/인간관계">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'money' %}"  aria-label="금전/재물">
+          <img src="{% static 'img/categories/money.png' %}"  alt="금전/재물">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'career' %}" aria-label="진로/학업">
+          <img src="{% static 'img/categories/career.png' %}" alt="진로/학업">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'health' %}" aria-label="건강/생활습관">
+          <img src="{% static 'img/categories/health.png' %}" alt="건강/생활습관">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'self' %}"   aria-label="성격/자아성찰">
+          <img src="{% static 'img/categories/self.png' %}"   alt="성격/자아성찰">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'mind' %}"   aria-label="심리/감정관리">
+          <img src="{% static 'img/categories/mind.png' %}"   alt="심리/감정관리">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'future' %}" aria-label="미래예측">
+          <img src="{% static 'img/categories/future.png' %}" alt="미래예측">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'decide' %}" aria-label="결정도우미">
+          <img src="{% static 'img/categories/decide.png' %}" alt="결정도우미">
+        </a>
+        <a class="cat-link" href="{% url 'web:choose_category' 'reading' %}" aria-label="사주풀이">
+          <img src="{% static 'img/categories/reading_v1.png' %}" alt="사주풀이">
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-(async function() {
-  const wrap = document.getElementById("cats");
-
-  function setEmpty(msg){
-    wrap.innerHTML = `<div style="opacity:.7">${msg}</div>`;
-  }
-
-  function card(cat) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cat-card";
-    if (cat.color) btn.style.borderColor = cat.color;
-
-    btn.innerHTML = `
-      <div class="cat-icon">${cat.icon || "🔮"}</div>
-      <div class="cat-label">${cat.label || cat.key}</div>
-      ${Array.isArray(cat.tags) && cat.tags.length
-        ? `<div class="cat-tags">${cat.tags.slice(0,3).join(" · ")}</div>`
-        : ``}
-    `;
-
-    btn.onclick = async () => {
-      btn.disabled = true;
-      try {
-        const r = await fetch("/api/session", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({ category_key: cat.key })
-        });
-        if (!r.ok) throw new Error("create_session failed");
-        const d = await r.json();
-        if (d.session_id) location.href = `/chat/${d.session_id}`;
-        else throw new Error("no session_id");
-      } catch(e) {
-        console.error(e);
-        btn.disabled = false;
-        alert("세션 생성에 실패했습니다. 다시 시도해주세요.");
-      }
-    };
-    return btn;
-  }
-
-  try {
-    setEmpty("불러오는 중…");
-    const r = await fetch("/api/categories");
-    if (!r.ok) throw new Error("categories fetch failed");
-    const d = await r.json();
-    const cats = d.categories || [];
-    if (!cats.length) return setEmpty("활성화된 카테고리가 없습니다. 관리자에게 문의하세요.");
-
-    wrap.innerHTML = "";
-    cats.forEach(c => wrap.appendChild(card(c)));
-  } catch (e) {
-    console.error(e);
-    setEmpty("카테고리를 불러오지 못했습니다.");
-  }
-})();
-</script>
+{% block scripts %}
+{# JS 불필요: 링크로 바로 이동합니다.
+   (과거에 .cat 클릭을 가로채던 스크립트/ preventDefault 가 있으면 삭제하세요) #}
 {% endblock %}

@@ -1,0 +1,208 @@
+/* web/static/blog/consult.css — FINAL (merged) */
+
+/* ===== 전역 리셋/프레임 ===== */
+html, body { height: 100%; }
+* { box-sizing: border-box; }
+body{
+  margin:0; position:relative;
+  /* 전역 폰트는 base.html(--font-ui) 사용 */
+  overflow-x:hidden; /* 가로 스크롤 방지 */
+}
+
+/* ===== 공통 변수(페이지별로 오버라이드 가능) ===== */
+:root{
+  /* 배경 */
+  --bg-img: url("/static/img/background_mainpage.png");
+  --bg-x: 50%;
+
+  /* 좌상단 로고 */
+  --logo-x: 2vw; --logo-y: 2vh;
+  --logo-w: clamp(150px, 14vw, 220px);
+
+  /* 두루마리(스크롤) 최대폭과 위치 */
+  --paper-top: 10vh;        /* 살짝 더 위로 */
+  --scroll-max: 1060px;     /* 1000~1100px 범위 권장 */
+
+  /* 트리밍된 scroll.png 실측 비율(2344×1221) */
+  --scroll-w: 2344;
+  --scroll-h: 1221;
+
+  /* 두루마리 내부 인셋(먹구름/하단 여유) */
+  --paper-inset-top: 20%;
+  --paper-inset-bottom: 12%;
+  --paper-inset-left: 4%;
+  --paper-inset-right: 4%;
+
+  /* 채팅 브러시(장식) 크기 */
+  --brush-size: 52px;
+}
+
+/* ===== 전역 배경(검은 화면 방지의 핵심) ===== */
+body::before{
+  content:""; position:fixed; inset:0;
+  background: var(--bg-img) var(--bg-x) center / cover no-repeat;
+  z-index:0;            /* 절대 -1 사용 금지 */
+  pointer-events:none;
+}
+
+/* ===== 스택: 컨텐츠를 배경 위로 ===== */
+.page-wrap, .canvas, .inner { position: relative; z-index: 1; }
+.layer.ink { z-index: 0; }
+
+/* ===== 좌상단 홈 로고 ===== */
+a.logo-link{ position: fixed; top: var(--logo-y); left: var(--logo-x); z-index: 9; }
+a.logo-link img.logo{ width: var(--logo-w); height: auto; user-select:none; -webkit-user-drag:none; }
+
+/* ===== 두루마리 캔버스 ===== */
+.page-wrap{
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  width:100%;
+}
+.canvas{
+  margin: var(--paper-top) auto 0;
+  width: min(var(--scroll-max), 92vw);
+  aspect-ratio: calc(var(--scroll-w) / var(--scroll-h));  /* 부모가 높이를 결정 */
+  overflow:hidden; border-radius:12px; background:transparent; position:relative;
+  isolation:isolate;
+}
+
+/* 두루마리 프레임(트리밍된 scroll.png) */
+.layer{
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; pointer-events:none;
+}
+.layer.ink.ink-mask{
+  background-image:url("/static/img/consult/scroll.png");
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:contain;
+}
+
+/* 두루마리 내부 컨테이너(글 영역) */
+.inner{
+  position:absolute; z-index:6;
+  top:var(--paper-inset-top); bottom:var(--paper-inset-bottom);
+  left:var(--paper-inset-left); right:var(--paper-inset-right);
+  display:flex; flex-direction:column; gap:12px; background:transparent;
+}
+
+/* 팔자친구 먹구름 로고(요청 반영: 살짝 키움) */
+.friend-logo{
+  position:absolute;
+  top: calc(var(--paper-inset-top) * 0.12);
+  left: 6%;
+  width: min(460px, 40%);
+  height:auto;
+  z-index:7;
+  pointer-events:none;
+}
+
+/* ===== 네비 화살표(필요 페이지에서만) ===== */
+.nav{
+  position:absolute;
+  bottom: calc(var(--paper-inset-bottom) + 80px);
+  width:84px; height:84px;
+  background:center/contain no-repeat transparent;
+  border:none; cursor:pointer; z-index:12; pointer-events:auto;
+}
+.nav.prev{ left:24px;  background-image:url("/static/img/consult/arrow-left.png"); }
+.nav.next{ right:24px; background-image:url("/static/img/consult/arrow-right.png"); }
+.nav.is-disabled{ display:none !important; }
+@media (max-width:640px){
+  .nav{ width:66px; height:66px; bottom: calc(var(--paper-inset-bottom) + 60px); }
+  .nav.prev{ left:12px } .nav.next{ right:12px }
+}
+
+/* ===== 툴바/알약 ===== */
+.toolbar{ display:flex; align-items:center; gap:10px }
+.toolbar .pill{ margin-left:auto }
+.pill{
+  display:inline-block; padding:6px 12px; border-radius:999px;
+  background:rgba(43,43,43,.85); color:#fff
+}
+
+/* ===== 채팅 공통 ===== */
+.chat{
+  flex:1; min-height:320px;
+  padding:6px 0 12px 6px;
+  overflow-y:auto;
+  display:flex; flex-direction:column; gap:12px;
+  background:transparent; border:none;
+}
+.message{ display:flex; align-items:flex-start; gap:8px; width:100% }
+.avatar{ flex:0 0 auto; margin-top:-6px; }
+.avatar img{ width:36px; height:36px; border-radius:999px; object-fit:cover; display:block }
+.bubble{
+  flex:1; max-width:78%;
+  padding:10px 12px; border-radius:12px; white-space:pre-wrap; line-height:1.45
+}
+.assistant .bubble{ background:rgba(255,255,255,.95); border:1px solid #e8e2d6 }
+.user   .bubble{ background:rgba(255,246,207,.95); border:1px solid #f0d47a }
+
+/* ===== 채팅 입력 바 =====
+   - chat.png를 바탕으로 안쪽 오른쪽 끝에 붓(장식) 배치
+   - 실제 전송은 .send-btn으로 별도 버튼 제공(필요 시 HTML에 추가)
+*/
+.composer{
+  margin-bottom:20px; position:relative; width:100%; min-height:72px;
+  background:url("/static/img/consult/chat.png") left center / 100% 100% no-repeat;
+  display:flex; align-items:center;
+  /* 붓 장식 영역만큼 오른쪽 여백 확보 */
+  padding:14px calc(var(--brush-size) + 12px) 14px 14px;
+  border:none; border-radius:0;
+}
+.composer textarea{
+  flex:1; min-height:42px; max-height:160px;
+  padding:10px 12px; border:none; outline:none; background:transparent; resize:vertical;
+}
+
+/* 붓 장식(클릭 아님) — 노란 채팅 바 안쪽 가장 오른쪽 */
+.brush-btn{
+  position:absolute; right:8px; top:50%;
+  width:var(--brush-size); height:var(--brush-size);
+  transform:translateY(-58%); /* 붓 각도 보정 */
+  border:none; background:transparent;
+  background-image:url("/static/img/consult/brush.png");
+  background-repeat:no-repeat; background-position:right center; background-size:contain;
+  pointer-events:none; /* 장식 전용 */
+}
+
+/* 실제 전송 버튼 (채팅 바 오른쪽 밖, 평행 정렬) */
+.send-btn{
+  position:absolute; right:-4px; top:50%; transform:translateY(-50%);
+  height:44px; min-width:90px; padding:0 14px;
+  border:0; border-radius:10px; cursor:pointer;
+  background:#1e1a19; color:#fff; font-weight:600;
+  box-shadow:0 2px 8px rgba(0,0,0,.25);
+}
+.send-btn:hover{ filter:brightness(1.08) }
+.send-btn:active{ transform:translateY(-50%) scale(.98) }
+
+@media (max-width:640px){
+  .composer{ min-height:64px; padding:12px calc(var(--brush-size) + 10px) 12px 12px; }
+  .send-btn{ height:40px; min-width:80px; right:-2px; }
+}
+
+/* ===== 공통 버튼(고스트 스타일) ===== */
+.btn{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:6px 12px; border-radius:10px; cursor:pointer;
+  background:#fff; border:1px solid rgba(43,43,43,.35);
+}
+.btn[disabled]{ opacity:.6; cursor:not-allowed }
+
+/* ===== 요약 중 로딩 오버레이(선택) ===== */
+.blocking-overlay{
+  position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+  background:rgba(0,0,0,.35); backdrop-filter:saturate(120%) blur(1.5px); z-index:99;
+}
+.blocking-overlay.on{ display:flex }
+.blocking-box{
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+  padding:14px 16px; border-radius:12px;
+  background:rgba(255,255,255,.95); border:1px solid #e8e2d6; box-shadow:0 8px 24px rgba(0,0,0,.18);
+}
+.blocking-box .text{ font-size:14px; color:#333; letter-spacing:.2px }
+.spinner{ width:24px; height:24px; border-radius:50%; border:3px solid rgba(0,0,0,.12); border-top-color:#444; animation:spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }

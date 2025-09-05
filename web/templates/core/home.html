@@ -1,3 +1,4 @@
+{# web/templates/core/home.html #}
 {% extends "base.html" %}
 {% load static %}
 
@@ -5,45 +6,49 @@
 
 {% block content %}
 <div class="container">
-  <!-- 배경 -->
   <img class="background" src="{% static 'img/background_mainpage.png' %}" alt="배경">
 
-  <!-- 좌상단 로고(홈으로) -->
-  <a href="/">
-    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+  <!-- 로고 -->
+  <a href="{% url 'web:home' %}">
+    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="로고">
   </a>
 
-  <!-- 중앙 원형 장식(십이지/오행 링) -->
-  <img class="ui main_background_intergration" src="{% static 'img/background_intergration.png' %}" alt="배경 통합 장식">
+  <!-- 배경 통합 장식 -->
+  <img class="ui main_background_intergration" src="{% static 'img/background_intergration.png' %}" alt="배경 통합">
 
   {% if user.is_authenticated %}
-    <!-- 로그인 상태 우측 상단: 프로필/버튼 -->
+    <!-- 프로필/로그아웃 -->
     <a href="/profile" class="button main_profile_name" aria-label="프로필로 이동">
       {{ request.user.username|default:request.user.email }}
-    </a>
-    <a href="/reading/new">
-      <img class="button main_new_saju" src="{% static 'img/homelogin_newsaju.png' %}" alt="새 사주 입력">
-    </a>
-    <a href="/reading/mine">
-      <img class="button main_my_saju" src="{% static 'img/homelogin_mysaju.png' %}" alt="내 사주 보기">
     </a>
     <a href="/logout" class="button main_logout" aria-label="로그아웃">
       <img src="{% static 'img/homelogin_logout.png' %}" alt="로그아웃">
     </a>
 
-    <!-- 중앙 태극(팔자친구 진입) -->
+    <!-- 메인 버튼 2개: 내 사주 / 사주(타인) -->
+    {# ✅ 내 사주팔자 보러가기 → 최신 SELF 결과로 바로 이동 #}
+    <a href="{% url 'web:reading_mine' %}" class="button main_my_saju">
+      <img src="{% static 'img/homelogin_mysaju.png' %}" alt="내 사주팔자 보러가기">
+    </a>
+
+    {# (타인) 새 사주 입력은 입력폼으로 보냄 #}
+    <a href="{% url 'web:reading_new' %}?target=OTHER" class="button main_new_saju">
+      <img src="{% static 'img/homelogin_newsaju.png' %}" alt="사주팔자(타인)">
+    </a>
+
+    <!-- 팔자친구 (음양 버튼) -->
     <img id="yinyangBtn" class="button yinyang"
          src="{% static 'img/Yinyang.png' %}"
-         alt="팔자친구 바로가기" title="팔자친구로 이동">
+         alt="팔자친구" title="팔자친구로 이동">
 
   {% else %}
-    <!-- 비로그인 상태 우측 상단: 로그인 버튼 -->
-    <a href="/login">
+    <!-- 로그인 버튼 -->
+    <a href="{% url 'web:login' %}">
       <img class="button main_login" src="{% static 'img/login-btn.png' %}" alt="로그인">
     </a>
 
-    <!-- 비로그인일 때 태극 클릭 → 로그인으로 안내 (JS에서도 처리, a는 폴백) -->
-    <a href="/login">
+    <!-- 로그인 전엔 팔자친구 클릭 시 로그인 유도 -->
+    <a href="{% url 'web:login' %}">
       <img id="yinyangBtn" class="button yinyang"
            src="{% static 'img/Yinyang.png' %}"
            alt="팔자친구(로그인 필요)" title="로그인 후 이용">
@@ -52,25 +57,32 @@
 </div>
 {% endblock %}
 
-{% block extra_js %}
+{% block scripts %}
 <script>
-/* 태극 클릭 시 상태 확인 → 라우팅 */
 (function () {
   const btn = document.getElementById("yinyangBtn");
   if (!btn) return;
 
   btn.addEventListener("click", async (e) => {
-    e.preventDefault();
+    // a 태그로 래핑된 경우 기본 이동 막고 상태 확인
+    if (e && e.preventDefault) e.preventDefault();
+
     try {
       const r = await fetch("/api/guard/status", { credentials: "same-origin" });
-      if (!r.ok) { location.href = "/login?next=/"; return; }
+      if (!r.ok) { location.href = "{% url 'web:login' %}?next=/"; return; }
+
       const d = await r.json();
-      if (!d.logged_in) { location.href = "/login?next=/"; return; }
-      if (d.has_reading) { location.href = "/categories"; }
-      else { location.href = "/reading/new"; }
+      if (!d.logged_in) { location.href = "{% url 'web:login' %}?next=/"; return; }
+
+      // has_reading 이 있으면 카테고리로, 없으면 첫 입력으로
+      if (d.has_reading) {
+        location.href = "{% url 'web:categories' %}";
+      } else {
+        location.href = "{% url 'web:reading_new' %}";
+      }
     } catch (err) {
       console.error(err);
-      location.href = "/login?next=/";
+      location.href = "{% url 'web:login' %}?next=/";
     }
   });
 })();

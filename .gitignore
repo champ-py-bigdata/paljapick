@@ -9,3 +9,38 @@ staticfiles/
 Thumbs.db
 
 .env.bak_*
+# Python/Django (보강 전제: 일부는 이미 있을 수 있음)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+*.sqlite3
+media/
+staticfiles/
+
+# DB / 덤프 / 백업
+Dump/
+*.sql
+*.dump
+*.bak
+*.log
+
+# 압축물(실수 방지)
+*.zip
+
+# IDE
+.vscode/
+.idea/
+# Debug captures / API samples (가능한 민감값 포함)
+cookies.txt
+headers*.txt
+hdump.txt
+dump.json
+consult.json
+create_session.json
+body_*.json
+msgs.json
+end_headers.txt
+end.json

@@ -5,37 +5,66 @@ html, body {
   margin: 0;
   padding: 0;
   background: #000;
+  height: 100%;              /* 배경/레이어 계산을 위해 높이 명시 */
 }
 
 /* 전체 레이아웃 */
 .container {
   position: relative;
   width: 100vw;
+  min-height: 100vh;         /* 데스크탑 호환 */
   min-height: 100dvh;        /* 모바일 주소창 변동에도 안전 */
-  overflow: hidden;          /* 첫 요소 margin-top 붕괴 방지 */
+  overflow: visible;         /* 🔧 잘림 방지 (기존 hidden 제거) */
+  isolation: isolate;        /* 배경 z-index 분리(안전) */
 }
 
-/* 배경 이미지 */
+/* 배경 이미지 (항상 뒤, 잘림 없음) */
 .background {
-  position: absolute;
+  position: fixed;           /* 🔧 화면에 고정 */
   inset: 0;                  /* top/right/bottom/left: 0 */
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;            /* 인라인 이미지 베이스라인 갭 방지 */
-  z-index: 0;
+  z-index: -1;               /* 🔧 모든 컨텐츠 뒤 */
+  pointer-events: none;      /* 클릭 막지 않기 */
 }
 
 /* form.as_p 기본 마진으로 생기는 상단 틈 방지 */
 form p { margin: 0 0 .75rem; }
 form p:first-child { margin-top: 0; }
 
-/* 독립 폰트 */
+/* =========================
+   Fonts (전역)
+========================= */
+@font-face {
+  font-family: 'YoonDokrip';
+  src: url('../fonts/YoonDokrip.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+/* 과거 'Dokrip' 명칭 호환 */
 @font-face {
   font-family: 'Dokrip';
   src: url('../fonts/YoonDokrip.ttf') format('truetype');
-  font-weight: normal;
+  font-weight: 400;
   font-style: normal;
+  font-display: swap;
+}
+
+/* === 전역 UI 폰트 적용(자잘한 텍스트까지) === */
+:root{
+  --font-ui: 'YoonDokrip', system-ui, "Apple SD Gothic Neo", "Segoe UI", Roboto, Arial;
+}
+
+/* 기본 텍스트 + 폼 요소 + 버튼류 */
+html, body,
+button, input, select, textarea,
+.pill, .btn, .badge, .checkbox,
+.toolbar, .cat-grid, .actions, .title {
+  font-family: var(--font-ui);
+  letter-spacing: .15px;
 }
 
 /* =========================
@@ -57,7 +86,7 @@ input {
   width: 30vw;
   padding: 0.8vw 1.2vw;
   font-size: 1.2vw;
-  font-family: 'Dokrip', sans-serif;
+  font-family: var(--font-ui);
   background-color: #f3f3f1;
   color: #00000057;
   border: 2px solid #27232257;
@@ -295,7 +324,7 @@ input:focus {
   top: 5vh;
   right: 2.5vw;
   transform: translateY(-50%);
-  font-family: 'Dokrip', sans-serif;
+  font-family: var(--font-ui);
   font-size: 1.4vw;
   color: #fff;
   text-decoration: none;
@@ -320,6 +349,16 @@ input:focus {
 .saju_table_label1  { top: 43vh; left: 85vw; width: 10vw; }
 .saju_table_label2  { top: 43vh; left: 15vw; width: 8vw; }
 
+/* 사주 전용 컨테이너가 있다면 잘림 방지 */
+.saju-canvas{ position:relative; overflow:visible; }  /* 🔧 추가 */
+
+/* 종(팔자친구) — 2페이지 위치/크기 */
+.paljafriends_btn{
+  top: 16vh;           /* 세로 위치 */
+  right: 8vw;          /* 우측 여백 */
+  width: 14vw;         /* 크기 (361×485 트리밍 기준 세로형) */
+}
+
 .saju_input_arrow   { top: 62vh; left: 77vw; width: 10vw; }
 .saju_input_bubble  { top: 63vh; left: 69vw; width: 38vw; }
 .profile_arrow      { top: 80vh; left: 75vw; width: 10vw; }
@@ -327,7 +366,6 @@ input:focus {
 /* =========================
    Unknown birth time (공용)
 ========================= */
-/* 체크박스: 붉은 계열 + 위치 */
 .unknown-btn {
   position: absolute;
   top: 82vh;           /* fallback */
@@ -340,8 +378,6 @@ input:focus {
   accent-color: #eb2929;
   cursor: pointer;
 }
-
-/* 라벨(이미지): 체크박스 옆 */
 .unknown_birthtime {
   position: absolute;
   top: 82vh;           /* fallback */
@@ -396,3 +432,79 @@ input:focus {
 }
 /* circle 표시는 JS로 is-active 달아줌 */
 .circle-mark.is-active { display: block; }
+
+/* =========================
+   (공통) 표 기본 스타일 — 페이지에서 재사용
+   위치/크기는 각 페이지 CSS에서 제어
+========================= */
+.styled-table{
+  width:100%;
+  border-collapse:collapse;
+  background:#fff;
+  border:1px solid #e6d8b6;
+  box-shadow:0 6px 18px rgba(0,0,0,.06);
+  border-radius:12px;
+  overflow:hidden;
+}
+.styled-table th, .styled-table td{
+  border:1px solid #d4c39d;
+  padding:12px 14px;
+  line-height:1.6;
+}
+.styled-table thead th{ background:#f6e8c8; text-align:center; font-weight:800; }
+.styled-table tbody td:first-child{ font-weight:700; }
+.muted{ opacity:.65 }
+
+/* =========================
+   Saju 2page (오행/십성 결과) 보정
+========================= */
+
+/* 우상단 기와 이미지: .ui가 translate(-50%, -50%)라서 밀리는 문제 → 무효화 */
+.saju-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40vw;
+  max-width: 600px;
+  transform: none !important;   /* 🔧 핵심: 좌표 보정 */
+  z-index: 1;
+}
+
+/* 2페이지 색상 팔레트 */
+:root{
+  --elem-wood: #00b386; /* 목(청록) */
+  --elem-fire: #ff6b6b; /* 화(코랄) */
+  --elem-earth:#f0b44d; /* 토(황토) */
+  --elem-metal:#9aa3ad; /* 금(회색) */
+  --elem-water:#3fa9f5; /* 수(파랑) */
+
+  --gray-1:#222;
+  --gray-2:#444;
+  --gray-3:#777;
+  --gray-4:#bdbdbd;
+  --gray-5:#e0e0e0;
+}
+
+/* 표 색 포인트 (오행명에 색 강조) */
+.tr-elem-목  td:first-child { color: var(--elem-wood);  font-weight:800; }
+.tr-elem-화  td:first-child { color: var(--elem-fire);  font-weight:800; }
+.tr-elem-토  td:first-child { color: var(--elem-earth); font-weight:800; }
+.tr-elem-금  td:first-child { color: var(--elem-metal); font-weight:800; }
+.tr-elem-수  td:first-child { color: var(--elem-water); font-weight:800; }
+
+/* 표 머리글(‘오행’, ‘십성’ 한 줄) 강조 */
+.table-title {
+  background:#f6e8c8;
+  border:1px solid #d4c39d;
+  border-bottom: none;
+  border-radius: 12px 12px 0 0;
+  padding:10px 14px;
+  font-weight:900;
+  text-align:center;
+  width: 34vw;
+  max-width: 620px;
+  margin: 0 auto -1px;  /* 테이블과 딱 맞닿게 */
+}
+
+/* 뒤로가기 화살표 (consult/arrow-left.png 사용) 크기만 살짝 고정 */
+.saju-back img { width: 9vw; max-width: 120px; height: auto; }

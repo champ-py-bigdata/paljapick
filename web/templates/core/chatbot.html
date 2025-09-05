@@ -1,20 +1,319 @@
-﻿{% extends "base.html" %}
+{# web/templates/core/chatbot.html — FINAL (layout upscale + chips + ctx inject, v=20250825-4) #}
+{% extends "base.html" %}
 {% load static %}
-{% block title %}?붿옄移쒓뎄{% endblock %}
+{% block title %}팔자친구{% endblock %}
 
-{% block body %}
-<div class="container">
-  <img src="{% static 'img/background_full.png' %}" alt="" class="background">
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'blog/consult.css' %}?v=20250825-3">
+<style>
+  /* ── 페이지 전역 변수 + 이동 오프셋 ───────────────────────── */
+  :root{
+    --bg-img: url("{% static 'img/background_mainpage.png' %}") !important;
 
-  <a href="/">
-    <img src="{% static 'img/paljapick_Logo.png' %}" alt="濡쒓퀬" class="button logo">
-  </a>
+    /* 기본 레이아웃 */
+    --paper-top: 6vh;
+    --paper-inset-top: 14%;
+    --scroll-max: 1320px;
+    --canvas-max-w: 1180px;
+    --brush-size: 44px;
 
-  <div style="position:absolute; top:15vh; left:50vw; transform:translateX(-50%); width:70vw; color:#fff;">
-    <h1>?붿옄移쒓뎄</h1>
-    <p>?ш린??梨쀫큸 ?곕룞???꾪븳 ??낅땲?? (API Key/?몄뀡/?꾨＼?꾪듃????먮텇???곕룞)</p>
-    <p>?????섏씠吏??濡쒓렇??+ ???ъ＜ ??/?? ?대엺 ?꾨즺 ?꾩뿉留??묎렐 媛?ν빀?덈떎.</p>
-  </div>
-</div>
+    /* ▼ 위치 미세조정 오프셋(필요 시 숫자만 변경) */
+    --chat-logo-dx: -12vw;  /* 팔자친구 로고: X ← 왼쪽(“1 + 1/3 로고” 정도) */
+    --chat-logo-dy: -8vh;   /* 팔자친구 로고: Y ↑ 위쪽(“1 로고” 정도) */
+    --chat-inner-dy: -6vh;  /* 툴바/채팅/입력줄 묶음: 위로(“반 개” 정도) */
+  }
+
+  /* ── 캔버스/내부 프레임 ───────────────────────────────────── */
+  .canvas{
+    max-width: min(95vw, var(--canvas-max-w));
+    margin: 2vh auto 4vh auto;
+    position: relative;
+    padding-bottom: 0.5vh; /* 손잡이에 종이가 더 가깝게 보이도록 */
+  }
+  .canvas .inner{
+    /* 먹칠 로고가 채팅을 가리지 않도록 상단 패딩 확보 */
+    padding-top: clamp(88px, 13vh, 160px);
+    /* ▼ 오프셋: 툴바/채팅/전송 버튼을 한 번에 위로 이동 */
+    transform: translateY(var(--chat-inner-dy));
+  }
+
+  /* ── 먹칠 로고(팔자친구) ─────────────────────────────────── */
+  .friend-logo{
+    position: absolute;
+    top: clamp(14px, 3.2vh, 46px);
+    left: 50%;
+    /* 가운데 기준(-50%) + 추가 오프셋 */
+    transform: translate(calc(-50% + var(--chat-logo-dx)), var(--chat-logo-dy));
+    width: clamp(260px, 28vw, 420px);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* ── 채팅 영역 ───────────────────────────────────────────── */
+  #chat.chat{
+    width:100%; margin:0; flex:1;
+    min-height: 340px;
+    max-height: min(72vh, 880px);
+    overflow:auto;
+    background:#fff; border-radius:12px; border:1px solid #ddd; padding:12px;
+  }
+
+  .message{ display:flex; gap:10px; margin:8px 0; }
+  .message .avatar{ width:36px; height:36px; border-radius:999px; overflow:hidden; flex:0 0 36px; }
+  .message .avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .message .bubble{ flex:1; white-space:pre-wrap; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; }
+  .pill, .toolbar .btn, #btnSummary{ letter-spacing:.2px; }
+
+  /* ── 입력줄/보내기 버튼: 오른쪽에 ‘딱 붙게’ 정렬 ─────────── */
+  .composer-line{
+    display:flex; align-items:stretch; gap:8px; margin-top:12px;
+  }
+  .chatbar{
+    flex:1; height:64px; position:relative; display:flex; align-items:center;
+    background: url("{% static 'img/consult/chat.png' %}") 0 0 / 100% 100% no-repeat;
+    padding: 12px 70px 12px 14px;
+    border-radius:10px;
+  }
+  .chatbar textarea{
+    width:100%; height:100%;
+    border:0; outline:0; background:transparent; resize:vertical;
+    min-height:40px; max-height:160px; padding:8px 6px;
+    font-family: var(--font-ui);
+  }
+  .brush-in{
+    position:absolute; right:8px; top:50%; transform: translateY(-54%);
+    width: var(--brush-size); height: var(--brush-size);
+    background: url("{% static 'img/consult/brush.png' %}") center/contain no-repeat;
+    pointer-events:none;
+  }
+  .send-btn{
+    height:64px; min-width:96px;
+    padding:0 14px; border:0; border-radius:10px;
+    background:#222; color:#fff; cursor:pointer;
+    font-family: var(--font-ui);
+    align-self:stretch;  /* 입력창과 동일 높이로 평행 정렬 */
+  }
+
+  @media (max-width:640px){
+    .canvas .inner{ padding-top: 92px; }
+    #chat.chat{ max-height: 62vh; }
+    .chatbar{ height:56px; padding-right:60px }
+    .send-btn{ height:56px; min-width:88px }
+  }
+
+  /* ── 선택 카테고리/디버그 칩 ─────────────────────────────── */
+  .chips{position:fixed; top:10vh; right:4vw; display:flex; gap:8px; z-index:20}
+  .chip{background:#ffffffcc; border:1px solid #ddd; padding:.5rem .75rem; border-radius:999px; font-size:.9rem}
+  .chip a{color:inherit; text-decoration:underline}
+  .chip.debug{max-width:28rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  @media (max-width:768px){ .chips{top:8vh; right:3vw; gap:6px} .chip{font-size:.8rem} }
+</style>
 {% endblock %}
 
+{% block content %}
+<div class="page-wrap">
+  <a class="logo-link" href="{% url 'web:home' %}" aria-label="홈으로">
+    <img class="logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+  </a>
+
+  <div class="canvas">
+    <div class="layer ink ink-mask"></div>
+    <img class="friend-logo" src="{% static 'img/consult/friend_logo.png' %}" alt="팔자친구">
+
+    <div class="inner">
+      <div class="toolbar">
+        <div class="pill">팔자친구</div>
+        <div class="right">
+          <button id="btnSummary" class="btn" type="button"
+                  style="border:1px solid rgba(43,43,43,.35);background:#fff;border-radius:10px;padding:6px 10px">
+            요약 보기
+          </button>
+        </div>
+      </div>
+
+      <div id="chat" class="chat" aria-live="polite"></div>
+
+      <div class="composer-line">
+        {% csrf_token %}
+        <div class="chatbar">
+          <textarea id="msg" placeholder="메시지를 입력하세요. (Enter 전송 · Shift+Enter 줄바꿈)"></textarea>
+          <i class="brush-in" aria-hidden="true"></i>
+        </div>
+        <button id="send" class="send-btn" type="button" aria-label="전송">전송</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── 선택 카테고리/디버그 칩 (권장) ─────────────────────────── #}
+<div class="chips">
+  {% if category_label %}
+    <div class="chip">
+      선택 카테고리: <strong>{{ category_label }}</strong>
+      &nbsp;·&nbsp;<a href="{% url 'web:categories' %}">변경</a>
+    </div>
+  {% else %}
+    <div class="chip"><a href="{% url 'web:categories' %}">카테고리 선택</a></div>
+  {% endif %}
+
+  {# ?debug=1 붙이면 최신 사주 일부 노출(테스트용) #}
+  {% if request.GET.debug == '1' and reading %}
+    <div class="chip debug">
+      생년월일: {{ reading.birth_date }}{% if reading.birth_time %} {{ reading.birth_time }}{% endif %}
+      · 요약: {{ reading.summary|default:"-" }}
+    </div>
+  {% endif %}
+</div>
+
+{# ── 프론트 초기화용 컨텍스트 안전 주입 ─────────────────────── #}
+{% if reading %}{{ reading|json_script:"reading-data" }}{% endif %}
+<script id="chat-ctx" type="application/json">
+  {"sid": {{ sid|default:"null"|safe }}, "category_key": "{{ category_key|default:'' }}", "category_label": "{{ category_label|default:'' }}"}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // ─── 공통 준비 ─────────────────────────────────────────────
+  function getCookie(name){
+    const m=document.cookie.match('(^|;)\\s*'+name+'\\s*=\\s*([^;]+)'); return m?m.pop():'';
+  }
+  const CSRF=getCookie('csrftoken');
+
+  const AVATAR={
+    assistant:"{% static 'img/consult/palja.png' %}",
+    user:"{% static 'img/consult/me.png' %}"
+  };
+
+  // URL에서 /chat/<sid> 추출. 없으면 guard로 복구 시도.
+  const parts=location.pathname.split("/").filter(Boolean);
+  let SID = (parts[0]==="chat" && parts[1]) ? parts[1] : "";
+
+  const chatEl = document.getElementById('chat');
+  const msgEl  = document.getElementById('msg');
+  const sendBtn= document.getElementById('send');
+  const sumBtn = document.getElementById('btnSummary');
+
+  const getCategory = () => (localStorage.getItem('chosen_category')||'GENERAL');
+
+  function append(role, text){
+    const wrap=document.createElement('div'); wrap.className='message '+role;
+    const a=document.createElement('div'); a.className='avatar';
+    const img=document.createElement('img'); img.src=AVATAR[role]; img.alt=role; a.appendChild(img);
+    const b=document.createElement('div'); b.className='bubble'; b.textContent=text||'';
+    wrap.append(a,b); chatEl.appendChild(wrap); chatEl.scrollTop=chatEl.scrollHeight;
+  }
+
+  async function ensureSid(){
+    if(SID) return SID; // 이미 있으면 끝
+    try{
+      const r=await fetch('/api/guard/status',{credentials:'same-origin'});
+      if(r.ok){
+        const j=await r.json();
+        if(j.last_session_id){ SID=j.last_session_id; return SID; }
+      }
+    }catch(e){}
+    alert('세션 ID가 없습니다. 카테고리를 먼저 선택해 세션을 생성해 주세요.');
+    location.href='/categories';
+    throw new Error('no sid');
+  }
+
+  async function loadHistory(){
+    const sid = await ensureSid();
+    try{
+      const r=await fetch(`/api/session/${sid}/messages/?limit=100`,{
+        credentials:'same-origin', headers:{'Accept':'application/json'}
+      });
+      const ct=r.headers.get('content-type')||'';
+      if (r.status===401 || r.status===403){
+        location.href=`/login?next=/chat/${sid}`; return;
+      }
+      if (!ct.includes('application/json')) throw new Error('Unexpected response');
+      const d=await r.json();
+      chatEl.textContent='';
+      (d.messages||[]).forEach(m=>append(m.role,m.content||''));
+      if(!(d.messages||[]).length) append('assistant','시작해볼까? 궁금한 걸 편하게 물어봐!');
+    }catch(e){
+      append('assistant','이전 대화를 불러오는 데 실패했어요. 바로 시작해 보세요.');
+    }
+  }
+
+  async function send(){
+    const text=(msgEl.value||'').trim(); if(!text) return;
+    const sid = await ensureSid();
+
+    append('user',text); msgEl.value=''; msgEl.focus(); sendBtn.disabled=true;
+    try{
+      const r=await fetch(`/api/session/${sid}/messages/`,{
+        method:'POST', credentials:'same-origin',
+        headers:{
+          'Content-Type':'application/json',
+          'Accept':'application/json',
+          'X-CSRFToken':CSRF
+        },
+        body:JSON.stringify({message:text})
+      });
+      const ct=r.headers.get('content-type')||'';
+      if (r.status===401 || r.status===403){
+        location.href=`/login?next=/chat/${sid}`; return;
+      }
+      if (!ct.includes('application/json')) throw new Error('Unexpected response');
+      const d=await r.json();
+      append('assistant', d.reply || '(응답 없음)');
+    }catch(e){
+      append('assistant','메시지 전송에 실패했어요. 잠시 후 다시 시도해 주세요.');
+    }finally{
+      sendBtn.disabled=false;
+    }
+  }
+
+  async function summarizeAndGo(){
+    try{
+      sumBtn.disabled=true; sumBtn.textContent='요약 중…';
+      const r=await fetch('/api/consult',{// 백엔드 요약 API(프로토타입)
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          'Accept':'application/json',
+          'X-CSRFToken':CSRF
+        },
+        body:JSON.stringify({
+          category:getCategory(),
+          question:"",
+          session_id: SID || null,
+          summarize:true
+        })
+      });
+      const ct=r.headers.get('content-type')||'';
+      const data=ct.includes('application/json')?await r.json():{};
+      const summary=data.summary||"";
+      if(summary){
+        localStorage.setItem('consult_last_summary', summary);
+        localStorage.setItem('consult_last_category', getCategory());
+      }
+    }catch(e){ /* 실패해도 이동 */ }
+    finally{
+      location.href='/consult/result/';
+    }
+  }
+
+  sendBtn.addEventListener('click', send);
+  msgEl.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+  });
+  sumBtn.addEventListener('click', summarizeAndGo);
+
+  // 초기 로드
+  loadHistory();
+
+  // ── 선택: 컨텍스트 JSON 주입(백엔드 주입값을 전역으로) ─────────
+  (function(){
+    const ctxEl = document.getElementById('chat-ctx');
+    const ctx = ctxEl ? JSON.parse(ctxEl.textContent) : {};
+    let reading = {};
+    const rEl = document.getElementById('reading-data');
+    if (rEl) reading = JSON.parse(rEl.textContent);
+    window.CHAT_CTX = { ...ctx, reading }; // 필요 시 WS/REST 프롬프트 빌드에 사용
+  })();
+</script>
+{% endblock %}

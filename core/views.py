@@ -1,24 +1,31 @@
-﻿# core/views.py
+# core/views.py
 import json
 import uuid
 import csv
 import io
+import logging
 
 from django.http import JsonResponse, HttpResponseBadRequest, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_GET
 from django.contrib.admin.views.decorators import staff_member_required
 from django.utils import timezone
 from django.db import transaction, connection
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.db.models import Q
+from django.utils.dateparse import parse_datetime
 
 from .models import (
     Category, SajuReading, ConversationSession,
     ConversationMessage, EmailQueue
 )
-from .llm import chat  # LLM call wrapper (replace with your own implementation if needed)
+
+# consult 서비스 사용 (LLM 프롬프트/호출)
+from consult.services.llm_openai import chat_complete
+from consult.services.prompts_consult import build_prompt
+
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------
 # Helpers
@@ -40,9 +47,20 @@ def _now():
     return timezone.now()
 
 # ----------------------------------------------------------------------
-# 1) Categories
+# 0) Public categories (simple list for UI)
+#     - 로그인 없이 사용 가능
 # ----------------------------------------------------------------------
+@require_GET
+def api_categories(request):
+    active_mgr = getattr(Category.objects, "active", None)
+    qs = Category.objects.active() if callable(active_mgr) \
+         else Category.objects.filter(is_active=True).order_by("sort_order", "id")
+    items = list(qs.values("id", "key", "label", "ui_meta"))
+    return j({"items": items})
 
+# ----------------------------------------------------------------------
+# 1) Categories (auth, detail with tags)
+# ----------------------------------------------------------------------
 @login_required(login_url="/login")
 def list_categories(request):
     rows = Category.objects.filter(is_active=True).order_by("sort_order")
@@ -61,8 +79,7 @@ def list_categories(request):
 # ----------------------------------------------------------------------
 # 2) Create session
 # ----------------------------------------------------------------------
-
-@csrf_exempt  # If you call this from static HTML, keep exempt; otherwise use CSRF token.
+@csrf_exempt  # static 호출 등 고려 시 유지
 @login_required(login_url="/login")
 def create_session(request):
     if request.method != "POST":
@@ -82,7 +99,7 @@ def create_session(request):
     if not cat:
         return HttpResponseBadRequest("invalid category_key")
 
-    # Find latest SELF reading; if none, create a demo reading (for demo only)
+    # 최신 reading 없으면 데모 생성
     reading = (SajuReading.objects
                .filter(user_id=request.user.id)
                .order_by("-created_at")
@@ -113,18 +130,32 @@ def create_session(request):
 # ----------------------------------------------------------------------
 # 3) Messages: GET (history) / POST (send)
 # ----------------------------------------------------------------------
-
 @csrf_exempt
 @login_required(login_url="/login")
 def messages(request, sid):
     if request.method == "GET":
-        qs = (ConversationMessage.objects
-              .filter(session_id=sid, is_deleted=0)
-              .order_by("created_at")
-              .values("role", "content", "created_at"))
+        # 증분 로딩: ?limit, ?since=ISO8601
+        limit = min(int(request.GET.get("limit", 50)), 200)
+        since = request.GET.get("since")
+
+        qs = (
+            ConversationMessage.objects
+            .filter(session_id=sid, is_deleted=0)
+            .order_by("created_at")
+        )
+        if since:
+            dt = parse_datetime(since)
+            if dt:
+                qs = qs.filter(created_at__gt=dt)
+
+        rows = list(qs.values("role", "content", "created_at")[:limit])
+
+        def _iso(dt):
+            return dt.isoformat() if getattr(dt, "isoformat", None) else None
+
         return j({"messages": [
-            {"role": m["role"], "content": m["content"], "ts": m["created_at"].isoformat()}
-            for m in qs
+            {"role": m["role"], "content": m["content"], "ts": _iso(m["created_at"])}
+            for m in rows
         ]})
 
     if request.method == "POST":
@@ -137,13 +168,15 @@ def messages(request, sid):
         if not user_text:
             return HttpResponseBadRequest("empty message")
 
-        session = (ConversationSession.objects
-                   .filter(id=sid, user_id=request.user.id, status="OPEN")
-                   .first())
+        session = (
+            ConversationSession.objects
+            .filter(id=sid, user_id=request.user.id, status="OPEN")
+            .first()
+        )
         if not session:
             return HttpResponseBadRequest("invalid or closed session")
 
-        # Resolve category label/key (ForeignKey not used)
+        # 카테고리 라벨/키
         cat_label = "General"
         cat_key = None
         if session.category_id:
@@ -152,12 +185,12 @@ def messages(request, sid):
                 cat_label = cat.label or "General"
                 cat_key = cat.key
 
-        # Save user message
+        # 유저 메시지 저장 (LLM 이전에 저장)
         ConversationMessage.objects.create(
             session_id=sid, role="user", content=user_text, created_at=_now()
         )
 
-        # Recent history (limit)
+        # 최근 히스토리 (오래된 → 최신)
         HIST_LIMIT = int(getattr(settings, "CHAT_HISTORY_LIMIT", 20))
         history_qs = (
             ConversationMessage.objects
@@ -165,39 +198,59 @@ def messages(request, sid):
             .order_by("-created_at")
             .values("role", "content")[:HIST_LIMIT]
         )
-        history = list(history_qs)[::-1]  # oldest -> newest
+        history = list(history_qs)[::-1]
 
-        # Load DB template + model hint (if exists)
-        from .services.prompts import get_system_and_model
-        system_msgs, model_hint, has_tpl = get_system_and_model(
-            category_key=cat_key,
-            fallback_label=cat_label
-        )
+        # SajuReading 안전 접근 (profile_json 없어도 OK)
+        saju_summary = None
+        profile_json = None
+        if session.reading_id:
+            r = SajuReading.objects.filter(id=session.reading_id).first()
+            if r:
+                saju_summary = getattr(r, "summary_text", None)
+                profile_json = getattr(r, "profile_json", None)  # 필드가 없으면 None
 
-        # Final prompt = system + history
-        prompt = system_msgs + history
+        # 프롬프트 구성 (구버전 시그니처도 호환)
+        try:
+            prompt_text = build_prompt(
+                hist=history,
+                category=cat_key or cat_label,
+                user_msg=user_text,
+                saju_summary=saju_summary,
+                profile_json=profile_json,
+            )
+        except TypeError:
+            prompt_text = build_prompt(
+                hist=history,
+                category=cat_key or cat_label,
+                user_msg=user_text,
+                saju_summary=saju_summary,
+            )
 
-        # Key rule:
-        # - If a DB template exists, use ONLY the template tone (category_key=None).
-        # - If not, use the default category tone (category_key=cat_key).
-        ai_text = chat(
-            prompt,
-            category_key=(None if has_tpl else cat_key),
-            model=model_hint
-        )
+        # LLM 호출 안전 처리 (예외 시 200 + fallback)
+        try:
+            out = chat_complete(prompt_text)
+            if isinstance(out, dict):
+                ai_text = (out.get("content") or out.get("message") or "").strip()
+                model = (out.get("model") or "").strip()
+            else:
+                ai_text = (str(out) if out is not None else "").strip()
+                model = ""
+            if not ai_text:
+                ai_text = "지금은 답변을 생성할 수 없어요. 잠시 후 다시 시도해 주세요."
+        except Exception:
+            logger.exception("chat_complete failed")
+            ai_text = "지금은 답변을 생성할 수 없어요. 잠시 후 다시 시도해 주세요."
+            model = "fallback"
 
-        # Save assistant message
+        # 어시스턴트 메시지 저장
         ConversationMessage.objects.create(
             session_id=sid, role="assistant", content=ai_text, created_at=_now()
         )
-        return j({"reply": ai_text})
-
-    return HttpResponseBadRequest("GET/POST only")
+        return j({"reply": ai_text, "model": model})
 
 # ----------------------------------------------------------------------
 # 4) End session (and optional email queue)
 # ----------------------------------------------------------------------
-
 @csrf_exempt
 @login_required(login_url="/login")
 def end_session(request, sid):
@@ -210,9 +263,11 @@ def end_session(request, sid):
         return HttpResponseBadRequest("invalid json")
 
     opt_in = bool(body.get("email_opt_in"))
-    session = (ConversationSession.objects
-               .filter(id=sid, user_id=request.user.id, status="OPEN")
-               .first())
+    session = (
+        ConversationSession.objects
+        .filter(id=sid, user_id=request.user.id, status="OPEN")
+        .first()
+    )
     if not session:
         return HttpResponseBadRequest("invalid or closed session")
 
@@ -238,12 +293,9 @@ def end_session(request, sid):
 
 # ----------------------------------------------------------------------
 # 5) List sessions (for current user)
-#    Example: /api/sessions?status=OPEN&order=asc&limit=50&pretty=1
 # ----------------------------------------------------------------------
-
 @login_required(login_url="/login")
 def list_sessions(request):
-    # query params
     limit = min(max(int(request.GET.get("limit", 20)), 1), 200)
     status = (request.GET.get("status") or "").upper()      # "OPEN" | "ENDED"
     category = (request.GET.get("category") or "").strip()  # key or label (partial)
@@ -251,7 +303,6 @@ def list_sessions(request):
     pretty = request.GET.get("pretty") == "1"
     tz = timezone.get_current_timezone()
 
-    # base queryset
     qs = ConversationSession.objects.filter(user_id=request.user.id)
     if status in ("OPEN", "ENDED"):
         qs = qs.filter(status=status)
@@ -264,11 +315,9 @@ def list_sessions(request):
     qs = qs.order_by("started_at" if order == "asc" else "-started_at")[:limit]
     rows = list(qs)
 
-    # category label map
     cat_ids = [r.category_id for r in rows if r.category_id]
     cat_map = {c.id: c.label for c in Category.objects.filter(id__in=cat_ids)}
 
-    # last message snippet per session
     sid_list = [r.id for r in rows]
     last_map = {}
     if sid_list:
@@ -299,7 +348,7 @@ def list_sessions(request):
         "status": r.status,
         "started_at": fmt(r.started_at),
         "ended_at": fmt(r.ended_at),
-        "last_msg": last_map.get(r.id),   # {'role','content','created_at'}
+        "last_msg": last_map.get(r.id),
     } for r in rows]
 
     if pretty:
@@ -310,15 +359,8 @@ def list_sessions(request):
 # ----------------------------------------------------------------------
 # 6) Guard (home center button) & demo reading creator
 # ----------------------------------------------------------------------
-
 @login_required(login_url="/login")
 def guard_status(request):
-    """
-    Return:
-      - logged_in: True
-      - has_reading: whether user has at least 1 SajuReading
-      - last_session_id: most recent session id if any
-    """
     has_reading = SajuReading.objects.filter(user_id=request.user.id).exists()
     last_sess = (ConversationSession.objects
                  .filter(user_id=request.user.id)
@@ -335,10 +377,6 @@ def guard_status(request):
 @require_POST
 @login_required(login_url="/login")
 def reading_create_demo(request):
-    """
-    Create a demo reading (for quick trial).
-    Replace with real input/calculation later.
-    """
     SajuReading.objects.create(
         user_id=request.user.id,
         target_type="SELF",
@@ -352,7 +390,6 @@ def reading_create_demo(request):
 # ----------------------------------------------------------------------
 # 7) Debug & dumps (staff only)
 # ----------------------------------------------------------------------
-
 @staff_member_required(login_url="/login")
 def debug_db(request):
     info = connection.settings_dict

@@ -1,19 +1,39 @@
+{# web/templates/saju/new_mansae.html — FINAL (time input 적용, 기능 보존) #}
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}사주 입력{% endblock %}
+{% block title %}팔자픽: 사주팔자{% endblock %}
 
-{% block content %}
+{% block extra_css %}
+<style>
+  .container { position: relative; }
+  .background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
+
+  .button, .ui,
+  .signup_input-name, .signup_input-birthyear,
+  .signup_input-birthmonth, .signup_input-birthday, .signup_input-birthtime { position:absolute; }
+
+  /* 동그라미 */
+  .circle-mark{ position:absolute; pointer-events:none; z-index:3; display:none; }
+  .circle-mark.on{ display:block; }
+
+  .sr-only{
+    position:absolute !important; width:1px; height:1px; margin:-1px; padding:0;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+</style>
+{% endblock %}
+
+{% block body %}
 <div class="container">
-  <!-- 배경 -->
-  <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
-
-  <!-- 로고(홈으로) : url 네임스페이스 없이 'home' 사용 -->
-  <a href="{% url 'home' %}">
-    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="로고">
+  <!-- 회원가입 페이지와 동일한 하프 배경 -->
+  <img class="background" src="{% static 'img/background_half.png' %}" alt="배경">
+  
+  <a href="{% url 'web:home' %}">
+    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="홈">
   </a>
 
-  <!-- 라벨/장식 (원하는 만큼 유지) -->
+  <!-- 장식/UI -->
   <img class="ui signup_signup"        src="{% static 'img/sajupalja.png' %}"               alt="사주팔자">
   <img class="ui signup_saju-info"     src="{% static 'img/signup_saju-info.png' %}"        alt="사주 정보">
   <img class="ui signup_name"          src="{% static 'img/signup_name.png' %}"             alt="이름">
@@ -21,79 +41,49 @@
   <img class="ui signup_birthyear"     src="{% static 'img/signup_birthyear.png' %}"        alt="출생년도">
   <img class="ui signup_birthmonth"    src="{% static 'img/signup_birthmonth.png' %}"       alt="출생월">
   <img class="ui signup_birthday"      src="{% static 'img/signup_birthday.png' %}"         alt="출생일">
-  <img class="ui signup_birthtime"     src="{% static 'img/signup_birthtime.png' %}"        alt="출생시">
+  <img class="ui signup_birthtime"     src="{% static 'img/signup_birthtime.png' %}"        alt="출생시각">
 
-  <!-- 성별/달력 버튼(표시용) -->
-  <img id="btn-gender-m" class="button signup_gender-m" src="{% static 'img/signup_gender-m.png' %}" draggable="false" alt="남자">
-  <img id="btn-gender-f" class="button signup_gender-f" src="{% static 'img/signup_gender-f.png' %}" draggable="false" alt="여자">
+  <!-- 성별 버튼 + 동그라미 -->
+  <img id="btn-gender-m" class="button signup_gender-m" src="{% static 'img/signup_gender-m.png' %}" draggable="false" alt="남성">
+  <img id="btn-gender-f" class="button signup_gender-f" src="{% static 'img/signup_gender-f.png' %}" draggable="false" alt="여성">
   <img id="mark-gender-m" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55vh; left:31vw; width:4.5vw;" alt="">
-  <img id="mark-gender-f" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55.2vh; left:36vw; width:4.5vw;" alt="">
-  <img id="btn-solar"  class="button signup_solarcalendar" src="{% static 'img/signup_solarcalendar.png' %}"  draggable="false" alt="양력">
-  <img id="btn-lunar"  class="button signup_lunarcalendar" src="{% static 'img/signup_lunarcalendar.png' %}" draggable="false" alt="음력">
-  <img id="mark-solar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:9.5vw; width:4.5vw;"  alt="">
+  <img id="mark-gender-f" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55vh; left:36vw; width:4.5vw;" alt="">
+
+  <!-- 양력/음력 버튼 + 동그라미 -->
+  <img id="btn-solar" class="button signup_solarcalendar" src="{% static 'img/signup_solarcalendar.png' %}" draggable="false" alt="양력">
+  <img id="btn-lunar" class="button signup_lunarcalendar" src="{% static 'img/signup_lunarcalendar.png' %}" draggable="false" alt="음력">
+  <img id="mark-solar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:9.5vw; width:4.5vw;" alt="">
   <img id="mark-lunar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:15vw; width:4.5vw;" alt="">
 
-  <!-- 메시지(뷰에서 messages.error 사용 시 표시) -->
-  {% if messages %}
-    <div style="position:absolute; top:12vh; left:50vw; transform:translateX(-50%); color:#ffcccc; z-index:5; text-align:center;">
-      {% for m in messages %}<div>{{ m }}</div>{% endfor %}
-    </div>
-  {% endif %}
-
-  <!-- 폼: reading_new가 기대하는 필드명으로 변경 -->
-  <form method="post" action="" autocomplete="on">
+  <!-- 입력폼 -->
+  <form action="{% url 'web:reading_new' %}" method="post" autocomplete="on">
     {% csrf_token %}
 
-    <!-- 이름(백엔드에서 아직 사용 안함. 원하면 저장/검증 로직 추가) -->
-    <label class="sr-only" for="sajuName">이름</label>
-    <input id="sajuName" name="display_name" class="signup_input-name" type="text" placeholder="이름" inputmode="text">
+    <input id="sajuName" name="name" class="signup_input-name" type="text" placeholder="이름" inputmode="text">
 
-    <!-- 생년월일 UI(연/월/일) -->
-    <label class="sr-only" for="sajuBirthyear">출생년도</label>
-    <input id="sajuBirthyear" class="signup_input-birthyear" type="number" placeholder="YYYY" inputmode="numeric" min="1900" max="2099">
+    <input id="sajuBirthyear" class="signup_input-birthyear" type="number" placeholder="YYYY" min="1900" max="2099">
+    <input id="sajuBirthmonth" class="signup_input-birthmonth" type="number" placeholder="MM" min="1" max="12">
+    <input id="sajuBirthday" class="signup_input-birthday" type="number" placeholder="DD" min="1" max="31">
 
-    <label class="sr-only" for="sajuBirthmonth">출생월</label>
-    <input id="sajuBirthmonth" class="signup_input-birthmonth" type="number" placeholder="MM" inputmode="numeric" min="1" max="12">
+    <!-- 🔹 here: text → time(step=60) -->
+    <input id="sajuBirthtime" class="signup_input-birthtime" name="birth_time"
+           type="time" step="60">
 
-    <label class="sr-only" for="sajuBirthday">출생일</label>
-    <input id="sajuBirthday" class="signup_input-birthday" type="number" placeholder="DD" inputmode="numeric" min="1" max="31">
-
-    <!-- 실제 전송할 birth_date_input (YYYY-MM-DD) -->
-    <input type="hidden" id="id_birth_date" name="birth_date_input" value="">
-
-    <!-- 출생시각 + 모름 체크 -->
-    <label class="sr-only" for="sajuBirthtime">출생시</label>
-    <input
-      id="sajuBirthtime"
-      name="birth_time_input"
-      class="signup_input-birthtime"
-      type="time"
-      placeholder="HH:MM"
-      inputmode="numeric"
-    >
-
-    <input
-      type="checkbox"
-      id="id_unknown_birth_time"
-      name="birth_time_unknown"
-      class="unknown-btn"
-      value="1"
-      aria-label="출생시각 모름"
-    />
+    <input type="checkbox" id="id_unknown_birth_time" name="unknown_birth_time" class="unknown-btn" aria-label="출생시각 모름">
     <label for="id_unknown_birth_time" class="unknown_birthtime">
       <img src="{% static 'img/unknown_birthtime.png' %}" alt="출생시각 모름">
     </label>
 
-    <!-- 필수 히든 필드: 뷰가 기대하는 키들 -->
-    <input id="id_calendar_type" name="calendar_type" type="hidden" value="SOLAR">  <!-- SOLAR|LUNAR -->
-    <input id="id_target_type"   name="target_type"   type="hidden" value="SELF">   <!-- SELF|OTHER -->
+    <!-- 히든 필드들 (뷰 reading_new가 소비) -->
+    <input type="hidden" id="id_target_type" name="target_type" value="{{ target_type|default:'SELF' }}">
+    <input type="hidden" id="id_gender" name="gender" value="">
+    <input type="hidden" id="id_calendar_type" name="calendar_type" value="">
+    <input type="hidden" id="id_birth_date_in" name="birth_date_input" value="">
+    <input type="hidden" id="id_birth_time_in" name="birth_time_input" value="">
+    <input type="hidden" id="id_birth_time_unk" name="birth_time_unknown" value="">
 
-    <!-- (선택) 성별은 현재 백엔드에서 사용하지 않지만 유지 가능 -->
-    <input id="id_gender" name="gender" type="hidden" value="M">
-
-    <!-- 제출 버튼 -->
     <button type="submit" class="button saju_input_arrow" aria-label="사주팔자 보러가기">
-      <img src="{% static 'img/arrow.png' %}" alt="화살표">
+      <img src="{% static 'img/arrow.png' %}" alt="다음">
     </button>
   </form>
 </div>
@@ -101,63 +91,50 @@
 
 {% block scripts %}
 <script>
-  // 연/월/일 → YYYY-MM-DD 로 합쳐 hidden에 넣기
-  function updateBirthDate() {
-    const y = document.getElementById('sajuBirthyear').value.padStart(4, '0');
-    const m = document.getElementById('sajuBirthmonth').value.padStart(2, '0');
-    const d = document.getElementById('sajuBirthday').value.padStart(2, '0');
-    const hidden = document.getElementById('id_birth_date');
-    hidden.value = (y && m && d) ? `${y}-${m}-${d}` : '';
+(function(){
+  const $ = (id)=>document.getElementById(id);
+
+  /* ===== 성별 동그라미 & 히든 ===== */
+  const btnGM=$('btn-gender-m'), btnGF=$('btn-gender-f');
+  const mkGM=$('mark-gender-m'), mkGF=$('mark-gender-f');
+  const hidGender=$('id_gender');
+  btnGM?.addEventListener('click', ()=>{ mkGM.classList.add('on'); mkGF.classList.remove('on'); hidGender.value='M'; });
+  btnGF?.addEventListener('click', ()=>{ mkGF.classList.add('on'); mkGM.classList.remove('on'); hidGender.value='F'; });
+
+  /* ===== 양/음력 동그라미 & 히든 ===== */
+  const btnSol=$('btn-solar'), btnLun=$('btn-lunar');
+  const mkSol=$('mark-solar'), mkLun=$('mark-lunar');
+  const hidCal=$('id_calendar_type');
+  btnSol?.addEventListener('click', ()=>{ mkSol.classList.add('on'); mkLun.classList.remove('on'); hidCal.value='SOLAR'; });
+  btnLun?.addEventListener('click', ()=>{ mkLun.classList.add('on'); mkSol.classList.remove('on'); hidCal.value='LUNAR'; });
+
+  /* ===== 생년월일/시간 → 히든 동기화 ===== */
+  const y=$('sajuBirthyear'), m=$('sajuBirthmonth'), d=$('sajuBirthday'), t=$('sajuBirthtime');
+  const unk=$('id_unknown_birth_time');
+  const birthDateIn=$('id_birth_date_in'), birthTimeIn=$('id_birth_time_in'), birthTimeUnk=$('id_birth_time_unk');
+
+  function syncDate(){
+    const yy=(y?.value||'').padStart(4,'0');
+    const mm=(m?.value||'').padStart(2,'0');
+    const dd=(d?.value||'').padStart(2,'0');
+    birthDateIn.value = (y?.value && m?.value && d?.value) ? `${yy}-${mm}-${dd}` : '';
   }
-  ['sajuBirthyear','sajuBirthmonth','sajuBirthday'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', updateBirthDate);
+  function syncTime(){
+    birthTimeUnk.value = (unk?.checked ? '1' : '');
+    birthTimeIn.value  = (unk?.checked ? '' : (t?.value||''));
+    if(unk?.checked){
+      t?.setAttribute('disabled','disabled');   // required일 가능성 대비
+    }else{
+      t?.removeAttribute('disabled');
+    }
+  }
+
+  ['input','change'].forEach(ev=>{
+    y?.addEventListener(ev,syncDate); m?.addEventListener(ev,syncDate); d?.addEventListener(ev,syncDate);
+    t?.addEventListener(ev,syncTime); unk?.addEventListener(ev,syncTime);
   });
-  updateBirthDate();
-
-  // '모름' 체크 시 시간 입력 비활성화
-  const unknownChk = document.getElementById('id_unknown_birth_time');
-  const timeInput  = document.getElementById('sajuBirthtime');
-  function toggleTime() {
-    const off = unknownChk.checked;
-    timeInput.disabled = off;
-    if (off) timeInput.value = "";
-  }
-  if (unknownChk) { unknownChk.addEventListener('change', toggleTime); toggleTime(); }
-
-  // 양/음력 버튼 클릭 시 calendar_type 셋업 + 마크 토글
-  const calHidden = document.getElementById('id_calendar_type');
-  const markSolar = document.getElementById('mark-solar');
-  const markLunar = document.getElementById('mark-lunar');
-  const btnSolar  = document.getElementById('btn-solar');
-  const btnLunar  = document.getElementById('btn-lunar');
-
-  function setCalendar(type) {
-    calHidden.value = type;
-    if (markSolar && markLunar) {
-      markSolar.style.opacity = (type === 'SOLAR') ? '1' : '0.3';
-      markLunar.style.opacity = (type === 'LUNAR') ? '1' : '0.3';
-    }
-  }
-  if (btnSolar) btnSolar.addEventListener('click', () => setCalendar('SOLAR'));
-  if (btnLunar)  btnLunar.addEventListener('click', () => setCalendar('LUNAR'));
-  setCalendar(calHidden.value || 'SOLAR');
-
-  // 성별 버튼(현재 백엔드 미사용, 필요하면 사용)
-  const genderHidden = document.getElementById('id_gender');
-  const markM = document.getElementById('mark-gender-m');
-  const markF = document.getElementById('mark-gender-f');
-  const btnM  = document.getElementById('btn-gender-m');
-  const btnF  = document.getElementById('btn-gender-f');
-  function setGender(g) {
-    genderHidden.value = g;
-    if (markM && markF) {
-      markM.style.opacity = (g === 'M') ? '1' : '0.3';
-      markF.style.opacity = (g === 'F') ? '1' : '0.3';
-    }
-  }
-  if (btnM) btnM.addEventListener('click', () => setGender('M'));
-  if (btnF) btnF.addEventListener('click', () => setGender('F'));
-  setGender(genderHidden.value || 'M');
+  // 초기 1회 동기화
+  syncDate(); syncTime();
+})();
 </script>
 {% endblock %}

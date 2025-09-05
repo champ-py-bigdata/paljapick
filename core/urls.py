@@ -1,32 +1,29 @@
 # core/urls.py
 from django.urls import path
-from .views import (
-    list_categories, create_session, messages, end_session,
-    debug_db, session_dump_json, session_dump_txt, session_dump_csv,
-    list_sessions,  
-    debug_overview,                          # (선택) 개요 API 쓰면 포함
-    guard_status, reading_create_demo,       # ← 추가
-)
+from . import views
 
 urlpatterns = [
-    # 기존 API
-    path("categories", list_categories),                   # /api/categories
-    path("session", create_session),                       # /api/session
-    path("session/<str:sid>/messages", messages),          # /api/session/<sid>/messages (GET/POST)
-    path("session/<str:sid>/end", end_session),            # /api/session/<sid>/end
-    
-    # 리스트 API(선택)
-    path("sessions", list_sessions),
-    
-    # 새로 추가된 두 개
-    path("guard/status", guard_status),              # GET
-    path("reading/create-demo", reading_create_demo),# POST
-    path("reading/demo", reading_create_demo),         # 추가(호환용)
+    # ── Categories ─────────────────────────────────────────────
+    # 공개용 간단 리스트
+    path("categories", views.api_categories, name="api_categories"),
+    # (선택) 로그인 상세 버전: 기존 list_categories도 살려두고 싶으면 별도 path로 유지
+    path("categories/detail", views.list_categories, name="categories_detail"),
 
-    # 디버그/내보내기
-    path("debug/db", debug_db),
-    path("debug/overview", debug_overview),      # ← 추가
-    path("debug/session/<str:sid>/json", session_dump_json),
-    path("debug/session/<str:sid>/txt", session_dump_txt),
-    path("debug/session/<str:sid>/csv", session_dump_csv),
+    # ── Session & Messages ─────────────────────────────────────
+    path("session", views.create_session, name="create_session"),                         # POST
+    path("session/<str:sid>/messages", views.messages, name="messages"),                  # GET/POST
+    path("session/<str:sid>/end", views.end_session, name="end_session"),                 # POST
+    path("sessions", views.list_sessions, name="sessions_list"),                          # GET (list)
+
+    # ── Guard & Demo Reading ───────────────────────────────────
+    path("guard/status", views.guard_status, name="guard_status"),                        # GET
+    path("reading/create-demo", views.reading_create_demo, name="reading_create_demo"),   # POST
+    path("reading/demo", views.reading_create_demo, name="reading_demo"),                 # POST (호환용)
+
+    # ── Debug / Export ─────────────────────────────────────────
+    path("debug/db", views.debug_db, name="debug_db"),
+    path("debug/overview", views.debug_overview, name="debug_overview"),
+    path("debug/session/<str:sid>/json", views.session_dump_json, name="session_dump_json"),
+    path("debug/session/<str:sid>/txt", views.session_dump_txt, name="session_dump_txt"),
+    path("debug/session/<str:sid>/csv", views.session_dump_csv, name="session_dump_csv"),
 ]
