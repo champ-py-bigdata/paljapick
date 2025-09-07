@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}팔자픽 : 정보 수정{% endblock %}
+
+{# 페이지 전용 CSS가 있으면 여기서 추가 #}
+{% block styles %}
+{# <link rel="stylesheet" href="{% static 'css/signup.css' %}"> #}
+{% endblock %}
+
+{% block body %}
+<div class="container">
+  <!-- 배경 -->
+  <img class="background" src="{% static 'img/background_full.png' %}" alt="배경">
+
+  <!-- 로고(홈으로) -->
+  <a href="{% url 'core:home' %}">
+    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="로고">
+  </a>
+
+  <!-- 라벨/장식 -->
+  <img class="ui signup_signup"        src="{% static 'img/profile.png' %}"                   alt="정보 수정">
+  <img class="ui signup_saju-info"     src="{% static 'img/signup_saju-info.png' %}"          alt="사주 정보">
+  <img class="ui signup_name"          src="{% static 'img/signup_name.png' %}"               alt="이름">
+  <img class="ui signup_email"         src="{% static 'img/email.png' %}"                     alt="이메일">
+  <img class="ui signup_password"      src="{% static 'img/password.png' %}"                  alt="비밀번호">
+  <img class="ui signup_login-info"    src="{% static 'img/signup_login-info.png' %}"         alt="로그인 정보">
+  <img class="ui login_bubble"         src="{% static 'img/profile_bubble.png' %}"            alt="저장하기">
+  <img class="ui signup_birthyear"     src="{% static 'img/signup_birthyear.png' %}"          alt="출생년도">
+  <img class="ui signup_birthmonth"    src="{% static 'img/signup_birthmonth.png' %}"         alt="출생월">
+  <img class="ui signup_birthday"      src="{% static 'img/signup_birthday.png' %}"           alt="출생일">
+  <img class="ui signup_birthtime"     src="{% static 'img/signup_birthtime.png' %}"          alt="출생시">
+
+  <!-- 성별 버튼 -->
+  <img id="btn-gender-m" class="button signup_gender-m" src="{% static 'img/signup_gender-m.png' %}" draggable="false" alt="남자">
+  <img id="btn-gender-f" class="button signup_gender-f" src="{% static 'img/signup_gender-f.png' %}" draggable="false" alt="여자">
+
+  <!-- 성별 동그라미 -->
+  <img id="mark-gender-m" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55vh; left:31vw; width:4.5vw;" alt="">
+  <img id="mark-gender-f" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55.2vh; left:36vw; width:4.5vw;" alt="">
+
+  <!-- 양/음력 버튼 -->
+  <img id="btn-solar" class="button signup_solarcalendar" src="{% static 'img/signup_solarcalendar.png' %}" draggable="false" alt="양력">
+  <img id="btn-lunar" class="button signup_lunarcalendar" src="{% static 'img/signup_lunarcalendar.png' %}" draggable="false" alt="음력">
+
+  <!-- 양/음력 동그라미 -->
+  <img id="mark-solar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:9.5vw; width:4.5vw;" alt="">
+  <img id="mark-lunar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:15vw; width:4.5vw;" alt="">
+
+  <!-- 폼: Django SignupForm 연동 -->
+  <form id="profileForm" action="{% url 'accounts:profile' %}" method="post" autocomplete="on">
+    {% csrf_token %}
+
+    <!-- 이름 -->
+    <label class="sr-only" for="profileName">이름</label>
+    <input
+      id="profileName"
+      name="{{ form.name.html_name }}"
+      class="signup_input-name"
+      type="text"
+      placeholder="이름"
+      inputmode="text"
+      value="{{ form.name.value|default_if_none:'' }}"
+    />
+
+    <!-- 출생년/월/일 (표시용 3칸) -->
+    <label class="sr-only" for="profileBirthyear">출생년도</label>
+    <input id="profileBirthyear" class="signup_input-birthyear" type="number" placeholder="YYYY" inputmode="numeric" min="1900" max="2099">
+
+    <label class="sr-only" for="profileBirthmonth">출생월</label>
+    <input id="profileBirthmonth" class="signup_input-birthmonth" type="number" placeholder="MM" inputmode="numeric" min="1" max="12">
+
+    <label class="sr-only" for="profileBirthday">출생일</label>
+    <input id="profileBirthday" class="signup_input-birthday" type="number" placeholder="DD" inputmode="numeric" min="1" max="31">
+
+    <!-- 실제 전송할 birth_date -->
+    <input type="hidden" id="id_birth_date" name="{{ form.birth_date.html_name }}" value="{{ form.birth_date.value|default_if_none:'' }}">
+
+    <!-- 출생시각 + 모름 체크 -->
+    <label class="sr-only" for="profileBirthtime">출생시</label>
+    <input
+      id="profileBirthtime"
+      name="{{ form.birth_time.html_name }}"
+      class="signup_input-birthtime"
+      type="text"
+      placeholder="HH:mm"
+      inputmode="numeric"
+      pattern="^([01]\\d|2[0-3]):?[0-5]\\d$"
+      value="{{ form.birth_time.value|default_if_none:'' }}"
+    >
+  <input
+    type="checkbox"
+    id="id_unknown_birth_time"
+    name="{{ form.unknown_birth_time.html_name }}"
+    class="unknown-btn"
+    {% if form.unknown_birth_time.value %}checked{% endif %}
+    aria-label="출생시각 모름"
+  />
+  <label for="id_unknown_birth_time" class="unknown_birthtime">
+    <img src="{% static 'img/unknown_birthtime.png' %}" alt="출생시각 모름">
+  </label>
+
+    <!-- 이메일 -->
+    <label class="sr-only" for="profileEmail">이메일</label>
+    <input
+      id="profileEmail"
+      name="{{ form.email.html_name }}"
+      class="signup_input-email"
+      type="email"
+      placeholder="example@mail.com"
+      autocomplete="email"
+      value="{{ form.email.value|default_if_none:'' }}"
+    >
+
+    <!-- 비밀번호(표시용 한 칸) -->
+    <label class="sr-only" for="profilePasswordUI">비밀번호</label>
+    <input id="profilePasswordUI" class="signup_input-password" type="password" placeholder="비밀번호" autocomplete="new-password">
+
+    <!-- Django가 실제로 받는 password1/password2 히든 -->
+    <input type="hidden" id="id_password1" name="{{ form.password1.html_name }}">
+    <input type="hidden" id="id_password2" name="{{ form.password2.html_name }}">
+
+    <!-- 성별/양음력 히든 -->
+    <input id="id_gender"         name="{{ form.gender.html_name }}"        type="hidden" value="{{ form.gender.value|default:'M' }}">
+    <input id="id_calendar_type"  name="{{ form.calendar_type.html_name }}" type="hidden" value="{{ form.calendar_type.value|default:'SOLAR' }}">
+
+    <!-- 제출 버튼 -->
+    <button type="submit" class="button profile_arrow" aria-label="저장하기">
+      <img src="{% static 'img/arrow.png' %}" alt="화살표">
+    </button>
+  </form>
+</div>
+  {% block scripts %}
+    <script src="{% static 'js/profile.js' %}" defer></script>
+  {% endblock %}
+{% endblock %}

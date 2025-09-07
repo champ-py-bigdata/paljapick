@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}팔자친구{% endblock %}
+
+{% block body %}
+<div class="container">
+  <img src="{% static 'img/background_full.png' %}" alt="" class="background">
+
+  <a href="{% url 'core:home' %}">
+    <img src="{% static 'img/paljapick_Logo.png' %}" alt="로고" class="button logo">
+  </a>
+
+  <div style="position:absolute; top:15vh; left:50vw; transform:translateX(-50%); width:70vw; color:#fff;">
+    <h1>팔자친구</h1>
+    <p>여기는 챗봇 연동을 위한 틀입니다. (API Key/세션/프롬프트는 팀원분이 연동)</p>
+    <p>※ 이 페이지는 로그인 + 내 사주 표1/표2 열람 완료 후에만 접근 가능합니다.</p>
+  </div>
+</div>
+{% endblock %}
