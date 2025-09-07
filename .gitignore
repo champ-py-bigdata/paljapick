@@ -1,0 +1,25 @@
+# Python/Django
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+.env.*
+*.sqlite3
+media/
+staticfiles/
+
+# (혹시 있을 수 있는 프론트 빌드 산출물)
+node_modules/
+dist/
+build/
+
+# 기타
+*.log
+*.zip
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

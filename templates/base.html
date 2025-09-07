@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}팔자픽{% endblock %}</title>
+
+  <!-- 기존 전역 CSS 유지 -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20250818">
+
+  <!-- 페이지별 추가 CSS(선택) -->
+  {% block styles %}{% endblock %}
+
+  <!-- (선택) 추가 head 요소 -->
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% block body %}{% endblock %}
+
+  <!-- (선택) 공통/페이지별 스크립트 -->
+  {% block scripts %}{% endblock %}
+</body>
+</html>

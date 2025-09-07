@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}로그인{% endblock %}
+
+{# base.html에서 이미 css/style.css를 로드한다면 이 블록은 생략해도 됩니다. #}
+{% block styles %}
+{# <link rel="stylesheet" href="{% static 'css/login.css' %}"> #}
+{% endblock %}
+
+{% block body %}
+<div class="container">
+  <!-- 배경 -->
+  <img src="{% static 'img/background_full.png' %}" alt="배경" class="background">
+
+  <!-- 로고(홈으로) -->
+  <a href="{% url 'core:home' %}">
+    <img src="{% static 'img/paljapick_Logo.png' %}" alt="로고" class="button logo">
+  </a>
+
+  <!-- 회원가입 버튼 -->
+  <a href="{% url 'accounts:signup' %}">
+    <img src="{% static 'img/login_signup.png' %}" alt="회원가입" class="button login_signup">
+  </a>
+
+  <!-- 장식/라벨 UI -->
+  <img src="{% static 'img/login.png' %}" alt="로그인" class="ui login_login">
+  <img src="{% static 'img/welcome.png' %}" alt="환영합니다" class="ui login_welcome">
+  <img src="{% static 'img/email.png' %}" alt="이메일" class="ui login_label-email">
+  <img src="{% static 'img/password.png' %}" alt="비밀번호" class="ui login_label-password">
+  <img src="{% static 'img/paljafriend_bubble.png' %}" alt="팔자친구 말풍선" class="ui paljafriend_bubble">
+
+  <!-- 로그인 폼 -->
+  <form action="{% url 'accounts:login' %}" method="post" autocomplete="on">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div style="position:absolute; top:46vh; left:52vw; transform:translate(-50%,-50%); z-index:5; color:#ffcccc;">
+        {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- 이메일 -->
+    <input
+      id="id_username"
+      name="{{ form.username.html_name }}"
+      class="login_input-email"
+      type="email"
+      placeholder="이메일 입력"
+      autocomplete="email"
+      required
+      value="{{ form.username.value|default_if_none:'' }}"
+      aria-label="이메일"
+    />
+    {% if form.username.errors %}
+      <div style="position:absolute; top:63.5vh; left:22vw; transform:translateY(-50%); z-index:5; color:#ffcccc;">
+        {% for e in form.username.errors %}<small>{{ e }}</small>{% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- 비밀번호 -->
+    <input
+      id="id_password"
+      name="{{ form.password.html_name }}"
+      class="login_input-password"
+      type="password"
+      placeholder="비밀번호 입력"
+      autocomplete="current-password"
+      required
+      aria-label="비밀번호"
+    />
+    {% if form.password.errors %}
+      <div style="position:absolute; top:73.5vh; left:24vw; transform:translateY(-50%); z-index:5; color:#ffcccc;">
+        {% for e in form.password.errors %}<small>{{ e }}</small>{% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- 제출 버튼 -->
+    <button type="submit" class="button login_arrow" aria-label="로그인">
+      <img src="{% static 'img/arrow.png' %}" alt="로그인">
+    </button>
+  </form>
+</div>
+{% endblock %}
