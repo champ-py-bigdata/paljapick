@@ -1,0 +1,180 @@
+/* ===== consult와 동일한 배경/프레임 ===== */
+html,body{height:100%;overflow:hidden}
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:system-ui,apple sd gothic neo,segoe ui,Roboto,Arial;
+  display:flex;align-items:center;justify-content:center;position:relative;
+}
+body::before{
+  content:"";position:fixed;inset:0;
+  background:url("/static/img/consult/bg.png") center/cover no-repeat;z-index:-1;
+}
+.logo{
+  position:fixed;top:7vh;left:7vw;width:clamp(180px,20vw,320px);height:auto;
+  z-index:10;user-select:none;-webkit-user-drag:none;pointer-events:none;
+}
+
+/* 캔버스(consult 비율/인셋) */
+:root{
+  --paper-inset-top: 20%;
+  --paper-inset-bottom: 16%;
+  --paper-inset-left: 5%;
+  --paper-inset-right: 5%;
+}
+.canvas{
+  position:relative;
+  width:min(100vw,calc(100vh*1080/768));
+  height:min(100vh,calc(100vw*768/1080));
+  aspect-ratio:1080/768;
+  overflow:hidden;border-radius:12px;
+  box-shadow:none !important;
+  isolation:isolate;
+}
+
+canvas.border-slot {
+  background-color: transparent;
+  border: 1px solid transparent; /* 레이아웃 유지 + 눈에는 안 보임 */
+}
+
+/* ===== 잉크 레이어 ===== */
+.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ink{position:absolute;inset:0;z-index:3}
+
+/* 1) 잉크 ‘그림자’를 drop-shadow 대신 마스크+blur로 생성 */
+.ink::before{
+  content:"";position:absolute;inset:0;z-index:2;
+  opacity:.18;                     /* 강도 */
+  filter:blur(12px);               /* 퍼짐 정도 */
+  transform:translateY(2px);       /* 살짝 아래로 */
+  -webkit-mask:url("/static/img/consult/ink_v3.png") center/contain no-repeat;
+          mask:url("/static/img/consult/ink_v3.png") center/contain no-repeat;
+  -webkit-mask-repeat:no-repeat;   mask-repeat:no-repeat;
+  -webkit-mask-position:center;    mask-position:center;
+  -webkit-mask-size:calc(100% - 8px) calc(100% - 8px);
+          mask-size:calc(100% - 8px) calc(100% - 8px);
+  backface-visibility:hidden;transform:translateZ(0);
+}
+
+/* 2) 실제 잉크(원본 이미지) – 그림자 없음, 마스크만 */
+.ink-mask{
+  background-image:url("/static/img/consult/ink_v3.png");
+  background-position:center;background-repeat:no-repeat;background-size:contain;
+
+  -webkit-mask-image:url("/static/img/consult/ink_v3.png");
+          mask-image:url("/static/img/consult/ink_v3.png");
+  -webkit-mask-repeat:no-repeat;   mask-repeat:no-repeat;
+  -webkit-mask-position:center;    mask-position:center;
+  -webkit-mask-size:calc(100% - 8px) calc(100% - 8px);
+          mask-size:calc(100% - 8px) calc(100% - 8px);
+
+  backface-visibility:hidden;transform:translateZ(0);
+}
+
+/* 내부 영역 */
+.inner{
+  position:absolute;z-index:6;
+  top:var(--paper-inset-top);bottom:var(--paper-inset-bottom);
+  left:var(--paper-inset-left);right:var(--paper-inset-right);
+  display:flex;flex-direction:column;gap:16px;background:transparent;
+}
+
+/* 상단 안내 */
+.toolbar{display:flex;align-items:center}
+.pill{margin-left:auto;padding:6px 12px;border-radius:999px;background:rgba(43,43,43,.85);color:#fff}
+
+/* ===== 화살표 ===== */
+.nav{
+  position:absolute;bottom:calc(var(--paper-inset-bottom) + 90px);
+  width:84px;height:84px;background:center/contain no-repeat transparent;
+  border:none;cursor:pointer;z-index:12;transition:opacity .15s ease;
+}
+.nav.prev{left:24px;background-image:url("/static/img/consult/arrow-left.png")}
+.nav.next{right:24px;background-image:url("/static/img/consult/arrow-right.png")}
+.nav.is-disabled{opacity:.4;pointer-events:none}
+@media (max-width:640px){
+  .nav{width:66px;height:66px;bottom:calc(var(--paper-inset-bottom) + 70px)}
+  .nav.prev{left:12px}.nav.next{right:12px}
+}
+
+/* ===== 카테고리 그리드: 캔버스 높이/너비에 맞춰 3×3 꽉 채우기 ===== */
+.cat-grid{
+  flex:1;
+  min-height:0;                  /* overflow 방지 */
+  display:grid;
+  gap:14px;
+
+  /* 데스크탑: 고정 3열 × 3행 → 캔버스 안을 균등 분할 */
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows:    repeat(3, 1fr);
+
+  justify-items: stretch;
+  align-items:   stretch;
+  align-content: stretch;
+
+  padding:6px;
+  margin-top:-40px;
+}
+
+/* 태블릿: 2열 (행 수는 자동 증가) */
+@media (max-width:980px){
+  .cat-grid{
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: none;            /* 고정 행 제거 */
+    grid-auto-rows: minmax(120px, 1fr);  /* 셀 높이도 균등 확대 */
+    align-content: start;
+  }
+}
+
+/* 모바일: 1열 */
+@media (max-width:560px){
+  .cat-grid{
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: minmax(120px, 1fr);
+    align-content: start;
+  }
+}
+
+/* ===== 타일: 그리드 셀을 그대로 채움 (max-width 제거) ===== */
+.cat{
+  position:relative;
+  appearance:none;-webkit-appearance:none;
+  border:none;background:transparent;cursor:pointer;padding:0;
+
+  width:100%;
+  height:100%;           /* ← 셀 높이를 그대로 사용 */
+  max-width:none;        /* ← 440px 제한 제거 */
+  display:block;
+
+  transition:transform .08s ease;
+  will-change:transform, filter;
+}
+
+/* PNG: 셀을 꽉 채우되 비율 유지 */
+.cat img{
+  display:block;
+  width:100%; height:100%;
+  object-fit:contain;    /* ← 비율 유지하며 셀 안에 맞춤 */
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.10));
+  transition:transform .08s ease, filter .12s ease;
+}
+
+.cat:hover{ transform:translateY(-2px) }
+.cat:hover img{ filter:drop-shadow(0 6px 12px rgba(0,0,0,.18)) }
+.cat:active{ transform:translateY(0) }
+
+/* 체크 아이콘도 셀 크기에 비례하도록 % 사용 */
+.cat.selected::after{
+  content:"";
+  position:absolute;
+  top:-4%; right:2%;
+  width:24%; aspect-ratio:1/1; height:auto;
+  background:url("/static/img/categories/check.png") center/contain no-repeat;
+  pointer-events:none;
+}
+
+/* 접근성 보조 */
+.cat:focus-visible{
+  outline:3px solid rgba(255,255,255,.7);
+  outline-offset:6px; border-radius:12px;
+}

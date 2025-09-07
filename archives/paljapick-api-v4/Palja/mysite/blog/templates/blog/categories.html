@@ -1,0 +1,116 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>상담 카테고리 선택</title>
+  <link rel="stylesheet" href="{% static 'blog/categories.css' %}">
+</head>
+<body>
+  <!-- 로고 -->
+  <img class="logo" src="{% static 'img/consult/logo_1.png' %}" alt="팔자픽 로고">
+
+  <!-- consult와 동일 프레임/비율 -->
+  <div class="canvas">
+
+    <!-- ◀ 이전 / ▶ 다음 (선택 전 다음은 비활성화) -->
+    <button class="nav prev" aria-label="이전" data-action="back"></button>
+    <button class="nav next is-disabled" aria-label="다음" data-href="" disabled></button>
+
+    <!-- ink 오버레이 -->
+    <div class="layer ink ink-mask" aria-label="ink silhouette"></div>
+
+    <div class="inner">
+      <div class="toolbar">
+        <div class="pill">상담 카테고리를 선택하세요</div>
+      </div>
+
+      <!-- 카테고리 그리드 -->
+      <div class="cat-grid" id="catGrid">
+        <button class="cat" data-cat="love"   aria-label="연애/인간관계">
+          <img src="{% static 'img/categories/love.png' %}"   alt="연애/인간관계">
+        </button>
+        <button class="cat" data-cat="money"  aria-label="금전/재물">
+          <img src="{% static 'img/categories/money.png' %}"  alt="금전/재물">
+        </button>
+        <button class="cat" data-cat="career" aria-label="진로/학업">
+          <img src="{% static 'img/categories/career.png' %}" alt="진로/학업">
+        </button>
+        <button class="cat" data-cat="health" aria-label="건강/생활습관">
+          <img src="{% static 'img/categories/health.png' %}" alt="건강/생활습관">
+        </button>
+        <button class="cat" data-cat="self"   aria-label="성격/자아성찰">
+          <img src="{% static 'img/categories/self.png' %}"   alt="성격/자아성찰">
+        </button>
+        <button class="cat" data-cat="mind"   aria-label="심리/감정관리">
+          <img src="{% static 'img/categories/mind.png' %}"   alt="심리/감정관리">
+        </button>
+        <button class="cat" data-cat="future" aria-label="미래예측">
+          <img src="{% static 'img/categories/future.png' %}" alt="미래예측">
+        </button>
+        <button class="cat" data-cat="decide" aria-label="결정도우미">
+          <img src="{% static 'img/categories/decide.png' %}" alt="결정도우미">
+        </button>
+           <button class="cat" data-cat="reading" aria-label="사주풀이">
+          <img src="{% static 'img/categories/reading_v1.png' %}" alt="사주풀이">
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // 선택 상태
+  let selectedCat = null;
+
+  // 카테고리 클릭 → 단일 선택 + 체크 표시 + 다음 버튼 활성화
+  document.querySelectorAll('.cat').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      // 기존 선택 해제
+      document.querySelectorAll('.cat.selected').forEach(el=>el.classList.remove('selected'));
+      // 현재 선택 적용
+      btn.classList.add('selected');
+      selectedCat = btn.dataset.cat;
+
+      // consult에서 쓰도록 로컬에도 저장
+      localStorage.setItem('chosen_category', selectedCat);
+
+      // ✅ 모든 카테고리를 consult로 이동
+      const next = document.querySelector('.nav.next');
+      next.dataset.href = '/consult/?cat=' + encodeURIComponent(selectedCat) + '&fresh=1';
+
+      next.classList.remove('is-disabled');
+      next.removeAttribute('disabled');
+    });
+  });
+
+  // ◀/▶ 네비게이션 (consult와 동일)
+  (function wireNav(){
+    const prev=document.querySelector('.nav.prev');
+    const next=document.querySelector('.nav.next');
+
+    function go(btn, fallback){
+      if(!btn) return;
+      if(btn.classList.contains('is-disabled')) return; // 비활성화면 무시
+
+      const href=(btn.dataset.href||"").trim();
+      if(href){ location.href=href; return; }
+
+      if(btn.dataset.action==="back"){
+        if(history.length>1) history.back(); else location.href='/';
+      }else if(fallback){
+        location.href=fallback;
+      }
+    }
+
+    prev?.addEventListener('click', ()=>go(prev,'/'));
+    next?.addEventListener('click', ()=>go(next,'/consult'));
+
+    document.addEventListener('keydown', e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey) return;
+      if(e.key==='ArrowLeft'){ e.preventDefault(); go(prev,'/'); }
+      if(e.key==='ArrowRight' || e.key==='Enter'){ e.preventDefault(); go(next,'/consult'); }
+    });
+  })();
+</script>
+</body>
+</html>

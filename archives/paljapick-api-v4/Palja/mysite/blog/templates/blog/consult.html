@@ -1,0 +1,362 @@
+{% load static %}
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>사주 상담</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link rel="stylesheet" href="{% static 'blog/consult.css' %}">
+</head>
+<body>
+  <!-- 로고 -->
+  <img class="logo" src="{% static 'img/consult/logo_1.png' %}" alt="팔자픽 로고">
+
+  <div class="canvas">
+    <!-- ◀ / ▶ 네비게이션 -->
+    <button class="nav prev" aria-label="이전" data-action="back"></button>
+    <button class="nav next" aria-label="다음" data-href="/consult/result/"></button>
+
+    <!-- ink 오버레이 -->
+    <div class="layer ink ink-mask" aria-label="ink silhouette"></div>
+
+    <div class="inner">
+      <div class="toolbar">
+        <small id="profileHint" class="hint" style="display:none">※ 먼저 사주 데이터를 생성/저장해 주세요.</small>
+        <div class="pill">카테고리: <span id="catLabel">-</span></div>
+      </div>
+
+      <div id="chat" class="chat" aria-live="polite"></div>
+
+      <!-- 입력 바 -->
+      <div class="composer">
+        <textarea id="msg" placeholder="메시지를 입력하세요. (Enter 전송 · Shift+Enter 줄바꿈)"></textarea>
+        <button id="send" class="brush-btn" aria-label="전송"></button>
+      </div>
+    </div>
+
+    <!-- 요약 중 오버레이 -->
+    <div id="nav-blocker" class="blocking-overlay" role="status" aria-live="polite" aria-hidden="true">
+      <div class="blocking-box">
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="text">요약 중입니다… 잠시만요</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ==== 라벨/상태 ====
+  const LABELS={
+    love:"연애/인간관계",money:"금전/재물",career:"진로/학업",health:"건강/생활습관",
+    self:"성격/자아성찰",mind:"심리/감정관리",future:"미래예측",decide:"결정도우미",
+    reading:"사주풀이"
+  };
+  const q=(key)=>new URLSearchParams(location.search).get(key);
+
+  function getProfile(){
+    const raw=localStorage.getItem("saju_profile");
+    try{return raw?JSON.parse(raw):null}catch{return null}
+  }
+  function getCategory(){
+    const ps=new URLSearchParams(location.search); const qv=ps.get("cat");
+    if(qv){localStorage.setItem("chosen_category",qv); return qv;}
+    return localStorage.getItem("chosen_category");
+  }
+  function setCatBadge(cat){
+    const e=document.getElementById("catLabel");
+    if(e) e.textContent=(LABELS[cat]||cat||"-");
+  }
+
+  // ==== 채팅 ====
+  const chatEl=document.getElementById("chat");
+  const msgEl=document.getElementById("msg");
+  const sendBtn=document.getElementById("send");
+  const blocker=document.getElementById('nav-blocker');
+  let HISTORY=[];
+
+  const AVATAR={
+    assistant:"{% static 'img/consult/palja.png' %}",
+    user:"{% static 'img/consult/me.png' %}"
+  };
+  function makeMessageEl(role, content, opts={}){
+    const w=document.createElement("div"); w.className=`message ${role}` + (opts.dim?" dim":"");
+    const a=document.createElement("div"); a.className="avatar";
+    const img=document.createElement("img"); img.src=AVATAR[role]; img.alt=role;
+    a.appendChild(img);
+    const b=document.createElement("div"); b.className="bubble";
+    b.textContent=content;
+    w.append(a,b);
+    if (opts.id) w.dataset.id = opts.id;
+    return w;
+  }
+  function appendMessage(role, content, opts={}){
+    const node = makeMessageEl(role, content, opts);
+    chatEl.appendChild(node);
+    requestAnimationFrame(()=>{ chatEl.scrollTop=chatEl.scrollHeight; });
+    return node;
+  }
+
+  // ==== Autosave (카테고리 분리 저장) ====
+  function storeKeys(cat){
+    const C = cat || getCategory() || 'default';
+    return { hist:`consult_hist:${C}`, draft:`consult_draft:${C}` };
+  }
+  function saveHistory(){ try{ localStorage.setItem(storeKeys().hist, JSON.stringify(HISTORY)); }catch{} }
+  function loadHistory(){
+    try{ const raw=localStorage.getItem(storeKeys().hist); return raw?JSON.parse(raw):[]; }catch{ return []; }
+  }
+  function saveDraft(){ try{ localStorage.setItem(storeKeys().draft, msgEl.value||""); }catch{} }
+  function loadDraft(){ try{ return localStorage.getItem(storeKeys().draft)||""; }catch{ return ""; } }
+
+  // fresh=1이면 해당 카테고리 초기화(한 번만)
+  (function forceFreshIfNeeded(){
+    const url=new URL(location.href);
+    if (url.searchParams.get('fresh')!=='1') return;
+    const cat = url.searchParams.get('cat') || getCategory() || 'default';
+    const consumedKey='freshConsumed:'+cat;
+    if(!sessionStorage.getItem(consumedKey)){
+      const {hist,draft}=storeKeys(cat);
+      localStorage.removeItem(hist);
+      localStorage.removeItem(draft);
+      sessionStorage.removeItem('introShown:'+cat);
+      sessionStorage.setItem(consumedKey,'1');
+    }
+    url.searchParams.delete('fresh');
+    history.replaceState({},'',url);
+  })();
+
+  // ==== 송신 ====
+  async function sendMessage(){
+    const profile=getProfile(), cat=getCategory();
+    if(!profile){ alert("먼저 사주 데이터를 생성(저장)하세요."); return; }
+    if(!cat){ alert("카테고리를 먼저 선택해 주세요."); return; }
+
+    const text=(msgEl.value||"").trim(); if(!text) return;
+    appendMessage("user",text);
+    const prior=HISTORY.slice();
+    HISTORY.push({role:"user",content:text});
+    saveHistory();
+    msgEl.value=""; saveDraft();
+    sendBtn.disabled=true;
+
+    try{
+      const r=await axios.post("/api/consult",{
+        category:cat, question:text, profile:profile, history:prior
+      });
+      const answer=r.data?.assistant || JSON.stringify(r.data,null,2);
+      appendMessage("assistant", answer);
+      HISTORY.push({role:"assistant",content:answer});
+      saveHistory();
+    }catch(e){
+      const err="오류: "+(e.response?.data?.error||e.message);
+      appendMessage("assistant", err);
+      HISTORY.push({role:"assistant",content:err});
+      saveHistory();
+    }finally{
+      sendBtn.disabled=false;
+    }
+  }
+
+  // ==== 첫 턴 자동 해설 ====
+  async function loadIntroOnce(){
+    const profile=getProfile(), cat=getCategory();
+    if(!profile || !cat){
+      document.getElementById('profileHint').style.display='inline';
+      return;
+    }
+    const sessionKey = "introShown:" + cat;
+
+    // 히스토리 복원되면 인트로 생략
+    const restored = loadHistory();
+    if (restored.length){
+      HISTORY = restored;
+      for(const m of HISTORY){
+        if(m.role==='user' || m.role==='assistant'){
+          appendMessage(m.role, m.content);
+        }
+      }
+      msgEl.value = loadDraft();
+      requestAnimationFrame(()=>{ chatEl.scrollTop = chatEl.scrollHeight; });
+      return;
+    }
+    if (sessionStorage.getItem(sessionKey) === "1") return;
+
+    const skel = appendMessage("assistant","사주 정보를 불러오는 중...", { id:"__intro__", dim:true });
+    try{
+      const r = await axios.post("/api/consult",{
+        category: cat, question: "", profile: profile, history: []
+      });
+      const answer = r.data?.assistant;
+      if (answer){
+        skel.querySelector('.bubble').textContent = answer;
+        skel.classList.remove('dim');
+        HISTORY.push({role:"assistant",content:answer});
+        saveHistory();
+        sessionStorage.setItem(sessionKey,"1");
+      }else{
+        skel.querySelector('.bubble').textContent = "안내를 불러오지 못했어요. 질문을 입력해 주세요.";
+      }
+    }catch(e){
+      skel.querySelector('.bubble').textContent = "안내를 불러오지 못했어요. 질문을 입력해 주세요.";
+    }
+  }
+
+  // ==== 오버레이/네비 ====
+  let isNavigating=false;
+  function trapNavKeys(e){
+    const k=e.key;
+    if (k==='Enter'||k===' '||k==='Escape'||k==='ArrowLeft'||k==='ArrowRight'||k==='Tab'){
+      e.preventDefault(); e.stopPropagation();
+    }
+  }
+  function lockUI() {
+    isNavigating = true;
+    sessionStorage.setItem('consult:navigating','1'); // ▶ 이동 시작 표시
+    document.body.setAttribute('aria-busy','true');
+
+    // 보이기 (인라인 display 제거 + 클래스 on)
+    blocker.style.removeProperty('display');
+    blocker.classList.add('on');
+    blocker.setAttribute('aria-hidden','false');
+
+    sendBtn.disabled = true;
+    msgEl.setAttribute('readonly','readonly');
+    document.addEventListener('keydown', trapNavKeys, true); // capture:true
+  }
+  function unlockUI() {
+    document.body.removeAttribute('aria-busy');
+    blocker.classList.remove('on');
+    blocker.setAttribute('aria-hidden','true');
+    // 인라인 display 사용 안 함(클래스로만 제어). 혹시 남아있으면 제거.
+    blocker.style.removeProperty('display');
+
+    sendBtn.disabled = false;
+    msgEl.removeAttribute('readonly');
+    document.removeEventListener('keydown', trapNavKeys, true); // capture:true
+    isNavigating=false;
+    sessionStorage.removeItem('consult:navigating');
+  }
+  // 뒤로가기(BFCache 복귀) 시 강제 언락 + 대화 복원
+  function hardUnlockUIFromBack(){
+    // 잠금 해제
+    unlockUI();
+    // 만약 히스토리가 비어 있으면 로컬스토어에서 복원
+    if (!chatEl || chatEl.children.length>0) return;
+    const restored=loadHistory();
+    if (restored.length){
+      HISTORY=restored;
+      for(const m of HISTORY){
+        if(!m||!m.content) continue;
+        appendMessage(m.role==='user'?'user':'assistant', m.content);
+      }
+      try{ msgEl.value = loadDraft(); }catch{}
+      requestAnimationFrame(()=>{ chatEl.scrollTop=chatEl.scrollHeight; });
+    }
+  }
+
+  // BFCache/뒤로 복귀 탐지 → 하드 언락
+  window.addEventListener('pageshow', function(e){
+    const nav = performance.getEntriesByType('navigation')[0];
+    const isBack = e.persisted || (nav && nav.type === 'back_forward');
+    if (isBack) hardUnlockUIFromBack();
+  });
+
+  const SUMMARY_KEY = "consult_last_summary";
+  const SUMMARY_CAT = "consult_last_category";
+
+  function wireNav(){
+    const prev=document.querySelector('.nav.prev');
+    const next=document.querySelector('.nav.next');
+
+    async function summarizeAndGo(btn, fallback){
+      if (isNavigating) return;
+      lockUI();
+
+      const profile = getProfile();
+      const cat = getCategory();
+      const href=(btn?.dataset.href||"").trim() || fallback || "/";
+
+      const fullHistory = loadHistory() || [];
+
+      // 8초 제한으로 요약 시도(응답 없어도 이동)
+      const timeout = new Promise(res=>setTimeout(()=>res({timeout:true}),8000));
+      const request = (async ()=>{
+        try{
+          const r = await axios.post("/api/consult",{
+            category: cat, question: "", profile,
+            history: fullHistory,
+            summarize: true
+          });
+          const summary = r.data?.summary || "";
+          if (summary) {
+            localStorage.setItem(SUMMARY_KEY, summary);
+            localStorage.setItem(SUMMARY_CAT, cat||"");
+          }
+        }catch(e){ /* 실패해도 이동 */ }
+      })();
+
+      await Promise.race([timeout, request]);
+      location.href = href; // 이동 시점까지 오버레이 유지
+    }
+
+    // ◀ 뒤로(오버레이 없이 즉시)
+    prev?.addEventListener('click',()=>{
+      if (isNavigating) return;
+      const href=(prev.dataset.href||"").trim();
+      if(href) location.href=href;
+      else if(prev.dataset.action==="back"){
+        history.length>1 ? history.back() : location.href='/';
+      }else{
+        location.href='/';
+      }
+    });
+
+    // ▶ 요약 → 이동
+    next?.addEventListener('click',()=> summarizeAndGo(next,'/'));
+
+    // 키보드 네비
+    document.addEventListener('keydown',(e)=>{
+      if (isNavigating) { e.preventDefault(); return; }
+      const tag=e.target.tagName;
+      if(tag==='INPUT' || tag==='TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey) return;
+      if(e.key==='ArrowRight'){ e.preventDefault(); summarizeAndGo(next,'/'); }
+      if(e.key==='ArrowLeft'){
+        e.preventDefault();
+        const href=(prev?.dataset.href||"").trim();
+        if(href) location.href=href;
+        else if(prev?.dataset.action==="back"){
+          history.length>1 ? history.back() : location.href='/';
+        }else{
+          location.href='/';
+        }
+      }
+    });
+  }
+
+  // 이벤트 바인딩
+  sendBtn.addEventListener("click", sendMessage);
+  msgEl.addEventListener("keydown",(ev)=>{
+    if(ev.key==="Enter" && !ev.shiftKey){ ev.preventDefault(); sendMessage(); }
+  });
+  // draft 실시간 저장
+  let draftTimer=null;
+  msgEl.addEventListener('input', ()=>{
+    if(draftTimer) cancelAnimationFrame(draftTimer);
+    draftTimer = requestAnimationFrame(saveDraft);
+  });
+  // 이탈 전 안전 저장
+  window.addEventListener('beforeunload', ()=>{ saveDraft(); saveHistory(); });
+
+  (function init(){
+    const profile=getProfile();
+    document.getElementById('profileHint').style.display=profile?'none':'inline';
+    const cat=getCategory(); setCatBadge(cat);
+
+    // 저장 복원 + 첫 턴 자동 해설
+    loadIntroOnce();
+
+    wireNav();
+  })();
+</script>
+</body>
+</html>
