@@ -1,39 +1,63 @@
-﻿.venv/
-.env
-__pycache__/
-*.pyc
-*.sqlite3
-/media/
-staticfiles/
-.DS_Store
-Thumbs.db
+﻿# --- Local only: secrets, outputs, caches ---------------------------------
 
-.env.bak_*
-# Python/Django (보강 전제: 일부는 이미 있을 수 있음)
-__pycache__/
-*.pyc
+# 가상환경
 .venv/
 venv/
-.env
-.env.*
-*.sqlite3
-media/
-staticfiles/
+ENV/
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.log
 
 # DB / 덤프 / 백업
+db.sqlite3
+*.sqlite3
 Dump/
 *.sql
 *.dump
 *.bak
-*.log
+
+# 정적/미디어(런타임 산출물) — 소스(static 폴더)는 커밋, 수집물/업로드물은 비커밋
+/staticfiles/
+/media/
+
+# 환경변수 & 시크릿
+.env
+.env.*
+.env.bak_*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+service-account.json
 
 # 압축물(실수 방지)
 *.zip
 
-# IDE
+# IDE/OS
 .vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
-# Debug captures / API samples (가능한 민감값 포함)
+.DS_Store
+Thumbs.db
+
+# 테스트/툴 캐시
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# (프론트 포함 시)
+node_modules/
+dist/
+build/
+
+# Debug captures / API samples (민감값 가능 — 커밋 금지)
 cookies.txt
 headers*.txt
 hdump.txt
@@ -44,4 +68,3 @@ body_*.json
 msgs.json
 end_headers.txt
 end.json
-!.env.example

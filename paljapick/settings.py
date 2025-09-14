@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=BASE_DIR / ".env")  # 프로젝트 루트의 .env 로드
 
-# (선택) mysqlclient 대신 PyMySQL 사용할 때 자동 호환
+# (선택) PyMySQL을 mysqlclient 대체로 사용 시 자동 호환
 try:
     import pymysql  # pip install PyMySQL
     pymysql.install_as_MySQLdb()
@@ -24,15 +24,13 @@ except Exception:
 # ──────────────────────────────────────────────────────────────────────
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-unsafe")  # 운영은 .env로 주입 필수
 DEBUG = os.getenv("DEBUG", "1") == "1"
-
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")]
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
 
 # ──────────────────────────────────────────────────────────────────────
 # CORS / CSRF
 # ──────────────────────────────────────────────────────────────────────
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
-CORS_ALLOW_CREDENTIALS = True  # 세션/쿠키 로그인 유지 시 필요
-
+CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
 # ──────────────────────────────────────────────────────────────────────
@@ -56,13 +54,13 @@ INSTALLED_APPS = [
     "web",
     "consult",
     "saju",
-    # "api",     # ← 제거
-    # "chatbot", # ← 제거
-    # "users",   # ← 제거
+    # "api",
+    # "chatbot",
+    # "users",
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",  # CORS는 되도록 상단
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -78,14 +76,12 @@ WSGI_APPLICATION = "paljapick.wsgi.application"
 
 # ──────────────────────────────────────────────────────────────────────
 # 템플릿
-#  - 전역 templates/ 를 우선(서브에서 가져온 templates/saju/** 반영)
-#  - web/templates 는 보조
 # ──────────────────────────────────────────────────────────────────────
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [
-            BASE_DIR / "templates",          # 전역 템플릿 (예: templates/saju/**) 우선
+            BASE_DIR / "templates",          # 전역 템플릿 (예: templates/saju/**)
             BASE_DIR / "web" / "templates",  # 웹 전용 템플릿
         ],
         "APP_DIRS": True,
@@ -101,25 +97,45 @@ TEMPLATES = [
 ]
 
 # ──────────────────────────────────────────────────────────────────────
-# 데이터베이스
+# 데이터베이스 (ENV로 엔진 전환: 기본 SQLite, MySQL 선택 가능)
 # ──────────────────────────────────────────────────────────────────────
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.getenv("DB_NAME", "palja_db"),
-        "USER": os.getenv("DB_USER", "django"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "1234"),
-        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-        "PORT": os.getenv("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.sqlite3")
+
+if DB_ENGINE.endswith("sqlite3"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / os.getenv("DB_NAME", "db.sqlite3"),
+        }
     }
-}
+elif "mysql" in DB_ENGINE:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.getenv("DB_NAME", "palja_db"),
+            "USER": os.getenv("DB_USER", "django"),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+            "PORT": os.getenv("DB_PORT", "3306"),
+            "OPTIONS": {"charset": "utf8mb4"},
+        }
+    }
+else:
+    # 기타 엔진(PostgreSQL 등)
+    DATABASES = {
+        "default": {
+            "ENGINE": DB_ENGINE,
+            "NAME": os.getenv("DB_NAME", ""),
+            "USER": os.getenv("DB_USER", ""),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST", "localhost"),
+            "PORT": os.getenv("DB_PORT", ""),
+        }
+    }
 
 # ──────────────────────────────────────────────────────────────────────
 # 인증/리다이렉트
 # ──────────────────────────────────────────────────────────────────────
-# web/urls.py 에서 path("login", ...), path("logout", ...) 처럼
-# 슬래시 없이 정의했다면 아래도 동일하게 맞춥니다.
 LOGIN_URL = "/login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
@@ -140,21 +156,16 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = "ko-kr"
 TIME_ZONE = "Asia/Seoul"
 USE_I18N = True
-USE_TZ = True  # DB에는 UTC 저장, 표시/입력은 Asia/Seoul 기준
+USE_TZ = True  # DB에는 UTC 저장
 
 # ──────────────────────────────────────────────────────────────────────
 # 정적/미디어
 # ──────────────────────────────────────────────────────────────────────
 STATIC_URL = "/static/"
-
-# 개발 중 정적 탐색 경로(존재할 때만 추가)
-STATICFILES_DIRS = []
-if (BASE_DIR / "web" / "static").exists():
-    STATICFILES_DIRS.append(BASE_DIR / "web" / "static")
-# (루트 static 폴더는 삭제했으니 더 이상 추가하지 않음)
-
-# 배포 시 collectstatic 결과 경로
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# 앱(static) 폴더는 AppDirectoriesFinder가 자동 검색 → 여기서는 비워 둠
+STATICFILES_DIRS = []
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -177,17 +188,13 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 EMAIL_SUBJECT_PREFIX = os.getenv("EMAIL_SUBJECT_PREFIX", "")
-# 개발 중 콘솔로만 확인하려면 .env에서:
-# EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
 # ──────────────────────────────────────────────────────────────────────
 # LLM 환경 (시연용)
 # ──────────────────────────────────────────────────────────────────────
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai")  # "openai" | "gemini"
-
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
@@ -195,15 +202,10 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 # 앱 옵션
 # ──────────────────────────────────────────────────────────────────────
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
-
-# 기본 PK
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
 
 # ──────────────────────────────────────────────────────────────────────
 # 로깅
-#  - DEBUG=True: web.views는 DEBUG, 그 외 INFO
-#  - DEBUG=False: 전체적으로 INFO
 # ──────────────────────────────────────────────────────────────────────
 LOGGING = {
     "version": 1,
@@ -212,9 +214,7 @@ LOGGING = {
         "console": {"class": "logging.StreamHandler"},
     },
     "loggers": {
-        # web/views.py의 logger가 상세히 찍히도록
         "web.views": {"handlers": ["console"], "level": "DEBUG" if DEBUG else "INFO"},
-        # 루트 로거(필요 시 조정)
         "": {"handlers": ["console"], "level": "INFO"},
     },
 }
