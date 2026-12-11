@@ -27,7 +27,7 @@
 | 비동기 작업·캐시 | **v1: ASGI 백그라운드 작업 + 관리 명령** (Redis·Celery 없음) | Redis + Celery, Django-Q2, Huey | |
 | 관측·추적 | **Langfuse Cloud (무료 플랜) + 마스킹**, 서버 오류는 **Sentry** | Langfuse 직접 설치, LangSmith | 결정 |
 | 인증 | **기존 Django 인증 보강 + `django-allauth`(구글·카카오)** + `django-axes` | 소셜 로그인만 | 결정 |
-| 배포 | **Railway** | AWS Lightsail VM, Render, Fly.io | 결정 |
+| 배포 | **보류** (1순위 후보 Railway) | AWS Lightsail VM, Render, Fly.io | 보류 |
 | 평가 | **pytest + RAGAS + 직접 만든 LLM 판정** | DeepEval | |
 | 절기 데이터 | **한국천문연구원(KASI) 공공데이터** + `skyfield` 교차 검증 | — | |
 | 프론트엔드 | **Django 템플릿 유지 + 화면 개편**(HTML/CSS, 디자인 토큰 CSS 변수), 바닐라 JS, 차트는 **ECharts** | HTMX(부분 사용 가능), React | 결정 |
@@ -342,5 +342,5 @@ dev = ["pytest", "pytest-django", "ruff", "pre-commit", "ragas"]
 | 2 | DB | PostgreSQL + pgvector, 새 DB + fixture로 시작 | 결정 |
 | 3 | LLM 공급자·모델·예산 | OpenAI 유지, 모델명은 시작 시점 단가로 결정, 2장 추정식으로 월 한도 설정 | 보류 — M3에서 비용 실측 후 결정 |
 | 4 | Langfuse 설치 위치 | Cloud 무료 플랜 + 마스킹 | 결정 |
-| 5 | 배포 환경 | Railway | 결정 |
+| 5 | 배포 환경 | 1순위 후보 Railway | 보류 — 플랫폼 비용을 정할 때까지 |
 | 6 | 오류 추적 | Sentry 무료 플랜, 개인정보 전송 끔 | 결정 |
