@@ -6,6 +6,10 @@
   <title>{% block title %}팔자픽{% endblock %}</title>
   <meta name="description" content="{% block description %}내 사주를 바탕으로 연애·진로·금전 고민을 상담해 주는 사주 상담 챗봇{% endblock %}">
   <link rel="icon" href="{% static 'img/favicon.ico' %}">
+  {# 제목용 명조체. 본문은 기기 기본 고딕이라 따로 불러오지 않는다. #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&display=swap">
   <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block extra_css %}{% endblock %}
@@ -16,7 +20,7 @@
   <header class="site-header">
     <div class="wrap site-header__inner">
       <a class="brand" href="{% url 'web:home' %}">
-        <img src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 홈" width="74" height="36">
+        <span class="brand__mark" aria-hidden="true">八</span>팔자픽
       </a>
 
       {% with current=request.resolver_match.url_name %}
@@ -33,18 +37,13 @@
     </div>
   </header>
 
-  <main id="main" class="site-main" tabindex="-1">
-    <div class="wrap{% block wrap_modifier %}{% endblock %}">
-      {% if messages %}
-        <div class="alerts" role="status">
-          {% for message in messages %}
-            <p class="alert{% if message.tags %} alert--{{ message.tags }}{% endif %}">{{ message }}</p>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      {% block content %}{% endblock %}
-    </div>
+  <main id="main" class="site-main{% block main_modifier %}{% endblock %}" tabindex="-1">
+    {% block page %}
+      <div class="wrap{% block wrap_modifier %}{% endblock %}">
+        {% include "partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </div>
+    {% endblock %}
   </main>
 
   <footer class="site-footer">

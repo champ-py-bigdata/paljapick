@@ -1,8 +1,10 @@
 /*
- * 팔자픽 디자인 토큰 (임시안)
+ * 팔자픽 디자인 토큰 — A안 "한지와 인주" (2026-12-11 확정)
  *
+ * 따뜻한 한지색 바탕, 강조는 인주 빨강 하나. 제목은 명조(Noto Serif KR), 본문은 고딕.
+ * 인주 빨강은 주요 버튼, 현재 메뉴, 내 일간 표시에만 아껴 쓴다.
  * 색·글꼴·간격·모서리·그림자는 이 파일의 변수만 쓴다. 다른 CSS에 색 값이나 px 간격을 직접 쓰지 않는다.
- * 시안(디자인 토큰)을 받으면 이 파일의 값만 바꾸면 전체 화면이 바뀐다. (docs/platform.md 6장)
+ * (docs/platform.md 6장)
  *
  * 이름 규칙
  *   --color-*    의미 기준 색 (배경, 글자, 강조 …). 화면 코드는 이것만 쓴다.
@@ -16,14 +18,18 @@
   --color-surface: #ffffff;         /* 카드·입력창 배경 */
   --color-surface-muted: #f2ede4;   /* 보조 영역 배경 */
   --color-border: #e3dccf;
+  --color-border-strong: #d9d1c3;   /* 입력창 테두리 */
+  --color-divider: #efe9df;         /* 표 안쪽 구분선 */
   --color-text: #24211d;
-  --color-text-muted: #6b645a;
+  --color-text-secondary: #5c564d;  /* 본문 설명 */
+  --color-text-muted: #6b645a;      /* 작은 보조 글자 (흰 배경에서 4.5:1 이상) */
   --color-text-inverse: #ffffff;
 
   /* ── 색: 강조 ───────────────────────────────────────── */
   --color-primary: #c2412d;         /* 주요 버튼·링크 (인주색) */
   --color-primary-hover: #a5341f;
-  --color-primary-soft: #f8e3dd;    /* 강조 배경 */
+  --color-primary-soft: #f8e3dd;    /* 현재 메뉴 배경 */
+  --color-primary-text: #a5341f;    /* 강조 글자 (작은 라벨·링크) */
   --color-focus: #2f6fdb;           /* 키보드 포커스 테두리 */
 
   /* ── 색: 상태 ───────────────────────────────────────── */
@@ -42,11 +48,17 @@
   --element-earth: #b8860b;    /* 토 */
   --element-metal: #8a8f98;    /* 금 */
   --element-water: #2f5d9e;    /* 수 */
+  --element-wood-soft: #e5f1e9;
+  --element-fire-soft: #fae6e3;
+  --element-earth-soft: #f6eed9;
+  --element-metal-soft: #eeeff1;
+  --element-water-soft: #e6eef7;
+  --element-metal-text: #6e737c;   /* 금은 연한 배경 위 글자용으로 한 단계 진하게 */
 
   /* ── 글꼴 ───────────────────────────────────────────── */
-  /* 시스템 글꼴로 시작한다. 기존 YoonDokrip 글꼴은 웹 사용 라이선스를 확인한 뒤 --font-display에 넣는다. */
+  /* 본문은 기기 기본 고딕을 쓴다. 제목·한자는 Noto Serif KR(OFL)을 layouts/app.html에서 불러온다. */
   --font-body: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-  --font-display: var(--font-body);
+  --font-display: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   --text-xs: 0.75rem;
@@ -56,6 +68,7 @@
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
   --text-3xl: 2.25rem;
+  --text-4xl: 2.875rem;
 
   --leading-tight: 1.3;
   --leading-normal: 1.6;
@@ -75,14 +88,15 @@
   /* ── 모양 ───────────────────────────────────────────── */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-lg: 14px;
   --radius-full: 999px;
 
   --shadow-sm: 0 1px 2px rgb(36 33 29 / 0.06);
   --shadow-md: 0 4px 16px rgb(36 33 29 / 0.08);
+  --shadow-lg: 0 12px 40px rgb(36 33 29 / 0.08);
 
   /* ── 레이아웃 ───────────────────────────────────────── */
-  --layout-max: 1080px;
+  --layout-max: 1120px;
   --layout-narrow: 560px;
-  --header-height: 60px;
+  --header-height: 64px;
 }

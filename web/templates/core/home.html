@@ -1,59 +1,93 @@
 {% extends "layouts/app.html" %}
-{% load static %}
 
 {% block title %}팔자픽 — 내 사주로 시작하는 고민 상담{% endblock %}
+{% block main_modifier %} site-main--flush{% endblock %}
 
-{% block content %}
-<section class="hero" aria-labelledby="hero-title">
-  <img class="hero__logo" src="{% static 'img/paljapick_Logo.png' %}" alt="" width="320" height="156">
-  <h1 id="hero-title" class="hero__title">내 사주로 시작하는 고민 상담</h1>
-  <p class="hero__lead">
-    생년월일시로 계산한 사주팔자를 바탕으로 연애·진로·금전 고민을 함께 이야기해요.
-  </p>
+{% block page %}
+<div class="wrap">
+  {% include "partials/messages.html" %}
 
-  <div class="btn-row">
-    {% if not user.is_authenticated %}
-      <a class="btn btn--primary" href="{% url 'web:signup' %}">회원가입하고 시작하기</a>
-      <a class="btn btn--secondary" href="{% url 'web:login' %}">로그인</a>
-    {% elif has_reading %}
-      <a class="btn btn--primary" href="{% url 'web:categories' %}">상담 시작하기</a>
-      <a class="btn btn--secondary" href="{% url 'web:reading_mine' %}">내 사주 보기</a>
-      <a class="btn btn--secondary" href="{% url 'web:reading_new' %}?target=OTHER">다른 사람 사주 보기</a>
-    {% else %}
-      <a class="btn btn--primary" href="{% url 'web:reading_new' %}">내 사주 등록하기</a>
-    {% endif %}
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="hero__eyebrow">사주 기반 AI 상담</p>
+      <h1 id="hero-title" class="hero__title">내 사주로 시작하는<br>고민 상담</h1>
+      <p class="hero__lead">
+        생년월일시로 계산한 사주팔자를 바탕으로 고민을 함께 이야기해요.
+        답변마다 어떤 근거를 썼는지 보여 드려요.
+      </p>
+      <div class="btn-row">
+        {% if not user.is_authenticated %}
+          <a class="btn btn--primary" href="{% url 'web:signup' %}">회원가입하고 시작하기</a>
+          <a class="btn btn--secondary" href="{% url 'web:login' %}">로그인</a>
+        {% elif has_reading %}
+          <a class="btn btn--primary" href="{% url 'web:categories' %}">상담 시작하기</a>
+          <a class="btn btn--secondary" href="{% url 'web:reading_mine' %}">내 사주 보기</a>
+          <a class="btn btn--secondary" href="{% url 'web:reading_new' %}?target=OTHER">다른 사람 사주 보기</a>
+        {% else %}
+          <a class="btn btn--primary" href="{% url 'web:reading_new' %}">내 사주 등록하기</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {# 사주팔자가 어떻게 보이는지 보여 주는 예시. 실제 명식표는 M1에서 엔진 결과로 그린다. #}
+    <figure class="card hero__preview" aria-labelledby="preview-title">
+      <div class="card__head">
+        <p id="preview-title" class="card__title">사주팔자 한눈에</p>
+        <span class="badge">예시 명식</span>
+      </div>
+      <div class="pillars" role="img" aria-label="예시 사주팔자: 시주 임오, 일주 을유, 월주 병진, 연주 무인">
+        <span class="pillars__head">시</span>
+        <span class="pillars__head pillars__head--me">일 (나)</span>
+        <span class="pillars__head">월</span>
+        <span class="pillars__head">연</span>
+        <span class="pillar el-water"><span class="pillar__char">壬</span><span class="pillar__meta">수 · 정인</span></span>
+        <span class="pillar pillar--me el-wood"><span class="pillar__char">乙</span><span class="pillar__meta">목 · 일간</span></span>
+        <span class="pillar el-fire"><span class="pillar__char">丙</span><span class="pillar__meta">화 · 상관</span></span>
+        <span class="pillar el-earth"><span class="pillar__char">戊</span><span class="pillar__meta">토 · 정재</span></span>
+        <span class="pillar el-fire"><span class="pillar__char">午</span><span class="pillar__meta">화 · 식신</span></span>
+        <span class="pillar el-metal"><span class="pillar__char">酉</span><span class="pillar__meta">금 · 편관</span></span>
+        <span class="pillar el-earth"><span class="pillar__char">辰</span><span class="pillar__meta">토 · 정재</span></span>
+        <span class="pillar el-wood"><span class="pillar__char">寅</span><span class="pillar__meta">목 · 겁재</span></span>
+      </div>
+    </figure>
+  </section>
+</div>
+
+<section class="band band--surface" aria-labelledby="topics-title">
+  <div class="wrap">
+    <h2 id="topics-title" class="section-title">어떤 고민이 있나요?</h2>
+    <p class="section-lead">가까운 질문을 고르면 그 주제로 바로 상담을 시작해요.</p>
+    <ul class="topic-grid plain-list">
+      {% for t in topics %}
+        <li>
+          <a class="card topic-card" href="{% url 'web:choose_category' t.slug %}">
+            <span class="topic-card__label">{{ t.label }}</span>
+            <span class="topic-card__question">{{ t.question }}</span>
+            <span class="topic-card__go" aria-hidden="true">상담 시작 →</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
   </div>
 </section>
 
-<section class="section" aria-labelledby="how-title">
-  <h2 id="how-title" class="section__title">이렇게 상담해요</h2>
-  <ol class="card-grid plain-list">
-    <li class="card">
-      <h3 class="card__title">1. 사주 등록</h3>
-      <p class="card__desc">생년월일과 태어난 시각을 넣으면 사주팔자와 오행 분포를 계산해요.</p>
-    </li>
-    <li class="card">
-      <h3 class="card__title">2. 고민 고르기</h3>
-      <p class="card__desc">연애, 진로, 금전, 건강 등 지금 궁금한 주제를 골라요.</p>
-    </li>
-    <li class="card">
-      <h3 class="card__title">3. AI 상담</h3>
-      <p class="card__desc">내 사주를 근거로 고민에 맞춘 이야기를 나눠요.</p>
-    </li>
-  </ol>
-</section>
-
-<section class="section" aria-labelledby="elements-title">
-  <h2 id="elements-title" class="section__title">다섯 가지 기운, 오행</h2>
-  <ul class="element-row">
-    <li class="element-chip element-chip--wood">목(木)</li>
-    <li class="element-chip element-chip--fire">화(火)</li>
-    <li class="element-chip element-chip--earth">토(土)</li>
-    <li class="element-chip element-chip--metal">금(金)</li>
-    <li class="element-chip element-chip--water">수(水)</li>
-  </ul>
-  <p class="text-muted text-center">
-    사주팔자의 여덟 글자는 각각 오행 중 하나에 속해요. 어떤 기운이 많고 적은지가 성향과 흐름을 읽는 출발점이에요.
-  </p>
+<section class="band" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title" class="section-title">이렇게 진행돼요</h2>
+    <ol class="steps plain-list mt-5">
+      <li class="step">
+        <span class="step__num" aria-hidden="true">1</span>
+        <div><h3 class="step__title">사주 등록</h3><p class="step__desc">생년월일시를 입력하면 사주팔자를 계산해요.</p></div>
+      </li>
+      <li class="step">
+        <span class="step__num" aria-hidden="true">2</span>
+        <div><h3 class="step__title">고민 고르기</h3><p class="step__desc">지금 가장 궁금한 주제를 골라요.</p></div>
+      </li>
+      <li class="step">
+        <span class="step__num" aria-hidden="true">3</span>
+        <div><h3 class="step__title">AI 상담</h3><p class="step__desc">답변마다 어떤 근거를 썼는지 함께 보여 드려요.</p></div>
+      </li>
+    </ol>
+  </div>
 </section>
 {% endblock %}

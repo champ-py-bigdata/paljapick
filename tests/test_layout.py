@@ -49,3 +49,16 @@ def test_seed_dev_refuses_without_debug(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError):
         call_command("seed_dev")
+
+
+def test_home_topic_cards_link_to_categories(client):
+    html = client.get("/").content.decode()
+    assert 'href="/categories/career/go"' in html
+    assert "버틸까, 옮길까?" in html
+    assert html.count('class="card topic-card"') == 9
+
+
+def test_every_category_has_a_question():
+    from core.categories import CATEGORIES, CATEGORY_QUESTIONS
+
+    assert {key for key, *_ in CATEGORIES} == set(CATEGORY_QUESTIONS)

@@ -26,7 +26,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from core.categories import normalize_category_key
+from core.categories import home_topics, normalize_category_key
 from core.models import Category, ConversationMessage, ConversationSession, SajuReading
 
 from .utils import apply_stub_analysis, build_chat_context
@@ -84,7 +84,7 @@ def _no_store(response):
 # ── 홈 ───────────────────────────────────────────────────────────────
 def home_page(request):
     has_reading = request.user.is_authenticated and SajuReading.objects.filter(user=request.user).exists()
-    return render(request, "core/home.html", {"has_reading": has_reading})
+    return render(request, "core/home.html", {"has_reading": has_reading, "topics": home_topics()})
 
 
 # ── 계정 ─────────────────────────────────────────────────────────────
