@@ -25,6 +25,9 @@ dependencies = [
 
   # 관측
   "sentry-sdk[django]>=2.10",
+
+  # RAG (지식 문서 머리말)
+  "python-frontmatter>=1.1",
 ]
 
 [dependency-groups]
