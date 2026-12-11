@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-from typing import Dict, Any, List, Optional
+from typing import Any
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 전역 시스템 규칙
@@ -15,7 +14,7 @@ CONSULT_SYSTEM = """
 # ─────────────────────────────────────────────────────────────────────────────
 # 카테고리별 베이스 템플릿
 # ─────────────────────────────────────────────────────────────────────────────
-TEMPLATES: Dict[str, str] = {
+TEMPLATES: dict[str, str] = {
     # ——— 기존 카테고리들 ———
     "love": (
         "【상담 주제: 연애/인간관계】\n"
@@ -126,10 +125,11 @@ TEMPLATES: Dict[str, str] = {
     ),
 }
 
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 유틸: 사주 요약 문단(결측 방어)
 # ─────────────────────────────────────────────────────────────────────────────
-def _get(d: Dict[str, Any], *path, default: Any = "") -> Any:
+def _get(d: dict[str, Any], *path, default: Any = "") -> Any:
     cur = d
     for k in path:
         if not isinstance(cur, dict) or k not in cur:
@@ -137,34 +137,36 @@ def _get(d: Dict[str, Any], *path, default: Any = "") -> Any:
         cur = cur[k]
     return cur if cur is not None else default
 
+
 def _fmt_list(v: Any) -> str:
     if isinstance(v, list):
         return ", ".join(map(str, v)) if v else "-"
     return str(v) if v else "-"
 
-def _profile_brief(profile_json: Dict[str, Any]) -> str:
-    dm_gan  = _get(profile_json, "day_master", "gan", default="?")
-    dm_el   = _get(profile_json, "day_master", "element", default="?")
+
+def _profile_brief(profile_json: dict[str, Any]) -> str:
+    dm_gan = _get(profile_json, "day_master", "gan", default="?")
+    dm_el = _get(profile_json, "day_master", "element", default="?")
     day_pil = _get(profile_json, "pretty", "day_pillar_name", default="-")
 
-    yr_un   = _get(profile_json, "pillars", "year",  "unseong12", default="-")
-    mo_un   = _get(profile_json, "pillars", "month", "unseong12", default="-")
-    dy_un   = _get(profile_json, "pillars", "day",   "unseong12", default="-")
-    hr_un   = _get(profile_json, "pillars", "hour",  "unseong12", default="-")
+    yr_un = _get(profile_json, "pillars", "year", "unseong12", default="-")
+    mo_un = _get(profile_json, "pillars", "month", "unseong12", default="-")
+    dy_un = _get(profile_json, "pillars", "day", "unseong12", default="-")
+    hr_un = _get(profile_json, "pillars", "hour", "unseong12", default="-")
 
-    yr_ss   = _fmt_list(_get(profile_json, "pillars","year","sinsal12",default=[]))
-    mo_ss   = _fmt_list(_get(profile_json, "pillars","month","sinsal12",default=[]))
-    dy_ss   = _fmt_list(_get(profile_json, "pillars","day","sinsal12",default=[]))
-    hr_ss   = _fmt_list(_get(profile_json, "pillars","hour","sinsal12",default=[]))
+    yr_ss = _fmt_list(_get(profile_json, "pillars", "year", "sinsal12", default=[]))
+    mo_ss = _fmt_list(_get(profile_json, "pillars", "month", "sinsal12", default=[]))
+    dy_ss = _fmt_list(_get(profile_json, "pillars", "day", "sinsal12", default=[]))
+    hr_ss = _fmt_list(_get(profile_json, "pillars", "hour", "sinsal12", default=[]))
 
     weak_strong = _get(profile_json, "strength", default="(신강/신약 정보 없음)")
-    five_bal   = _get(profile_json, "five_elements_balance", default={})
+    five_bal = _get(profile_json, "five_elements_balance", default={})
 
     five_str = "-"
     if isinstance(five_bal, dict) and five_bal:
-        mapping = {"wood":"목","fire":"화","earth":"토","metal":"금","water":"수"}
+        mapping = {"wood": "목", "fire": "화", "earth": "토", "metal": "금", "water": "수"}
         parts = []
-        for k,v in five_bal.items():
+        for k, v in five_bal.items():
             label = mapping.get(k, k)
             parts.append(f"{label}:{v}")
         five_str = " / ".join(parts)
@@ -177,10 +179,11 @@ def _profile_brief(profile_json: Dict[str, Any]) -> str:
         f"- 오행 균형: {five_str}\n"
     )
 
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 첫 턴용 프롬프트 빌더
 # ─────────────────────────────────────────────────────────────────────────────
-def build_consult_prompt(profile_json: Dict[str, Any], category: str, question: str) -> str:
+def build_consult_prompt(profile_json: dict[str, Any], category: str, question: str) -> str:
     """
     첫 응답 전용:
       1) 사주 프로필 전반 해설(성향/강점·주의/흐름)
@@ -199,7 +202,7 @@ def build_consult_prompt(profile_json: Dict[str, Any], category: str, question: 
         _q = "원국 전체 풀이를 먼저 해줘"
 
     profile_part = _profile_brief(profile_json)
-    task_part    = TEMPLATES[cat].format(question=_q)
+    task_part = TEMPLATES[cat].format(question=_q)
 
     guide_part = (
         "【작성 지시】\n"
@@ -211,10 +214,11 @@ def build_consult_prompt(profile_json: Dict[str, Any], category: str, question: 
 
     return f"{CONSULT_SYSTEM}\n\n{profile_part}\n{task_part}\n{guide_part}".strip()
 
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 후속(2턴 이상) Q&A 프롬프트 빌더 — 사주풀이 포함 공통
 # ─────────────────────────────────────────────────────────────────────────────
-def build_followup_prompt(profile_json: Dict[str, Any], user_message: str) -> str:
+def build_followup_prompt(profile_json: dict[str, Any], user_message: str) -> str:
     """
     이후 턴에 사용할 간결 프롬프트.
     - 항상 원국 요약을 짧게 제공해 맥락을 잃지 않게 함.
@@ -230,16 +234,17 @@ def build_followup_prompt(profile_json: Dict[str, Any], user_message: str) -> st
     )
     return f"{CONSULT_SYSTEM}\n\n{profile_part}\n사용자 질문: {user_message}\n\n{chitchat_guide}".strip()
 
+
 # ─────────────────────────────────────────────────────────────────────────────
 # core/views.py와 호환되는 빌더 (히스토리/요약/프로필 인자 지원)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_prompt(
-    hist: List[Dict[str, str]],
-    category: Optional[str],
+    hist: list[dict[str, str]],
+    category: str | None,
     user_msg: str,
-    saju_summary: Optional[str] = None,
+    saju_summary: str | None = None,
     *,
-    profile_json: Optional[Dict] = None
+    profile_json: dict | None = None,
 ) -> str:
     """
     core/views.py 가 기대하는 호출 형태를 그대로 지원.
@@ -269,5 +274,5 @@ def build_prompt(
 
     sys = f"[역할] 너는 사주 기반 상담가다. 카테고리={key or 'general'}\n[톤] {tone}"
     sj = f"\n[사주요약]\n{saju_summary}" if saju_summary else ""
-    ctx = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in hist if m.get('content'))
+    ctx = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in hist if m.get("content"))
     return f"{sys}{sj}\n[대화이력]\n{ctx}\n사용자: {user_msg}\n상담가:"

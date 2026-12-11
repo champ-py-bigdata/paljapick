@@ -1,24 +1,24 @@
-# ±â¿© °¡ÀÌµå
+# ê¸°ì—¬ ê°€ì´ë“œ
 
-## ±İÁö»çÇ×
-- **main Á÷Á¢ push ±İÁö** (ºê·£Ä¡  PR  ¸®ºä/½ÂÀÎ  Squash merge)
-- **`.env` Ä¿¹Ô ±İÁö** (`.env.example`¸¸ »ç¿ë)
+## ê¸ˆì§€ì‚¬í•­
+- **main ì§ì ‘ push ê¸ˆì§€** (ë¸Œëœì¹˜  PR  ë¦¬ë·°/ìŠ¹ì¸  Squash merge)
+- **`.env` ì»¤ë°‹ ê¸ˆì§€** (`.env.example`ë§Œ ì‚¬ìš©)
 
-## ºê·£Ä¡/Ä¿¹Ô ÄÁº¥¼Ç
-- ºê·£Ä¡: `feat/<±â´É>`, `fix/<ÀÌ½´>`, `chore/<ÀÛ¾÷>`, `docs/<¹®¼­>`
-- Ä¿¹Ô: `feat: `, `fix: `, `chore: `, `docs: `
+## ë¸Œëœì¹˜/ì»¤ë°‹ ì»¨ë²¤ì…˜
+- ë¸Œëœì¹˜: `feat/<ê¸°ëŠ¥>`, `fix/<ì´ìŠˆ>`, `chore/<ì‘ì—…>`, `docs/<ë¬¸ì„œ>`
+- ì»¤ë°‹: `feat: `, `fix: `, `chore: `, `docs: `
 
-## ÀÛ¾÷ Èå¸§
+## ì‘ì—… íë¦„
 ```powershell
-git switch -c feat/<±â´É>
-# ÀÛ¾÷
+git switch -c feat/<ê¸°ëŠ¥>
+# ì‘ì—…
 git add -A
-git commit -m "feat: ±â´É ÇÑ ÁÙ ¼³¸í"
+git commit -m "feat: ê¸°ëŠ¥ í•œ ì¤„ ì„¤ëª…"
 git push -u origin HEAD
 
-# GitHub¿¡¼­ PR »ı¼º  1¸í ÀÌ»ó ½ÂÀÎ  Squash merge
+# GitHubì—ì„œ PR ìƒì„±  1ëª… ì´ìƒ ìŠ¹ì¸  Squash merge
 git switch main
 git pull
-git branch -D feat/<±â´É>
-git push origin --delete feat/<±â´É>
-```          # ÄÚµåºí·Ï ´İ±â(¹éÆ½ 3°³)
+git branch -D feat/<ê¸°ëŠ¥>
+git push origin --delete feat/<ê¸°ëŠ¥>
+```          # ì½”ë“œë¸”ë¡ ë‹«ê¸°(ë°±í‹± 3ê°œ)

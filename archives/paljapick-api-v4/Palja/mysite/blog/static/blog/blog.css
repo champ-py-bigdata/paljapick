@@ -1,7 +1,0 @@
-.container { max-width: 920px; margin: 24px auto; }
-label { display:block; margin:6px 0 4px; }
-input, select, button, textarea { padding:8px 10px; }
-button { cursor:pointer; }
-table { width:100%; border-collapse:collapse; margin-top:14px; }
-th, td { border:1px solid #e5e7eb; padding:8px; text-align:left; }
-pre { background:#fafafa; border:1px solid #eee; padding:10px; }

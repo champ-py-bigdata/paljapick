@@ -1,16 +1,9 @@
-"""
-ASGI config for paljapick project.
-
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.2/howto/deployment/asgi/
-"""
+"""ASGI 진입점. 운영에서는 DJANGO_SETTINGS_MODULE=paljapick.settings.prod를 쓴다."""
 
 import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'paljapick.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "paljapick.settings.prod")
 
 application = get_asgi_application()

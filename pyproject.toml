@@ -1,0 +1,62 @@
+[project]
+name = "paljapick"
+version = "0.2.0"
+description = "사주 상담 챗봇 팔자픽 — 멀티 에이전트 + RAG 고도화"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  # 웹
+  "django>=5.2,<5.3",
+  "uvicorn[standard]>=0.30",
+  "psycopg[binary]>=3.2",
+  "dj-database-url>=2.2",
+  "python-dotenv>=1.0",
+  "whitenoise>=6.7",
+
+  # 보안
+  "django-axes>=7.0",
+
+  # LLM
+  "openai>=1.40,<2",
+
+  # 사주
+  "korean-lunar-calendar>=0.3",
+  "tzdata",
+
+  # 관측
+  "sentry-sdk[django]>=2.10",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-django>=4.9",
+  "ruff>=0.6",
+  "pip-audit>=2.7",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "paljapick.settings.test"
+python_files = ["tests.py", "test_*.py"]
+addopts = "-q"
+filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["*/migrations/*", "docs", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ", "S"]
+ignore = [
+  "E501",   # 긴 한국어 프롬프트 문자열
+  "S101",   # 테스트의 assert
+]
+
+[tool.ruff.lint.per-file-ignores]
+"conftest.py" = ["S105", "S106", "S107"]
+"**/tests.py" = ["S105", "S106"]
+"**/test_*.py" = ["S105", "S106"]

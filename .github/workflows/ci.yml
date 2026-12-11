@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: paljapick
+          POSTGRES_USER: paljapick
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U paljapick"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://paljapick:ci-only@localhost:5432/paljapick
+      CONSULT_MOCK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Migrations in sync
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: Tests (PostgreSQL)
+        run: uv run pytest
+      - name: Deploy checks
+        env:
+          DJANGO_SETTINGS_MODULE: paljapick.settings.prod
+          SECRET_KEY: ci-only-check-deploy-key-0123456789abcdefghijklmnopqrstuvwxyz
+        run: uv run python manage.py check --deploy --fail-level WARNING
+      - name: Dependency audit
+        run: uv export --frozen --no-dev --no-emit-project -o /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --disable-pip --require-hashes
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t paljapick:ci .

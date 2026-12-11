@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}회원 탈퇴{% endblock %}
+
+{% block content %}
+  <h1>회원 탈퇴</h1>
+  <p>탈퇴하면 계정과 함께 등록한 사주 정보, 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없습니다.</p>
+
+  {% if messages %}
+    <ul>{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="id_password">비밀번호 확인</label>
+    <input id="id_password" type="password" name="password" autocomplete="current-password" required>
+    <button type="submit">탈퇴하기</button>
+    <a href="{% url 'web:profile' %}">취소</a>
+  </form>
+{% endblock %}
