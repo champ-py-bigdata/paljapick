@@ -19,6 +19,29 @@ CATEGORIES = [
 
 CATEGORY_KEYS = {key for key, *_ in CATEGORIES}
 
+# 홈의 주제 카드에 붙이는 질문. 라벨만으로는 고르기 어려워서 "이런 고민이면 여기"를 한 줄로 보여 준다.
+# (CATEGORIES 튜플은 0002 마이그레이션이 그대로 풀어 쓰므로 모양을 바꾸지 않고 따로 둔다)
+CATEGORY_QUESTIONS = {
+    "LOVE": "그 사람과 나, 잘 맞을까?",
+    "MONEY": "올해 돈 관리는 어떻게 해야 할까?",
+    "CAREER": "버틸까, 옮길까? 지금 내 길이 맞을까?",
+    "HEALTH": "요즘 쉽게 지치는 이유, 사주로 보면?",
+    "SELF": "나는 원래 어떤 사람일까?",
+    "MIND": "자꾸 불안한 마음, 어떻게 다룰까?",
+    "FUTURE": "올해와 내년, 흐름은 어떻게 흘러갈까?",
+    "DECIDE": "A와 B 사이, 나한테 맞는 선택은?",
+    "READING": "내 사주팔자, 처음부터 풀어 줘",
+}
+
+
+def home_topics() -> list[dict]:
+    """홈 주제 카드: 슬러그(URL), 라벨, 질문."""
+    return [
+        {"slug": key.lower(), "label": label, "question": CATEGORY_QUESTIONS[key]}
+        for key, label, *_ in CATEGORIES
+    ]
+
+
 # 원본 API가 쓰던 키 → 현재 키 (이전 프런트 코드 호환)
 LEGACY_KEY_MAP = {
     "STUDY": "CAREER",

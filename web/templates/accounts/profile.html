@@ -1,18 +1,26 @@
-{% extends "base.html" %}
-{% block title %}내 프로필{% endblock %}
+{% extends "layouts/app.html" %}
+{% block title %}내 정보 — 팔자픽{% endblock %}
+{% block wrap_modifier %} wrap--narrow{% endblock %}
 
 {% block content %}
-  <h1>내 프로필</h1>
+<h1 class="page-title">내 정보</h1>
 
-  <p>아이디: {{ request.user.username }}</p>
-  <p>이메일: {{ request.user.email|default:"-" }}</p>
+<div class="card">
+  <dl class="def-list">
+    <dt>아이디</dt>
+    <dd>{{ user.get_username }}</dd>
+    <dt>이메일</dt>
+    <dd>{{ user.email|default:"등록되지 않음" }}</dd>
+  </dl>
+</div>
 
-  <div style="margin-top:16px; display:flex; gap:12px; flex-wrap:wrap;">
-    <a class="btn" href="/logout">로그아웃</a>
-    <a class="btn" href="/reading/new">새 사주 입력</a>
-    <a class="btn" href="/reading/mine">내 사주 보기</a>
-    <a class="btn" href="/my-sessions">대화기록 보기</a>
-  </div>
+<div class="btn-row mt-5">
+  <a class="btn btn--secondary" href="{% url 'web:reading_mine' %}">내 사주 보기</a>
+  <a class="btn btn--secondary" href="{% url 'web:reading_new' %}">새 사주 등록</a>
+  <a class="btn btn--secondary" href="{% url 'web:my_sessions' %}">상담 기록</a>
+</div>
 
-  <p style="margin-top:32px;"><a href="{% url 'web:delete_account' %}">회원 탈퇴</a></p>
+<p class="mt-7">
+  <a href="{% url 'web:delete_account' %}">회원 탈퇴</a>
+</p>
 {% endblock %}

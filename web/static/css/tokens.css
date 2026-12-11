@@ -1,0 +1,102 @@
+/*
+ * 팔자픽 디자인 토큰 — A안 "한지와 인주" (2026-12-11 확정)
+ *
+ * 따뜻한 한지색 바탕, 강조는 인주 빨강 하나. 제목은 명조(Noto Serif KR), 본문은 고딕.
+ * 인주 빨강은 주요 버튼, 현재 메뉴, 내 일간 표시에만 아껴 쓴다.
+ * 색·글꼴·간격·모서리·그림자는 이 파일의 변수만 쓴다. 다른 CSS에 색 값이나 px 간격을 직접 쓰지 않는다.
+ * (docs/platform.md 6장)
+ *
+ * 이름 규칙
+ *   --color-*    의미 기준 색 (배경, 글자, 강조 …). 화면 코드는 이것만 쓴다.
+ *   --element-*  오행 5색. 명식표·차트·근거 카드에서 공통으로 쓴다.
+ *   --space-*    4px 단위 간격
+ */
+
+:root {
+  /* ── 색: 기본 ───────────────────────────────────────── */
+  --color-bg: #faf7f2;              /* 페이지 배경 (한지 느낌의 따뜻한 흰색) */
+  --color-surface: #ffffff;         /* 카드·입력창 배경 */
+  --color-surface-muted: #f2ede4;   /* 보조 영역 배경 */
+  --color-border: #e3dccf;
+  --color-border-strong: #d9d1c3;   /* 입력창 테두리 */
+  --color-divider: #efe9df;         /* 표 안쪽 구분선 */
+  --color-text: #24211d;
+  --color-text-secondary: #5c564d;  /* 본문 설명 */
+  --color-text-muted: #6b645a;      /* 작은 보조 글자 (흰 배경에서 4.5:1 이상) */
+  --color-text-inverse: #ffffff;
+
+  /* ── 색: 강조 ───────────────────────────────────────── */
+  --color-primary: #c2412d;         /* 주요 버튼·링크 (인주색) */
+  --color-primary-hover: #a5341f;
+  --color-primary-soft: #f8e3dd;    /* 현재 메뉴 배경 */
+  --color-primary-text: #a5341f;    /* 강조 글자 (작은 라벨·링크) */
+  --color-focus: #2f6fdb;           /* 키보드 포커스 테두리 */
+
+  /* ── 색: 상태 ───────────────────────────────────────── */
+  --color-success: #2e7d4f;
+  --color-success-soft: #e6f4ec;
+  --color-warning: #8a6100;
+  --color-warning-soft: #fff4d6;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fce8e6;
+  --color-info: #2b5ea7;
+  --color-info-soft: #e7effb;
+
+  /* ── 오행 5색 (글자 라벨과 함께 쓴다. 색만으로 구분하지 않는다) ── */
+  --element-wood: #3f8f5b;     /* 목 */
+  --element-fire: #d0473a;     /* 화 */
+  --element-earth: #b8860b;    /* 토 */
+  --element-metal: #8a8f98;    /* 금 */
+  --element-water: #2f5d9e;    /* 수 */
+  --element-wood-soft: #e5f1e9;
+  --element-fire-soft: #fae6e3;
+  --element-earth-soft: #f6eed9;
+  --element-metal-soft: #eeeff1;
+  --element-water-soft: #e6eef7;
+  --element-metal-text: #6e737c;   /* 금은 연한 배경 위 글자용으로 한 단계 진하게 */
+
+  /* ── 글꼴 ───────────────────────────────────────────── */
+  /* 본문은 기기 기본 고딕을 쓴다. 제목·한자는 Noto Serif KR(OFL)을 layouts/app.html에서 불러온다. */
+  --font-body: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-display: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-4xl: 2.875rem;
+
+  --leading-tight: 1.3;
+  --leading-normal: 1.6;
+  --weight-regular: 400;
+  --weight-bold: 700;
+
+  /* ── 간격 (4px 단위) ───────────────────────────────── */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* ── 모양 ───────────────────────────────────────────── */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(36 33 29 / 0.06);
+  --shadow-md: 0 4px 16px rgb(36 33 29 / 0.08);
+  --shadow-lg: 0 12px 40px rgb(36 33 29 / 0.08);
+
+  /* ── 레이아웃 ───────────────────────────────────────── */
+  --layout-max: 1120px;
+  --layout-narrow: 560px;
+  --header-height: 64px;
+}

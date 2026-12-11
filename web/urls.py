@@ -15,6 +15,7 @@ urlpatterns = [
     # 카테고리·상담
     path("categories", views.categories_page, name="categories"),
     path("categories/<slug:cat>/go", views.choose_category, name="choose_category"),
+    path("consult/start", views.start_consult, name="start_consult"),
     path("chat/", views.chatbot, name="chat_root"),
     path("chat/<str:sid>/", views.chatbot, name="chat_sid"),
     path("my-sessions", views.my_sessions_page, name="my_sessions"),

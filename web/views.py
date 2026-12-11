@@ -19,14 +19,15 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.categories import normalize_category_key
-from core.models import Category, ConversationSession, SajuReading
+from core.categories import home_topics, normalize_category_key
+from core.models import Category, ConversationMessage, ConversationSession, SajuReading
 
 from .utils import apply_stub_analysis, build_chat_context
 
@@ -81,8 +82,63 @@ def _no_store(response):
 
 
 # ── 홈 ───────────────────────────────────────────────────────────────
+# 홈에서 적어 둔 주제·질문. 로그인이나 사주 등록을 거쳐 홈으로 돌아오면 다시 채워 준다.
+PENDING_CONSULT_KEY = "pending_consult"
+# 채팅 화면이 열리자마자 보낼 첫 질문 {"sid": ..., "text": ...}
+FIRST_QUESTION_KEY = "consult_first_question"
+MAX_QUESTION_LENGTH = 2000  # 메시지 API와 같은 상한
+
+
 def home_page(request):
-    return render(request, "core/home.html")
+    pending = request.session.get(PENDING_CONSULT_KEY) or {}
+    return render(
+        request,
+        "core/home.html",
+        {
+            "topics": home_topics(),
+            "pending_category": pending.get("category", ""),
+            "pending_question": pending.get("question", ""),
+            "max_question_length": MAX_QUESTION_LENGTH,
+        },
+    )
+
+
+@require_POST
+def start_consult(request):
+    """홈의 주제 + 첫 질문으로 상담을 시작한다.
+
+    로그인 전이거나 사주가 없으면 적어 둔 내용을 세션에 남기고 로그인·등록 화면으로 보낸다.
+    """
+    key = normalize_category_key(request.POST.get("category") or "")
+    category = Category.objects.filter(key=key, is_active=True).first() if key else None
+    question = (request.POST.get("question") or "").strip()
+    if not category or not question:
+        messages.error(request, "주제를 고르고 질문을 적어 주세요.")
+        return redirect("web:home")
+    if len(question) > MAX_QUESTION_LENGTH:
+        messages.error(request, f"질문은 {MAX_QUESTION_LENGTH}자 이내로 적어 주세요.")
+        return redirect("web:home")
+
+    pending = {"category": category.key.lower(), "question": question}
+    if not request.user.is_authenticated:
+        request.session[PENDING_CONSULT_KEY] = pending
+        messages.info(request, "로그인하면 적어 둔 질문으로 바로 상담을 시작할 수 있어요.")
+        return redirect(f"{reverse('web:login')}?next={reverse('web:home')}")
+
+    reading = SajuReading.objects.filter(user=request.user).order_by("-created_at").first()
+    if not reading:
+        request.session[PENDING_CONSULT_KEY] = pending
+        messages.info(request, "상담 전에 사주 정보를 먼저 등록해 주세요. 적어 둔 질문은 홈에 남겨 둘게요.")
+        return redirect("web:reading_new")
+
+    sess = ConversationSession.objects.create(
+        id=str(uuid.uuid4()), user=request.user, category=category, reading=reading
+    )
+    request.session.pop(PENDING_CONSULT_KEY, None)
+    request.session["consult_session_id"] = sess.id
+    request.session["consult_category"] = category.key
+    request.session[FIRST_QUESTION_KEY] = {"sid": sess.id, "text": question}
+    return redirect("web:chat_sid", sid=sess.id)
 
 
 # ── 계정 ─────────────────────────────────────────────────────────────
@@ -215,14 +271,30 @@ def chatbot(request, sid=None):
     if sid and not ConversationSession.objects.filter(id=sid, user=request.user).exists():
         messages.error(request, "상담 세션을 찾을 수 없습니다.")
         return redirect("web:categories")
-    ctx = {"sid": sid}
+    first = request.session.get(FIRST_QUESTION_KEY) or {}
+    first_question = ""
+    if sid and first.get("sid") == sid:
+        first_question = first.get("text", "")
+        del request.session[FIRST_QUESTION_KEY]  # 새로고침해도 다시 보내지 않게 한 번만 넘긴다
+    ctx = {"sid": sid, "first_question": first_question}
     ctx.update(build_chat_context(request.user, request.session))
     return render(request, "core/chatbot.html", ctx)
 
 
 @login_required
 def my_sessions_page(request):
-    return render(request, "core/my_sessions.html")
+    last_message = (
+        ConversationMessage.objects.filter(session=OuterRef("pk"), is_deleted=False)
+        .order_by("-created_at")
+        .values("content")[:1]
+    )
+    sessions = (
+        ConversationSession.objects.filter(user=request.user)
+        .select_related("category")
+        .annotate(last_message=Subquery(last_message))
+        .order_by("-started_at")[:50]
+    )
+    return render(request, "core/my_sessions.html", {"sessions": sessions})
 
 
 # ── 사주 입력·조회 ───────────────────────────────────────────────────

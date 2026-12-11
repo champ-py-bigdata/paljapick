@@ -1,63 +1,46 @@
-{# web/templates/core/my_sessions.html #}
-{% extends "base.html" %}
-{% block title %}팔자픽 - 대화기록{% endblock %}
+{% extends "layouts/app.html" %}
+{% block title %}상담 기록 — 팔자픽{% endblock %}
 
 {% block content %}
-<main class="container">
-  <h1>최근 상담 세션</h1>
-  <table class="table" id="tbl" style="width:100%; border-collapse:collapse;">
-    <thead>
-      <tr>
-        <th>카테고리</th>
-        <th>상태</th>
-        <th>시작</th>
-        <th>종료</th>
-        <th>보기</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-</main>
-{% endblock %}
+<h1 class="page-title">상담 기록</h1>
 
-{% block extra_js %}
-<script>
-(async function(){
-  const tbody = document.querySelector("#tbl tbody");
-
-  function row(s) {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${s.category_label || "-"}</td>
-      <td>${s.status || "-"}</td>
-      <td>${s.started_at || "-"}</td>
-      <td>${s.ended_at || "-"}</td>
-      <td>
-        <a href="/chat/${s.id}">보기</a>
-        &nbsp;|&nbsp;
-        <a href="/api/session/${s.id}/export.txt" target="_blank">TXT</a>
-        &nbsp;|&nbsp;
-        <a href="/api/session/${s.id}/export.csv" target="_blank">CSV</a>
-      </td>
-    `;
-    return tr;
-  }
-
-  try {
-    const r = await fetch("/api/sessions", { credentials: "same-origin" });
-    if (!r.ok) throw new Error("sessions fetch failed");
-    const d = await r.json();
-    const list = d.sessions || [];
-    if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; opacity:.7;">세션이 없습니다.</td></tr>`;
-      return;
-    }
-    tbody.innerHTML = "";
-    list.forEach(s => tbody.appendChild(row(s)));
-  } catch (e) {
-    console.error(e);
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#c00;">불러오기 실패</td></tr>`;
-  }
-})();
-</script>
+{% if sessions %}
+  <div class="card table-wrap">
+    <table class="table table--stack">
+      <caption class="visually-hidden">최근 상담 {{ sessions|length }}건</caption>
+      <thead>
+        <tr>
+          <th scope="col">주제</th>
+          <th scope="col">상태</th>
+          <th scope="col">시작</th>
+          <th scope="col">마지막 메시지</th>
+          <th scope="col"><span class="visually-hidden">동작</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+          <tr>
+            <td data-label="주제"><strong>{{ s.category.label }}</strong></td>
+            <td data-label="상태">
+              {% if s.status == "OPEN" %}<span class="badge badge--open">진행 중</span>
+              {% else %}<span class="badge">종료</span>{% endif %}
+            </td>
+            <td data-label="시작">{{ s.started_at|date:"Y-m-d H:i" }}</td>
+            <td data-label="마지막 메시지" class="text-muted">{{ s.last_message|default:"-"|truncatechars:30 }}</td>
+            <td class="table__actions">
+              <a href="{% url 'web:chat_sid' sid=s.id %}">보기</a>
+              · <a href="{% url 'session_export' sid=s.id fmt='txt' %}">TXT</a>
+              · <a href="{% url 'session_export' sid=s.id fmt='csv' %}">CSV</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="card">
+    <p>아직 상담 기록이 없어요.</p>
+    <a class="btn btn--primary" href="{% url 'web:categories' %}">상담 시작하기</a>
+  </div>
+{% endif %}
 {% endblock %}

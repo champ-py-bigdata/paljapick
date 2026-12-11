@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}팔자픽{% endblock %}</title>
+  <meta name="description" content="{% block description %}내 사주를 바탕으로 연애·진로·금전 고민을 상담해 주는 사주 상담 챗봇{% endblock %}">
+  <link rel="icon" href="{% static 'img/favicon.ico' %}">
+  {# 제목용 명조체. 본문은 기기 기본 고딕이라 따로 불러오지 않는다. #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&display=swap">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand" href="{% url 'web:home' %}">
+        <span class="brand__mark" aria-hidden="true">八</span>팔자픽
+      </a>
+
+      {% with current=request.resolver_match.url_name %}
+        <nav class="nav nav-wide" aria-label="주 메뉴">
+          {% include "partials/nav_items.html" %}
+        </nav>
+        <details class="nav-toggle">
+          <summary aria-label="메뉴 열기">메뉴</summary>
+          <nav class="nav" aria-label="주 메뉴">
+            {% include "partials/nav_items.html" %}
+          </nav>
+        </details>
+      {% endwith %}
+    </div>
+  </header>
+
+  <main id="main" class="site-main{% block main_modifier %}{% endblock %}" tabindex="-1">
+    {% block page %}
+      <div class="wrap{% block wrap_modifier %}{% endblock %}">
+        {% include "partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </div>
+    {% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.</p>
+      <p>&copy; 팔자픽 · 팀 프로젝트를 고도화한 포트폴리오 데모</p>
+    </div>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

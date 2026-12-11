@@ -1,19 +1,25 @@
-{% extends "base.html" %}
-{% block title %}회원 탈퇴{% endblock %}
+{% extends "layouts/app.html" %}
+{% block title %}회원 탈퇴 — 팔자픽{% endblock %}
+{% block wrap_modifier %} wrap--narrow{% endblock %}
 
 {% block content %}
-  <h1>회원 탈퇴</h1>
-  <p>탈퇴하면 계정과 함께 등록한 사주 정보, 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없습니다.</p>
+<h1 class="page-title">회원 탈퇴</h1>
 
-  {% if messages %}
-    <ul>{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>
-  {% endif %}
+<div class="card">
+  <p>
+    탈퇴하면 계정과 함께 등록한 사주 정보, 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없어요.
+  </p>
 
   <form method="post">
     {% csrf_token %}
-    <label for="id_password">비밀번호 확인</label>
-    <input id="id_password" type="password" name="password" autocomplete="current-password" required>
-    <button type="submit">탈퇴하기</button>
-    <a href="{% url 'web:profile' %}">취소</a>
+    <div class="field">
+      <label for="id_password">비밀번호 확인</label>
+      <input class="input" id="id_password" type="password" name="password" autocomplete="current-password" required>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn--danger" type="submit">탈퇴하기</button>
+      <a class="btn btn--secondary" href="{% url 'web:profile' %}">취소</a>
+    </div>
   </form>
+</div>
 {% endblock %}
