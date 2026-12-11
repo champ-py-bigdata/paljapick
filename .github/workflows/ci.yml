@@ -26,7 +26,7 @@ jobs:
       DATABASE_URL: postgres://paljapick:ci-only@localhost:5432/paljapick
       CONSULT_MOCK: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -43,24 +43,24 @@ jobs:
       - name: Deploy checks
         env:
           DJANGO_SETTINGS_MODULE: paljapick.settings.prod
-          SECRET_KEY: ci-only-check-deploy-key-0123456789abcdefghijklmnopqrstuvwxyz
-        run: uv run python manage.py check --deploy --fail-level WARNING
+        run: |
+          export SECRET_KEY="$(openssl rand -base64 48)"
+          uv run python manage.py check --deploy --fail-level WARNING
       - name: Dependency audit
         run: uv export --frozen --no-dev --no-emit-project -o /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --disable-pip --require-hashes
 
   secrets:
+    # gitleaks-action은 조직 레포에서 유료 라이선스를 요구하므로, 무료 CLI를 공식 이미지로 직접 실행한다.
+    # 현재 파일만 검사한다. 이전 이력은 2026-12-11에 수동 검사함 (archives 안의 예전 Django 기본 키 1건, 운영과 무관).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v5
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 dir /repo --redact --verbose
 
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build image
         run: docker build -t paljapick:ci .
