@@ -127,7 +127,6 @@
   - 한 번 계산한 결과는 `saju_reading.calc_json`에 캐시한다. 캐시 키는 `engine_version + SajuConfig.hash()` → 엔진 버전이나 사용자의 유파 설정이 바뀌면 다시 계산 (design.md 4.1)
   - 적용된 설정을 한 줄 요약("30분 보정, 23시 기준 자시")으로 상태에 넣어 Counselor가 필요할 때 설명할 수 있게 한다. (다른 앱과 결과가 다르다는 질문 대응)
   - 출생 시간을 모르면 `hour=None` + `caveats=["시주 미상"]`을 상태에 넣어 Counselor가 반드시 언급하게 함
-  - 자시 기준이 미확정(`jasi_confirmed=False`)이면 `caveats`에 `"자시 기준 미확정"`을 넣는다. Counselor는 일주(일간·일지)를 근거로 말할 때 **세션마다 한 번만** "자시 보는 기준에 따라 일주가 달라질 수 있어"라고 언급한다. 이미 언급했는지는 현재 세션 이력에서 확인한다. (design.md 4.1)
 
 ### ③ Retriever
 - **하는 일** (LLM을 호출하지 않는다)
