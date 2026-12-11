@@ -1,8 +1,11 @@
-{% extends "base.html" %}
-{% block title %}로그인 잠김{% endblock %}
+{% extends "layouts/app.html" %}
+{% block title %}로그인 제한 — 팔자픽{% endblock %}
+{% block wrap_modifier %} wrap--narrow{% endblock %}
 
 {% block content %}
-  <h1>잠시 후 다시 시도해 주세요</h1>
-  <p>로그인에 여러 번 실패해서 30분 동안 로그인이 제한되었습니다.</p>
-  <p><a href="{% url 'web:home' %}">홈으로</a></p>
+<h1 class="page-title">잠시 후 다시 시도해 주세요</h1>
+<div class="card">
+  <p>로그인에 여러 번 실패해서 30분 동안 로그인이 제한되었어요.</p>
+  <a class="btn btn--secondary" href="{% url 'web:home' %}">홈으로</a>
+</div>
 {% endblock %}

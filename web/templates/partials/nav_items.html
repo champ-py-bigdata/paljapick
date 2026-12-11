@@ -1,0 +1,21 @@
+{% if user.is_authenticated %}
+  <ul class="nav__list">
+    <li><a class="nav__link" href="{% url 'web:categories' %}"{% if current == 'categories' %} aria-current="page"{% endif %}>상담하기</a></li>
+    <li><a class="nav__link" href="{% url 'web:reading_mine' %}"{% if current == 'reading_detail' or current == 'reading_new' %} aria-current="page"{% endif %}>내 사주</a></li>
+    <li><a class="nav__link" href="{% url 'web:my_sessions' %}"{% if current == 'my_sessions' %} aria-current="page"{% endif %}>상담 기록</a></li>
+  </ul>
+  <div class="nav__account">
+    <a class="nav__link" href="{% url 'web:profile' %}"{% if current == 'profile' %} aria-current="page"{% endif %}>
+      <span class="visually-hidden">내 정보: </span>{{ user.get_username }}
+    </a>
+    <form method="post" action="{% url 'web:logout' %}">
+      {% csrf_token %}
+      <button class="btn btn--link" type="submit">로그아웃</button>
+    </form>
+  </div>
+{% else %}
+  <div class="nav__account">
+    <a class="nav__link" href="{% url 'web:login' %}"{% if current == 'login' %} aria-current="page"{% endif %}>로그인</a>
+    <a class="btn btn--primary" href="{% url 'web:signup' %}">회원가입</a>
+  </div>
+{% endif %}

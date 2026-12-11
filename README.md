@@ -36,6 +36,8 @@ Copy-Item .env.example .env
 uv run python manage.py migrate
 uv run python manage.py runserver
 ```
+로컬 확인용 계정과 예시 상담 기록이 필요하면 `uv run python manage.py seed_dev`를 실행하세요. (계정 정보는 `web/management/commands/seed_dev.py`에 있고, DEBUG일 때만 동작합니다)
+
 `.env`의 `CONSULT_MOCK=1`이면 OpenAI를 호출하지 않고 고정 답변을 돌려줍니다. 실제 답변을 보려면 `OPENAI_API_KEY`를 넣고 `CONSULT_MOCK=0`으로 바꾸세요.
 
 ### PostgreSQL로 실행 (Docker)

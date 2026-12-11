@@ -19,6 +19,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -26,7 +27,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from core.categories import normalize_category_key
-from core.models import Category, ConversationSession, SajuReading
+from core.models import Category, ConversationMessage, ConversationSession, SajuReading
 
 from .utils import apply_stub_analysis, build_chat_context
 
@@ -82,7 +83,8 @@ def _no_store(response):
 
 # ── 홈 ───────────────────────────────────────────────────────────────
 def home_page(request):
-    return render(request, "core/home.html")
+    has_reading = request.user.is_authenticated and SajuReading.objects.filter(user=request.user).exists()
+    return render(request, "core/home.html", {"has_reading": has_reading})
 
 
 # ── 계정 ─────────────────────────────────────────────────────────────
@@ -222,7 +224,18 @@ def chatbot(request, sid=None):
 
 @login_required
 def my_sessions_page(request):
-    return render(request, "core/my_sessions.html")
+    last_message = (
+        ConversationMessage.objects.filter(session=OuterRef("pk"), is_deleted=False)
+        .order_by("-created_at")
+        .values("content")[:1]
+    )
+    sessions = (
+        ConversationSession.objects.filter(user=request.user)
+        .select_related("category")
+        .annotate(last_message=Subquery(last_message))
+        .order_by("-started_at")[:50]
+    )
+    return render(request, "core/my_sessions.html", {"sessions": sessions})
 
 
 # ── 사주 입력·조회 ───────────────────────────────────────────────────
