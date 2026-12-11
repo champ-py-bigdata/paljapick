@@ -7,20 +7,17 @@ from core.models import ConversationMessage
 pytestmark = pytest.mark.django_db
 
 
-def test_home_logged_out_shows_signup(client):
+def test_home_logged_out_shows_login_gate(client):
     html = client.get("/").content.decode()
-    assert "회원가입하고 시작하기" in html
+    assert "상담하려면 로그인이 필요해요" in html
+    assert 'href="/signup"' in html
     assert "css/tokens.css" in html
 
 
-def test_home_without_reading_asks_to_register(auth_client):
+def test_home_logged_in_has_no_login_gate(auth_client):
     html = auth_client.get("/").content.decode()
-    assert "내 사주 등록하기" in html
-    assert "상담 시작하기" not in html
-
-
-def test_home_with_reading_offers_consult(auth_client, reading):
-    assert "상담 시작하기" in auth_client.get("/").content.decode()
+    assert "상담하려면 로그인이 필요해요" not in html
+    assert 'action="/consult/start"' in html
 
 
 def test_nav_marks_current_page(auth_client):
@@ -51,11 +48,11 @@ def test_seed_dev_refuses_without_debug(settings):
         call_command("seed_dev")
 
 
-def test_home_topic_cards_link_to_categories(client):
+def test_home_offers_nine_topics_as_choices(client):
     html = client.get("/").content.decode()
-    assert 'href="/categories/career/go"' in html
+    assert html.count('name="category"') == 9
+    assert 'value="career"' in html
     assert "버틸까, 옮길까?" in html
-    assert html.count('class="card topic-card"') == 9
 
 
 def test_every_category_has_a_question():

@@ -471,117 +471,174 @@ a.card:hover { border-color: var(--color-primary); }
 .el-metal { --pillar-color: var(--element-metal-text); --pillar-soft: var(--element-metal-soft); }
 .el-water { --pillar-color: var(--element-water); --pillar-soft: var(--element-water-soft); }
 
-/* ── 홈 ───────────────────────────────────────────────── */
-.hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-7);
-  padding: var(--space-8) 0;
+/* ── 홈: 가운데 주제 고르기 → 질문창 ──────────────────── */
+.site-main--center { display: flex; align-items: center; }
+.site-main--center > .wrap { width: 100%; }
+
+.ask { max-width: 820px; margin: 0 auto; padding: var(--space-6) 0; }
+
+.ask__title {
+  margin-bottom: var(--space-2);
+  text-align: center;
+  font-size: clamp(var(--text-2xl), 4vw, 2.125rem);
 }
 
-.hero__text { flex: 1 1 420px; min-width: 0; }
+.ask__lead {
+  margin-bottom: var(--space-7);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
 
-.hero__eyebrow {
+.ask__form { margin: 0; }
+
+.ask__step { margin: 0 0 var(--space-6); padding: 0; border: 0; min-width: 0; }
+
+.ask__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
-  color: var(--color-primary-text);
-  font-size: var(--text-sm);
+  padding: 0;
   font-weight: var(--weight-bold);
 }
 
-.hero__title {
-  margin-bottom: var(--space-4);
-  font-size: clamp(var(--text-3xl), 5vw, var(--text-4xl));
-  line-height: 1.25;
+.ask__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  color: var(--color-text-inverse);
+  font-size: var(--text-xs);
 }
 
-.hero__lead {
-  max-width: 30em;
-  margin-bottom: var(--space-6);
-  color: var(--color-text-secondary);
-  font-size: var(--text-lg);
-  line-height: 1.7;
-}
+/* 주제를 고르면 1번 표시가 인주색으로 바뀐다 */
+.ask__form:has(input[name="category"]:checked) fieldset .ask__num { background: var(--color-primary); }
 
-.hero__preview {
-  margin: 0;
-  flex: 1 1 360px;
-  min-width: 0;
-  max-width: 460px;
-  box-shadow: var(--shadow-lg);
-}
-
-.card__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.card__head > * { margin: 0; }
-
-.section-title { font-size: var(--text-2xl); margin-bottom: var(--space-2); }
-.section-lead { margin-bottom: var(--space-5); color: var(--color-text-secondary); }
-
-/* 질문형 주제 카드 */
-.topic-grid {
+.topic-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
 }
 
-a.topic-card {
+.topic-option {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s;
 }
 
-.topic-card__label {
-  color: var(--color-text-muted);
+.topic-option:hover { border-color: var(--color-border-strong); }
+
+.topic-option__label { font-weight: var(--weight-bold); }
+
+.topic-option__question {
+  color: var(--color-text-secondary);
   font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  line-height: 1.5;
 }
 
-.topic-card__question {
-  font-family: var(--font-display);
+.topic-option:has(input:checked) {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.topic-option:has(input:checked) .topic-option__label { color: var(--color-primary-text); }
+
+.topic-option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* 하나를 고르면 나머지는 흐리게 (다시 누르면 바꿀 수 있다) */
+.topic-options:has(input:checked) .topic-option:not(:has(input:checked)) { opacity: 0.55; }
+
+.ask__box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border: 2px solid var(--color-primary);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.ask__box:focus-within { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+.ask__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 200px;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
   font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  line-height: 1.45;
+  line-height: 1.5;
+  resize: none;
 }
 
-.topic-card__go {
-  margin-top: var(--space-1);
-  color: var(--color-primary-text);
-  font-size: var(--text-sm);
-}
+.ask__input:focus { outline: none; }
 
-/* 진행 단계 */
-.steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-5);
-}
-
-.step { display: flex; gap: var(--space-3); align-items: flex-start; }
-
-.step__num {
+.ask__send {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--color-border);
+  width: 48px;
+  height: 48px;
+  border: 0;
   border-radius: var(--radius-full);
-  background: var(--color-surface);
-  font-family: var(--font-display);
-  font-weight: var(--weight-bold);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  cursor: pointer;
 }
 
-.step__title { margin: 0 0 var(--space-1); font-family: var(--font-body); font-size: var(--text-md); }
-.step__desc { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.ask__send:hover { background: var(--color-primary-hover); }
+
+/* 주제를 고르기 전에는 질문창을 잠근다 (home.js가 disabled를 붙임) */
+.ask__box:has(.ask__input:disabled) {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-muted);
+  box-shadow: none;
+}
+
+.ask__send:disabled { background: var(--color-border); cursor: not-allowed; }
+
+/* 좁은 화면: 주제는 두 칸 칩으로, 예시 질문은 숨긴다 */
+@media (max-width: 560px) {
+  .ask__lead { margin-bottom: var(--space-6); }
+  .topic-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topic-option { padding: var(--space-3); }
+  .topic-option__question { display: none; }
+}
+
+.ask__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.ask__gate-text { flex: 1 1 280px; min-width: 0; }
+.ask__gate-title { margin: 0 0 var(--space-1); font-weight: var(--weight-bold); }
+.ask__gate-desc { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
 
 /* ── 목록 ─────────────────────────────────────────────── */
 .plain-list { margin: 0; padding: 0; list-style: none; }

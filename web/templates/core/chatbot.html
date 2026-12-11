@@ -173,6 +173,7 @@
 {% endblock %}
 
 {% block scripts %}
+{{ first_question|json_script:"first-question" }}
 <script>
   // ─── 공통 준비 ─────────────────────────────────────────────
   function getCookie(name){
@@ -232,6 +233,9 @@
       const d=await r.json();
       chatEl.textContent='';
       (d.messages||[]).forEach(m=>append(m.role,m.content||''));
+      // 홈에서 적어 온 첫 질문이 있으면 바로 보낸다 (서버가 한 번만 넘겨 준다)
+      const first = JSON.parse(document.getElementById('first-question').textContent || '""');
+      if(first && !(d.messages||[]).length){ msgEl.value = first; send(); return; }
       if(!(d.messages||[]).length) append('assistant','시작해볼까? 궁금한 걸 편하게 물어봐!');
     }catch(e){
       append('assistant','이전 대화를 불러오는 데 실패했어요. 바로 시작해 보세요.');
