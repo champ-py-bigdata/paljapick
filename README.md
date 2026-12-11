@@ -23,23 +23,41 @@
 | [docs/agents.md](docs/agents.md) | 멀티 에이전트 설계 (상태·그래프의 기준 문서) |
 | [docs/platform.md](docs/platform.md) | 배포·운영·보안·로그인·프론트엔드 |
 
-## 실행 방법 (현재 버전)
+## 실행 방법
 
 ### 요구 사항
-- Python 3.11+ (권장)
-- Windows PowerShell / Git
+- Python 3.11 이상, [uv](https://docs.astral.sh/uv/)
+- (선택) Docker — PostgreSQL까지 로컬에서 띄울 때
 
-### 설치
+### 빠르게 실행 (SQLite, LLM 없이)
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env   # 값 채워 넣기
-python manage.py migrate
-python manage.py runserver
+uv sync
+Copy-Item .env.example .env
+uv run python manage.py migrate
+uv run python manage.py runserver
+```
+`.env`의 `CONSULT_MOCK=1`이면 OpenAI를 호출하지 않고 고정 답변을 돌려줍니다. 실제 답변을 보려면 `OPENAI_API_KEY`를 넣고 `CONSULT_MOCK=0`으로 바꾸세요.
+
+### PostgreSQL로 실행 (Docker)
+```powershell
+docker compose up --build
+```
+http://localhost:8000 에서 확인합니다.
+
+### 테스트·검사
+```powershell
+uv run pytest
+uv run ruff check .
 ```
 
-> 고도화가 진행되면 실행 방법이 uv + Docker Compose 기반으로 바뀔 예정입니다. ([docs/tech-stack.md](docs/tech-stack.md) 8장)
+### 설정 파일
+| 모듈 | 용도 |
+|---|---|
+| `paljapick.settings.dev` | 로컬 개발 (`manage.py` 기본값) |
+| `paljapick.settings.test` | 테스트 (pytest) |
+| `paljapick.settings.prod` | 운영 (Railway). `SECRET_KEY`, `DATABASE_URL`이 없으면 시작하지 않음 |
+
+배포 구성은 [docs/platform.md](docs/platform.md)를 참고하세요.
 
 ## 기여
 

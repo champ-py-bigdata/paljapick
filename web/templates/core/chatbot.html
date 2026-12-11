@@ -259,7 +259,7 @@
       }
       if (!ct.includes('application/json')) throw new Error('Unexpected response');
       const d=await r.json();
-      append('assistant', d.reply || '(응답 없음)');
+      append('assistant', d.reply || d.message || '(응답 없음)');
     }catch(e){
       append('assistant','메시지 전송에 실패했어요. 잠시 후 다시 시도해 주세요.');
     }finally{
