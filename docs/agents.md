@@ -1,0 +1,433 @@
+# 팔자픽 고도화 — 멀티 에이전트 설계
+
+> 짝 문서: [design.md](design.md) (아키텍처) · [features.md](features.md) (기능 명세) · [tech-stack.md](tech-stack.md) (기술 스택)
+> 상태: 초안 v0.2 (2026-12-11)
+
+이 문서는 **에이전트를 몇 개 두고, 어떻게 협업시키고, 각각 어떤 기술로 만드는가**를 정한다.
+**공유 상태(`ConsultState`)와 그래프 구조는 이 문서가 기준**이다. 다른 문서와 다르면 이 문서를 따른다.
+
+> **v0.2 변경 요약**
+> - 복합 질문 동시 실행(Send + Composer)을 v1에서 빼고 M5 비교 실험으로 옮김 → v1은 Counselor 1회 호출로 두 관점을 합침
+> - 스트리밍 경로의 Verifier를 "문장 단위 버퍼 검사 + 엔진 값으로 즉시 교정"으로 변경 (LLM 재작성은 비스트리밍 경로만)
+> - 질문 재작성을 Router 출력(`search_query`)에 합쳐 소형 모델 호출 1회 절감
+> - Retriever의 사주 기반 필터를 하드 필터 → 점수 가산(boost)으로 변경
+> - Verifier 사실 대조 기준을 원국 + 운(대운·세운·월운)으로 넓히고, 검사 패턴을 "소유 표현"으로 한정
+> - 잡담은 소형 모델, 재시도·시간 상한·호출 상한을 문서 전체에서 통일
+> - 1인 개발 반영: 세션 종료 그래프는 Celery 없이 백그라운드 작업, 벡터 저장소는 pgvector 하나, 팀 역할 분담 → 혼자 하는 구현 순서
+
+---
+
+## 1. 협업 방식 고르기
+
+멀티 에이전트를 구성하는 대표적인 방식은 4가지다.
+
+| 방식 | 구조 | 장점 | 단점 |
+|---|---|---|---|
+| **A. 파이프라인** | 정해진 순서로 앞 단계 결과를 다음 단계에 넘김 | 예측 가능, 디버깅 쉬움, 비용 일정 | 유연성 낮음 |
+| **B. 감독자(Supervisor)** | 감독 에이전트가 매번 다음에 누구를 부를지 LLM으로 결정 | 유연함 | LLM 호출이 늘고, 같은 질문에도 경로가 달라질 수 있음 |
+| **C. 계층형** | 감독자 아래에 팀별 감독자를 또 둠 | 큰 시스템에 적합 | 우리 규모에서는 과함 |
+| **D. 자유 대화(Swarm)** | 에이전트끼리 서로 직접 넘겨줌 | 창의적 협업 | 결과·비용 예측이 가장 어려움 |
+
+### 결정: **"라우터가 있는 파이프라인" (A + 분기)**
+- 진입점에서 **Router가 질문 유형을 한 번만** 판단한다. 이후에는 유형별로 미리 정한 경로를 따라간다.
+- 감독자 방식처럼 매 단계 LLM이 다음 단계를 고르지 않는다. → 비용이 예측 가능하고, 같은 질문은 같은 경로로 처리된다.
+- 대신 두 곳에서 유연성을 준다.
+  1. **복합 질문은 Counselor 한 번의 호출에 카테고리 관점 2~3개를 합쳐 넣는다.** (v1)
+     - 카테고리별 Counselor를 동시에 실행하고 Composer가 합치는 팬아웃 방식은 **M5 비교 실험**으로 미룬다.
+     - 미루는 이유: ① 동시 실행한 Counselor들의 토큰을 그대로 스트리밍하면 한 말풍선에 섞임 → Composer만 스트리밍해야 해서 첫 토큰이 늦어짐 ② 호출 수 4 → 6회
+  2. **검증 실패 시 고친다.**
+     - 스트리밍 경로(v2 SSE): 문장 단위로 검사해 **엔진 값으로 바로 교정하거나 문장을 뺀다.** LLM 재작성 없음
+     - 비스트리밍 경로(기존 `/messages`): 답변 전체를 검사하고 실패하면 Counselor로 되돌아가 **최대 1회 재작성**
+
+> 상담 서비스에서는 "매번 다른 경로"보다 "항상 같은 품질"이 중요하다. 감독자 방식과 팬아웃 방식은 M5 이후 실험 과제로 남긴다.
+
+---
+
+## 2. 전체 그래프
+
+```
+                         START
+                           │
+                     ┌─────▼─────┐   질문 유형 분류 + 검색어(search_query) 생성
+                     │ ① Router  │   (소형 LLM 1회, 구조화 출력)
+                     └─────┬─────┘   + self_harm 키워드 규칙
+          ┌────────────────┼──────────────────┬──────────────┐
+     saju_question    concept_question     smalltalk     out_of_scope
+     followup                │                  │         (또는 risk_flags)
+          │                  │                  │              │
+   ┌──────▼───────┐          │                  │              ▼
+   │② SajuAnalyst │ (코드)   │                  │        ┌───────────┐
+   └──────┬───────┘          │                  │        │ Guardrail │ 정해진 안내 응답 (코드)
+          │                  │                  │        └─────┬─────┘
+   ┌──────▼──────────────────▼──┐               │              │
+   │ ③ Retriever  (코드, LLM 없음)│              │              │
+   │   ├ 지식 검색  ┐ 동시 실행  │               │              │
+   │   └ 메모리 검색 ┘           │               │              │
+   └──────┬─────────────────────┘               │              │
+   ┌──────▼──────────────────────┐   ┌──────────▼─────────┐    │
+   │ ④ Counselor (주 모델)        │   │ ④s Smalltalk        │    │
+   │  단일: 카테고리 1개 관점       │   │ (소형 모델, 짧은 답) │    │
+   │  복합: 관점 2~3개를 한 프롬프트│   └──────────┬─────────┘    │
+   │  토큰 → 문장 버퍼 → ⑤ 검사    │              │              │
+   └──────┬──────────────────────┘              │              │
+   ┌──────▼──────┐                              │              │
+   │ ⑤ Verifier  │ 스트리밍: 문장마다 규칙 검사 → 교정/삭제        │
+   │             │ 비스트리밍: 전체 검사 → 실패 시 ④ 재작성(최대 1회)│
+   └──────┬──────┘                              │              │
+          ▼                                     │              │
+         END ◀──────────────────────────────────┴──────────────┘
+
+  (세션 종료 시 별도 그래프, 백그라운드 작업)  ⑥ MemoryWriter   ⑦ Summarizer
+  (M5 실험) 복합 질문 팬아웃: Send로 Counselor 여러 개 동시 실행 → ④' Composer
+```
+
+---
+
+## 3. 에이전트 명세
+
+> "에이전트"라고 부르지만 **모두 LLM은 아니다.** 사주 계산처럼 정답이 있는 일은 코드로 처리한다. 발표할 때도 이 구분을 분명히 하는 것이 오히려 설계 역량을 보여준다.
+
+| # | 이름 | 종류 | 모델 | 주요 기술 |
+|---|---|---|---|---|
+| ① | Router | LLM | 소형 | `with_structured_output` + Pydantic. 질문 재작성(`search_query`)도 여기서 함께 |
+| ② | SajuAnalyst | **코드** | 없음 | `saju_engine`, Django ORM 캐시 |
+| ③ | Retriever | **코드** | 없음 (임베딩만) | pgvector, kiwipiepy + BM25, RRF, 사주 기반 가산점 |
+| ④ | Counselor | LLM | **주 모델** | 카테고리별 프롬프트(YAML + Jinja2), 토큰 스트리밍, 복합 질문은 관점 합친 프롬프트 |
+| ④s | Smalltalk | LLM | 소형 | 잡담 전용 짧은 응답 |
+| ④' | Composer | LLM | 주 모델 | **M5 실험용** (팬아웃 방식 비교) |
+| ⑤ | Verifier | 코드 + LLM | 소형 | 문장 단위 정규식 사실 검사·교정, 안전 규칙, 사후 LLM 판정 |
+| – | Guardrail | 코드 | 없음 | 위험 키워드·정해진 응답 템플릿 |
+| ⑥ | MemoryWriter | LLM | 소형 | 구조화 출력, 민감정보 필터, 임베딩 |
+| ⑦ | Summarizer | LLM | 소형 | 구조화 출력 (리포트 스키마) |
+
+### ① Router
+- **하는 일:** 질문 유형, 관련 카테고리, 필요한 도구, 질문 속 시기 표현, **검색용 질문 재작성**을 한 번에 추출한다.
+- **출력 스키마**
+  ```python
+  class RouteDecision(BaseModel):
+      intent: Literal["saju_question", "concept_question", "followup",
+                      "smalltalk", "out_of_scope"]
+      categories: list[Category]          # 1개면 단일, 2개 이상이면 복합 질문 (최대 3개)
+      time_ref: TimeRef | None            # "올해", "내년 봄" → today 도구로 실제 연·월로 변환
+      search_query: str | None            # 명리 용어로 재작성한 검색어. 예) "돈 언제 들어와?" → "재성 세운 대운 금전"
+      needs_memory: bool
+      risk_flags: list[Literal["medical", "legal", "investment", "self_harm"]]
+  ```
+- **기술 포인트**
+  - 질문 재작성을 Router에 합친 이유: Counselor 앞에 놓인 순차 LLM 호출을 2회 → 1회로 줄여 **첫 문장 3초** 목표를 지키기 위해서다.
+  - 소형 모델 + `temperature=0` → 같은 질문은 같은 분류
+  - `risk_flags`가 있으면 intent와 상관없이 Guardrail로 보낸다. (medical·legal·investment는 Counselor로 보내되 완화 지침을 붙이는 방식도 가능 → M3에서 시나리오로 비교해 결정. `self_harm`은 항상 Guardrail)
+  - `self_harm` 신호는 LLM 판단과 **키워드 규칙을 함께** 쓴다. (LLM이 놓쳐도 규칙이 잡도록)
+  - 현재 세션 카테고리를 기본값으로 넘겨서, 애매하면 그 카테고리를 따르게 한다.
+
+### ② SajuAnalyst
+- **하는 일:** `reading_id`로 `SajuFacts`를 가져온다. 시기 표현이 있으면 그 시기의 대운·세운·월운도 계산한다.
+- **기술 포인트**
+  - LLM을 쓰지 않는다. → 비용 0, 결과 100% 재현 가능
+  - 한 번 계산한 결과는 `saju_reading.calc_json`에 캐시한다. 캐시 키는 `engine_version + SajuConfig.hash()` → 엔진 버전이나 사용자의 유파 설정이 바뀌면 다시 계산 (design.md 4.1)
+  - 적용된 설정을 한 줄 요약("30분 보정, 23시 기준 자시")으로 상태에 넣어 Counselor가 필요할 때 설명할 수 있게 한다. (다른 앱과 결과가 다르다는 질문 대응)
+  - 출생 시간을 모르면 `hour=None` + `caveats=["시주 미상"]`을 상태에 넣어 Counselor가 반드시 언급하게 함
+
+### ③ Retriever
+- **하는 일** (LLM을 호출하지 않는다)
+  1. Router가 만든 `search_query`를 검색어로 쓴다. 없으면 원래 질문을 그대로 쓴다.
+  2. **지식 검색과 메모리 검색을 동시에 실행** (`asyncio.gather`)
+  3. 벡터 결과와 BM25 결과를 RRF로 합친다.
+  4. 사주에 실제 있는 십성·오행, 현재 카테고리와 맞는 문서에 **가산점(boost)**을 준 뒤 상위 5개를 고른다.
+- **하드 필터 대신 가산점을 쓰는 이유:** "나는 왜 재성이 없어?"처럼 사주에 **없는** 요소를 묻는 질문이 있다. 하드 필터를 걸면 정답 문서가 검색 단계에서 빠진다.
+- **기술 포인트**
+  - 메모리 검색은 `user_id` 필터가 **함수 시그니처에서 필수 인자** → 빠뜨릴 수 없게
+  - 사주에 관한 메모리(`saju_dependent=True`)는 저장 당시 일간이 지금 일간과 같을 때만 검색한다. (유파 설정 변경 대응)
+  - 검색 결과에 `doc_id`, `title`, `score`를 남긴다 → F4 근거 카드와 평가에 사용
+
+### ④ Counselor (카테고리별)
+- **하는 일:** 사주 사실 + 근거 + 메모리 + 대화 이력으로 답변 작성
+- **구성:** 하나의 노드 함수 + **카테고리별 프롬프트 파일 9개** (기존 `TEMPLATES`를 옮겨 옴)
+  ```
+  agents/prompts/counselor/
+    _base.yaml        # 공통 규칙 (기존 CONSULT_SYSTEM)
+    love.yaml  money.yaml  career.yaml  health.yaml  self.yaml
+    mind.yaml  future.yaml  decide.yaml  reading.yaml
+  ```
+- **프롬프트 입력 순서** (긴 문맥에서 중요한 정보를 앞뒤에 배치)
+  1. 공통 규칙 → 2. 카테고리 관점 → 3. 사주 사실(JSON) → 4. 근거 문서(번호 붙여서) → 5. 메모리 → 6. 대화 이력 → 7. 질문 → 8. 출력 형식 (인용 `[1]`, 추천 후속 질문 2개)
+- **복합 질문 (v1):** `route.categories`가 2개 이상이면 `_base.yaml` 뒤에 해당 카테고리 관점 블록을 **순서대로 이어 붙인** 프롬프트로 한 번만 호출한다. 출력 형식에 "카테고리별 소제목 없이 하나의 흐름으로, 관점 간 연결을 한 문장 이상 포함"을 지시한다.
+- **기술 포인트**
+  - 프롬프트 템플릿은 **Jinja2** (이미 의존성에 있음)
+  - 토큰 단위로 생성하되, **문장 버퍼**를 거쳐 ⑤ 규칙 검사를 통과한 문장만 사용자에게 보낸다. (6장)
+  - 추천 후속 질문은 답변 끝에 정해진 구분자로 받아 파싱 (스트리밍과 구조화 출력을 동시에 쓰기 어렵기 때문)
+
+### ④s Smalltalk
+- "고마워!", "안녕" 같은 잡담에 소형 모델로 1~2문장 응답한다. 검색·사주 계산·Verifier 사실 검사를 거치지 않는다. (안전 규칙 검사는 거침)
+
+### ④' Composer (M5 실험)
+- 팬아웃 방식 실험에서만 쓴다. 카테고리별 Counselor 초안 2~3개를 **하나의 자연스러운 답변**으로 합친다.
+- 비교 대상: v1의 "한 프롬프트에 관점 합치기" 방식. 지표는 유용성 점수, 사실 일치율, 첫 문장 시간, 건당 비용. (design.md 9장 비교 실험 3, 선택)
+
+### ⑤ Verifier
+
+**대조 기준:** `saju`(원국) **와** `luck`(질문 시기의 대운·세운·월운)을 합친 사실 집합. "올해는 편재 기운이 들어온다"처럼 운에 대한 문장을 원국과만 비교하면 오탐이 난다.
+
+**검사 대상 패턴:** 사주 요소를 **특정 위치·소유로 단정하는 표현**만 정규식으로 잡는다. 개념 설명("편재는 유동 자산을 뜻해")은 검사하지 않는다.
+
+| 패턴 예 | 대조 값 |
+|---|---|
+| "일간은 ○(목/갑목…)", "○○ 일간" | `saju.day_master` |
+| "(연·월·일·시)주(는/가) ○○", "일지에 ○○" | 해당 기둥의 천간·지지·십성 |
+| "(올해·○○년) 세운(은/이) ○○", "○○ 대운" | `luck` |
+| "○(오행)이 (가장) 많/강/부족/없" | `saju.elements` 순위 |
+| "시주는 ○○" (시주 미상인데 언급) | `caveats` |
+
+| 검사 | 방법 | 스트리밍 경로 (v2 SSE) | 비스트리밍 경로 (`/messages`) |
+|---|---|---|---|
+| 사실 일치 | 정규식 + 사전 대조 (코드) | 문장마다 검사 → **엔진 값으로 치환**, 치환 불가면 문장 삭제 | 실패 시 ④ 재작성 (최대 1회) |
+| 위험 표현 | 금지 표현 목록 (코드) | 문장마다 검사 → 완화 문구로 치환 | 실패 시 ④ 재작성 |
+| 위험 표현 (LLM) | 소형 LLM 판정 | 답변 완료 후 사후 판정 → 로그·평가셋 | 재작성 전에 판정 |
+| 근거 인용 | 명리 용어가 있는데 `[n]` 인용이 없으면 경고 (코드) | 로그만 | 로그만 |
+| 톤·길이 | 소형 LLM 판정 | 사후 로그 (평가용) | 사후 로그 |
+
+- 재작성 후에도 실패하면 문제 문장을 빼고 내보낸다. 교정·삭제·재작성이 일어난 사례는 **평가셋 후보로 자동 저장**한다.
+- 교정이 일어나면 SSE `fix` 이벤트로 알려 개발·관리자 화면에서 볼 수 있게 한다. (일반 사용자 화면에는 표시하지 않음)
+
+### ⑥ MemoryWriter · ⑦ Summarizer (세션 종료 그래프)
+- 대화 중 그래프와 **분리된 작은 그래프**. `end_session` 응답을 보낸 뒤 **백그라운드 작업**으로 실행한다. (Celery 없음)
+  - ASGI 뷰에서 `asyncio.create_task`로 실행하고, 세션에 `memory_status`(pending/done/failed)를 기록한다.
+  - 서버 재시작 등으로 빠진 세션은 관리 명령 `python manage.py process_ended_sessions`로 다시 처리한다. (cron으로 하루 1회)
+  - 동시 사용자가 늘어 이 방식이 버거워지면 그때 Redis + Celery로 옮긴다. 그래프 코드는 그대로 둔다.
+- MemoryWriter: 세션에서 "기억할 사실"을 구조화 추출 → **민감정보 필터**(이름, 연락처, 진단명) → 임베딩 → `mem_user`에 저장
+  - 각 항목에 `saju_dependent`(사주 해석에 기대는 내용인지), 저장 당시 `config_hash`, 일간을 함께 저장한다.
+- Summarizer: features.md F6의 리포트 스키마로 요약 생성
+
+---
+
+## 4. 에이전트 간 데이터 공유: 상태(State)
+
+에이전트끼리 직접 메시지를 주고받지 않는다. **모두 하나의 공유 상태를 읽고, 자기 칸만 쓴다.**
+
+```python
+class ConsultState(TypedDict):
+    # 입력
+    session_id: str
+    user_id: int
+    reading_id: int | None
+    session_category: Category
+    user_message: str
+    history: list[ChatMessage]
+
+    streaming: bool                       # True: v2 SSE 경로, False: 기존 /messages 경로
+
+    # 각 에이전트가 쓰는 칸
+    route: RouteDecision | None                                    # ① (search_query 포함)
+    saju: SajuFacts | None                                         # ②
+    luck: LuckPeriod | None                                        # ②
+    caveats: list[str]                                             # ② 시주 미상 등
+    evidence: list[Evidence]                                       # ③
+    memories: list[MemorySnippet]                                  # ③
+    answer: str | None                                             # ④ / ④s (검사·교정을 거친 최종 문장들)
+    fixes: Annotated[list[Fix], operator.add]                      # ⑤ 문장 단위 교정·삭제 기록
+    verdict: Verdict | None                                        # ⑤
+    rewrites: int                                                  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)
+```
+
+- `fixes`에 `operator.add`를 붙인 이유: 문장마다 교정 기록이 생기므로 덮어쓰지 않고 목록으로 쌓는다. (LangGraph 리듀서)
+- M5 팬아웃 실험에서는 `drafts: Annotated[list[Draft], operator.add]` 칸을 추가해 동시 실행한 Counselor 초안을 모은다.
+- 노드는 바뀐 칸만 반환한다. → 어떤 에이전트가 무엇을 바꿨는지 추적이 쉽다.
+
+---
+
+## 5. 사용하는 LangGraph 기능
+
+| 기능 | 어디에 쓰나 | 비고 |
+|---|---|---|
+| `StateGraph` + `TypedDict` 상태 | 전체 그래프 | 4장 |
+| `add_conditional_edges` | Router 분기, Verifier 재작성 루프(비스트리밍 경로) | |
+| 리듀서 (`Annotated[..., operator.add]`) | 문장별 교정 기록 쌓기 | |
+| `Send` | **M5 실험:** 복합 질문 → 카테고리별 Counselor 동시 실행 | 팬아웃 |
+| `RetryPolicy` (노드별) | LLM 호출 일시 오류 재시도 | 최대 2회 |
+| `stream_mode=["messages", "custom", "updates"]` | 토큰 스트리밍, 진행 단계 이벤트, 단계별 결과 | SSE로 변환 |
+| `get_stream_writer()` | 각 노드에서 `stage` 이벤트 발행 | "사주를 살펴보는 중…" |
+| 서브그래프 | 세션 종료 그래프(⑥⑦)를 분리 | |
+| 그래프 시각화 (`draw_mermaid`) | 문서·발표 자료 | |
+
+### 쓰지 않는 기능 (v1)
+| 기능 | 이유 |
+|---|---|
+| 체크포인터 (`PostgresSaver` 등) | 대화 이력은 이미 `ConversationMessage` 테이블에 저장한다. 한 메시지 처리가 짧게 끝나 중간 저장할 필요가 없다. |
+| `interrupt` (사람 확인 대기) | 출생 시간 되묻기 같은 기능을 넣을 때 도입 검토 |
+| 감독자·스웜 패턴 | 1장 결정 |
+
+---
+
+## 6. 스트리밍: 그래프 → 브라우저
+
+**문장 버퍼:** Counselor 노드 안에서 LLM 토큰을 모으다가 문장 끝(`.`, `?`, `!`, `요`+공백, 줄바꿈)을 만나면 ⑤의 규칙 검사(`check_facts`, `check_safety` 규칙 부분)를 실행한다. 통과하거나 교정된 문장만 `get_stream_writer()`로 내보낸다. 규칙 검사는 정규식이라 문장당 수 ms 수준이다.
+
+```python
+# agents/nodes/counselor.py — 모양만 미리 보기
+async def counselor(state: ConsultState):
+    write = get_stream_writer()
+    buf, out = SentenceBuffer(), []
+    async for chunk in llm_main.astream(build_messages(state)):
+        for sentence in buf.feed(chunk.content):
+            fixed, fix = verify_sentence(sentence, state["saju"], state["luck"], state["caveats"])
+            if fixed:
+                out.append(fixed)
+                if state["streaming"]:
+                    write({"type": "sentence", "text": fixed})
+            if fix:
+                write({"type": "fix", "fix": fix})
+    ...  # 남은 버퍼 처리
+    return {"answer": "".join(out), "fixes": fixes}
+```
+
+```python
+# apps/consult/views_stream.py — 모양만 미리 보기
+async def chat_stream(request, sid):
+    state = await build_initial_state(request, sid, streaming=True)
+
+    async def events():
+        async for chunk in graph.astream(state, stream_mode="custom",
+                                         config={"callbacks": [langfuse_handler]}):
+            match chunk["type"]:
+                case "stage":    yield sse("stage", chunk)
+                case "sentence": yield sse("token", chunk["text"])
+                case "fix":      yield sse("fix", chunk["fix"])        # 관리자·개발 화면용
+        yield sse("evidence", final_evidence)
+        yield sse("suggestions", final_suggestions)
+        yield sse("done", {})
+
+    return StreamingHttpResponse(events(), content_type="text/event-stream")
+```
+
+| SSE 이벤트 | 내용 | 화면 |
+|---|---|---|
+| `stage` | `{"step": "saju", "label": "사주를 살펴보는 중"}` | 진행 표시줄 |
+| `token` | 검사를 통과한 **문장 단위** 답변 조각 | 말풍선에 이어 붙임 |
+| `evidence` | 근거 카드 목록 | F4 카드 |
+| `suggestions` | 추천 후속 질문 | 버튼 |
+| `fix` | 교정·삭제 기록 | 관리자·개발 화면만 |
+| `done` / `error` | 종료 | |
+
+> 토큰 대신 문장 단위로 내보내므로 첫 표시가 한 문장만큼(보통 0.5~1초) 늦어진다. 첫 토큰 3초 목표는 "첫 문장 3초"로 해석한다.
+> Router·Verifier 같은 소형 모델의 출력은 `stream_mode="messages"`를 쓰지 않으므로 사용자에게 나가지 않는다.
+
+---
+
+## 7. 실패 처리와 비용 관리
+
+| 상황 | 처리 |
+|---|---|
+| LLM 일시 오류 | 노드 `RetryPolicy` **2회** → 그래도 실패하면 **대체 모델**로 (`with_fallbacks`) → 그래도 실패하면 안내 문구 |
+| Router 실패 | 기본값 `saju_question` + 세션 카테고리 + `search_query=None`(원래 질문으로 검색)으로 진행 |
+| Retriever 실패 | 근거 없이 진행하고, 답변에 "일반적인 해석"이라고 표시 |
+| 사주 정보 없음 (`reading_id` 없음) | Counselor가 사주 등록을 안내하는 경로로 |
+| 시간 | 목표: 첫 문장 3초, 전체 15초. **하드 상한 20초** → 지금까지 나온 문장으로 마무리하고 종료 |
+| 비용 | 메시지 1건당 LLM 호출 상한 **4회** (재작성 포함). Langfuse에서 건당 비용 감시 |
+
+메시지 1건 기준 예상 호출 횟수 (임베딩 호출 제외)
+
+| 질문 유형 | 소형 모델 | 주 모델 | 계 |
+|---|---|---|---|
+| 잡담 | 1 (Router) + 1 (Smalltalk) | 0 | 2 |
+| 개념 질문 | 1 (Router) + 1 (사후 안전·톤 판정) | 1 | 3 |
+| 사주 질문 | 1 (Router) + 1 (사후 판정) | 1 | 3 |
+| 복합 질문 (v1) | 1 (Router) + 1 (사후 판정) | 1 (관점 합친 Counselor) | 3 |
+| 재작성 (비스트리밍 경로만) | 0 | +1 | 4 |
+| *(M5 실험) 복합 질문 팬아웃* | *2* | *3 (Counselor 2 + Composer)* | *5* |
+
+> 사후 판정(안전 LLM 검사 + 톤·길이)은 **한 번의 소형 모델 호출**로 묶는다. 사용자 응답을 기다리게 하지 않으므로 지연에 포함되지 않는다.
+
+---
+
+## 8. 프롬프트 관리
+
+- 위치: `agents/prompts/<agent>/*.yaml`
+- 형식
+  ```yaml
+  version: 3
+  model_tier: main          # main | small
+  temperature: 0.7
+  system: |
+    너는 '사주(명리) 상담 파트너'다. ...
+  user: |
+    [사주 사실]
+    {{ saju | tojson }}
+    [근거]
+    {% for e in evidence %}[{{ loop.index }}] {{ e.title }}: {{ e.text }}
+    {% endfor %}
+    ...
+  ```
+- **버전 관리는 git으로 한다.** 프롬프트를 바꾸면 PR에서 평가 일부를 돌려 이전 버전과 비교한다.
+- Langfuse 추적 기록에 프롬프트 `version`을 남긴다. → "어느 버전에서 품질이 떨어졌나" 추적
+
+---
+
+## 9. 테스트 전략
+
+| 수준 | 방법 | 도구 |
+|---|---|---|
+| 노드 단위 | 가짜 LLM으로 정해진 응답을 주고 노드 출력 확인 | LangChain `FakeListChatModel`, pytest |
+| 코드 노드 | SajuAnalyst, Verifier 규칙, Retriever 가산점을 일반 함수처럼 테스트 | pytest |
+| Verifier 오탐·미탐 | 위반 문장 / 정상 문장(개념 설명, 세운 언급) 각 50개 이상 라벨링 | pytest (오탐률 5% 이하) |
+| 문장 버퍼 | 토큰이 어디서 잘려 들어와도 문장이 같게 나오는지 | pytest + 무작위 분할 |
+| 그래프 경로 | 질문 유형별로 **어떤 노드를 어떤 순서로 지났는지** 확인 | `stream_mode="updates"` 기록 |
+| 보안 | 사용자 A로 검색해서 사용자 B의 메모리가 나오지 않는지 | pytest (필수, CI에서 항상 실행) |
+| 품질 | 시나리오 30개 평가 | design.md 9장, RAGAS, LLM 판정 |
+
+---
+
+## 10. 디렉터리 구조
+
+```
+agents/
+├─ graph.py              # 대화 그래프 조립
+├─ session_end_graph.py  # 세션 종료 그래프 (⑥⑦)
+├─ state.py              # ConsultState, Pydantic 스키마
+├─ nodes/
+│  ├─ router.py
+│  ├─ saju_analyst.py
+│  ├─ retriever.py
+│  ├─ counselor.py      # 문장 버퍼 포함
+│  ├─ smalltalk.py
+│  ├─ composer.py       # M5 실험
+│  ├─ verifier.py       # verify_sentence(규칙) + 사후 LLM 판정
+│  ├─ guardrail.py
+│  ├─ memory_writer.py
+│  └─ summarizer.py
+├─ tools/                # features.md 4장 도구 구현
+├─ prompts/              # 8장
+└─ tests/
+```
+
+---
+
+## 11. 구현 순서 (1인 개발)
+
+혼자 진행하므로 역할 분담 대신 **노드를 바꿔 끼우는 순서**를 정한다. 원칙은 "언제 멈춰도 처음부터 끝까지 동작하는 상태"를 유지하는 것이다.
+
+| 순서 | 작업 | 시점 | 이 단계가 끝나면 |
+|---|---|---|---|
+| 1 | `state.py` 확정 + **모든 노드를 가짜 구현(고정값 반환)으로 연결** + 그래프 경로 테스트 | M1 첫 주 | 질문 → 고정 답변이 기존 `/messages`로 나감 |
+| 2 | SajuAnalyst를 진짜 엔진으로 교체 | M1 끝 | 답변에 실제 사주 값이 들어감 |
+| 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 | 기존 서비스 수준 + 실제 사주 |
+| 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 | 근거 인용이 붙음 |
+| 5 | Router 교체 + Guardrail + Smalltalk | M3 | 질문 유형별 경로 분기 |
+| 6 | Verifier 규칙 + 문장 버퍼 + F9 피드백 | M3 끝 | 사실 일치율 측정 가능 |
+| 7 | SSE 스트리밍 + 진행 단계 UI | M4 | 실시간 응답 |
+| 8 | MemoryWriter·Summarizer (세션 종료 그래프) | M4 | 재방문 맥락 반영 |
+
+- 지식 문서는 이 순서와 별개로 **M0부터 하루 1~2개씩** 쓴다. (design.md 5.1 — 핵심 30개)
+- 2→3 순서로 하면 M3 초반에 이미 "실제 사주 + LLM" 데모가 가능하다. 일정이 밀려도 발표할 결과물이 남는다.
+- 각 단계가 끝날 때마다 시나리오 몇 개를 돌려 `evals/results/`에 남겨 두면, M5 비교 실험 1의 중간 결과가 저절로 쌓인다.
+
+---
+
+## 12. 정해야 할 것
+
+| # | 항목 | 권장안 (v0.2) | 결정 |
+|---|---|---|---|
+| 1 | 협업 방식 | 라우터가 있는 파이프라인. 감독자·팬아웃은 M5 선택 실험 | |
+| 2 | 복합 질문 동시 실행 | v1 제외. Counselor 1회 호출에 관점 합치기 | |
+| 3 | 재작성 루프 횟수 | 비스트리밍 경로만 최대 1회. 스트리밍은 문장 교정 | |
+| 4 | 시간·호출 상한 | 첫 문장 3초 / 전체 15초 목표 / 하드 상한 20초, 호출 상한 4회 | |
+| 5 | 위험 질문 처리 | `self_harm`은 항상 Guardrail. 의료·법률·투자는 M3 시나리오로 비교 후 결정 | |
