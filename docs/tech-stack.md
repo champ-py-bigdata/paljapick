@@ -25,12 +25,14 @@
 | 스트리밍 | **SSE** (`StreamingHttpResponse` + 브라우저 `EventSource`) | WebSocket (Django Channels) | |
 | DB | **PostgreSQL** | MySQL 유지 + 벡터 DB 별도 | |
 | 비동기 작업·캐시 | **v1: ASGI 백그라운드 작업 + 관리 명령** (Redis·Celery 없음) | Redis + Celery, Django-Q2, Huey | |
-| 관측·추적 | **Langfuse Cloud (무료 플랜) + 마스킹** | Langfuse 직접 설치, LangSmith | |
+| 관측·추적 | **Langfuse Cloud (무료 플랜) + 마스킹**, 서버 오류는 **Sentry** | Langfuse 직접 설치, LangSmith | 결정 |
+| 인증 | **기존 Django 인증 보강 + `django-allauth`(구글·카카오)** + `django-axes` | 소셜 로그인만 | 결정 |
+| 배포 | **Railway** | AWS Lightsail VM, Render, Fly.io | 결정 |
 | 평가 | **pytest + RAGAS + 직접 만든 LLM 판정** | DeepEval | |
 | 절기 데이터 | **한국천문연구원(KASI) 공공데이터** + `skyfield` 교차 검증 | — | |
-| 프론트엔드 | **기존 Django 템플릿 + 바닐라 JS 유지**, 차트는 **ECharts** | HTMX, React | |
-| 패키지·개발 도구 | **uv, ruff, pytest, pre-commit, gitleaks** | pip + requirements.txt | |
-| 로컬 실행·CI | **Docker Compose + GitHub Actions** | — | |
+| 프론트엔드 | **Django 템플릿 유지 + 화면 개편**(HTML/CSS, 디자인 토큰 CSS 변수), 바닐라 JS, 차트는 **ECharts** | HTMX(부분 사용 가능), React | 결정 |
+| 패키지·개발 도구 | **uv, ruff, pytest, pre-commit, gitleaks, pip-audit** | pip + requirements.txt | |
+| 로컬 실행·CI | **Docker Compose(로컬) + GitHub Actions(CI)** | — | |
 
 ---
 
@@ -242,7 +244,7 @@ graph = g.compile()
 ---
 
 ## 7. 프론트엔드
-- **기존 Django 템플릿 + 바닐라 JS 유지.** 전면 개편은 범위 밖이다. (design.md 0장)
+- **Django 템플릿은 유지하고 화면을 개편한다.** 이미지로 만든 UI를 HTML/CSS로 바꾸고, 색·글꼴·간격은 디자인 토큰(`static/css/tokens.css`의 CSS 변수)으로만 쓴다. SPA·빌드 도구는 쓰지 않는다. 상세는 [platform.md](platform.md) 6장
 - 스트리밍: 브라우저 기본 `EventSource`
 - 차트(F2 오행·십성 분포, F7 타임라인): **ECharts**. 타임라인 같은 복잡한 차트도 지원하고 CDN 한 줄로 붙일 수 있다.
 - 답변 마크다운 표시: `marked` + `DOMPurify` (LLM 출력을 HTML로 넣을 때 XSS 방지)
@@ -257,10 +259,11 @@ graph = g.compile()
 | 패키지 관리 | **uv** + `pyproject.toml` + `uv.lock` | 현재 requirements.txt는 버전 범위만 있어 설치할 때마다(로컬·CI·서버) 결과가 다를 수 있음 |
 | 코드 품질 | **ruff** (린트 + 포맷) | |
 | 커밋 전 검사 | **pre-commit** + **gitleaks** | 기존 `scripts/setup-hooks.*`를 대체 |
-| 로컬 실행 | **Docker Compose**: web, postgres(pgvector) | 로컬과 배포 서버가 같은 구성 |
-| CI | **GitHub Actions**: ruff → pytest → 엔진 골든셋 → (PR 라벨이 있을 때만) 평가 일부 실행 | LLM 평가는 비용이 들어서 매번 돌리지 않음 |
-| 비밀 정보 | `.env` (로컬), GitHub Secrets (CI) | |
-| 배포 | 권장: **VM 한 대에 Docker Compose** (web + postgres) | 발표 전 2주만 켜 두면 비용이 작다. 대안: Render, Fly.io |
+| 로컬 실행 | **Docker Compose**: web, postgres(pgvector) | 배포와 같은 `Dockerfile` 사용 |
+| CI | **GitHub Actions**: ruff → pytest → 엔진 골든셋 → gitleaks·pip-audit → (PR 라벨이 있을 때만) 평가 일부 실행 | LLM 평가는 비용이 들어서 매번 돌리지 않음 |
+| 비밀 정보 | `.env` (로컬), GitHub Secrets (CI), Railway 서비스 변수 (배포) | |
+| 배포 | **Railway**: GitHub 연동 자동 배포(CI 통과 후), web + PostgreSQL(pgvector) + cron 서비스, `*.up.railway.app` HTTPS 주소 | 상세는 [platform.md](platform.md) 1장 |
+| 정적 파일 | `whitenoise` | 별도 CDN 없음 |
 
 ---
 
@@ -279,6 +282,9 @@ dependencies = [
   "psycopg[binary]",
   "pgvector",
   "python-dotenv",
+  "whitenoise",
+  "django-allauth",              # 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증
+  "django-axes",                 # 로그인 실패 횟수 제한
 
   # 에이전트·LLM
   "langgraph",
@@ -299,6 +305,7 @@ dependencies = [
 
   # 관측
   "langfuse",
+  "sentry-sdk[django]",
 ]
 
 [dependency-groups]
@@ -332,7 +339,8 @@ dev = ["pytest", "pytest-django", "ruff", "pre-commit", "ragas"]
 | # | 항목 | 권장안 (v0.2) | 결정 |
 |---|---|---|---|
 | 1 | 에이전트 프레임워크 | LangGraph. 학습은 M0 중 공식 튜토리얼 + 가짜 노드 그래프로 대신함 | |
-| 2 | DB | PostgreSQL + pgvector, 새 DB + fixture로 시작 | |
-| 3 | LLM 공급자·모델·예산 | OpenAI 유지, 모델명은 시작 시점 단가로 결정, 2장 추정식으로 월 한도 설정 | |
-| 4 | Langfuse 설치 위치 | Cloud 무료 플랜 + 마스킹 | |
-| 5 | 배포 환경 | VM 한 대 + Docker Compose | |
+| 2 | DB | PostgreSQL + pgvector, 새 DB + fixture로 시작 | 결정 |
+| 3 | LLM 공급자·모델·예산 | OpenAI 유지, 모델명은 시작 시점 단가로 결정, 2장 추정식으로 월 한도 설정 | 보류 — M3에서 비용 실측 후 결정 |
+| 4 | Langfuse 설치 위치 | Cloud 무료 플랜 + 마스킹 | 결정 |
+| 5 | 배포 환경 | Railway | 결정 |
+| 6 | 오류 추적 | Sentry 무료 플랜, 개인정보 전송 끔 | 결정 |

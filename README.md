@@ -11,6 +11,7 @@
 - **RAG:** 직접 작성한 명리 지식 문서 검색 + 사용자별 상담 메모리
 - **근거 표시:** 답변에 쓰인 사주 근거와 지식 출처를 카드로 보여줌
 - **스트리밍:** 진행 단계와 답변을 실시간으로 표시 (SSE)
+- **화면·회원·배포:** 디자인 토큰 기반 화면 개편, 보안 정리, 소셜 로그인, Railway 데모 배포
 
 자세한 내용은 설계 문서를 참고하세요.
 
@@ -20,6 +21,7 @@
 | [docs/features.md](docs/features.md) | 기능 명세 |
 | [docs/tech-stack.md](docs/tech-stack.md) | 기술 스택 결정 |
 | [docs/agents.md](docs/agents.md) | 멀티 에이전트 설계 (상태·그래프의 기준 문서) |
+| [docs/platform.md](docs/platform.md) | 배포·운영·보안·로그인·프론트엔드 |
 
 ## 실행 방법 (현재 버전)
 
