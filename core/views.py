@@ -23,8 +23,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from consult.services.llm_openai import chat_complete
-from consult.services.prompts_consult import build_prompt
+from agents.graph import initial_state, run_consult
 
 from .categories import normalize_category_key
 from .limits import daily_limit_reached
@@ -144,18 +143,21 @@ def messages(request, sid):
         .values("role", "content")[: settings.CHAT_HISTORY_LIMIT]
     )[::-1]
 
-    prompt_text = build_prompt(
-        hist=history,
-        category=session.category.key,
-        user_msg=user_text,
-        saju_summary=session.reading.summary_text,
+    # 멀티 에이전트 그래프 (docs/agents.md). M1 골격 단계라 노드 대부분은 가짜 구현이다.
+    state = initial_state(
+        session_id=session.id,
+        user_id=request.user.id,
+        reading_id=session.reading_id,
+        session_category=session.category.key,
+        user_message=user_text,
+        history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
     )
     try:
-        out = chat_complete(prompt_text)
-        ai_text = (out.get("content") or "").strip() or FALLBACK_REPLY
-        model = out.get("model") or ""
+        result = run_consult(state)
+        ai_text = (result.get("answer") or "").strip() or FALLBACK_REPLY
+        model = result.get("answer_model") or ""
     except Exception:
-        logger.exception("chat_complete failed")
+        logger.exception("consult graph failed")
         ai_text, model = FALLBACK_REPLY, "fallback"
 
     ConversationMessage.objects.create(session=session, role="assistant", content=ai_text, model=model)
