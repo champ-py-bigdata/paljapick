@@ -1,0 +1,293 @@
+"""사주 엔진 (design.md 4장). DB를 쓰지 않는다."""
+
+import json
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from saju_engine import BirthInput, SajuConfig, compute, seun, wolun
+from saju_engine import tables as T
+from saju_engine.engine import commander_stem, day_index, to_solar
+from saju_engine.golden import case_input, pillars_of
+from saju_engine.terms import TERM_NAMES, term_utc
+
+DATA = Path(__file__).parent / "data"
+GOLDEN = json.loads((Path(__file__).parent / "golden_saju.json").read_text(encoding="utf-8"))["cases"]
+SEOUL = ZoneInfo("Asia/Seoul")
+
+
+def birth(d, t=None, **kw):
+    return BirthInput(date.fromisoformat(d), time.fromisoformat(t) if t else None, **kw)
+
+
+# ── 골든셋 ───────────────────────────────────────────────────────────
+@pytest.mark.parametrize("case", GOLDEN, ids=[c["id"] for c in GOLDEN])
+def test_golden(case):
+    i = case["input"]
+    raw = (
+        case["id"],
+        case["tags"],
+        i["date"],
+        i["time"],
+        i["calendar"],
+        i["leap"],
+        i["gender"],
+        case["config"]["day_boundary"],
+    )
+    b, cfg = case_input(raw)
+    assert pillars_of(compute(b, cfg)) == case["expected"]
+
+
+def test_golden_size_and_coverage():
+    assert len([c for c in GOLDEN if c["config"]["day_boundary"] == "jasi_23"]) >= 50
+    tags = " ".join(c["tags"] for c in GOLDEN)
+    for need in [
+        "입춘",
+        "절입",
+        "자시",
+        "윤달",
+        "UTC+8:30",
+        "서머타임",
+        "시간 모름",
+        "1900년대",
+        "2050년",
+        "야자시",
+    ]:
+        assert need in tags
+
+
+# ── 한국천문연구원 자료 대조 ─────────────────────────────────────────
+KASI = json.loads((DATA / "kasi_days.json").read_text(encoding="utf-8"))["rows"]
+
+
+@pytest.mark.parametrize("row", KASI, ids=[f"{r[0]}-{r[1]:02d}-{r[2]:02d}" for r in KASI])
+def test_day_pillar_and_lunar_match_kasi(row):
+    sy, sm, sd, ly, lm, ld, leap, gz = row
+    assert T.ganzhi(day_index(date(sy, sm, sd))) == gz
+    assert to_solar(BirthInput(date(ly, lm, ld), None, "LUNAR", leap)) == date(sy, sm, sd)
+
+
+@pytest.mark.parametrize(
+    "year, name, kst",
+    [  # 한국천문연구원 발표 (분 단위)
+        (2024, "소한", "2024-01-06 05:49"),
+        (2024, "입춘", "2024-02-04 17:27"),
+        (2024, "춘분", "2024-03-20 12:06"),
+        (2024, "하지", "2024-06-21 05:51"),
+        (2024, "동지", "2024-12-21 18:21"),
+        (2025, "입춘", "2025-02-03 23:10"),
+        (2000, "춘분", "2000-03-20 16:35"),
+    ],
+)
+def test_solar_terms_within_two_minutes(year, name, kst):
+    got = term_utc(year, TERM_NAMES.index(name))
+    want = datetime.fromisoformat(kst).replace(tzinfo=SEOUL).astimezone(UTC)
+    assert abs(got - want) <= timedelta(minutes=2)
+
+
+def test_term_table_covers_1900_to_2100_in_order():
+    for y in (1900, 1950, 2000, 2100):
+        times = [term_utc(y, i) for i in range(24)]
+        assert times == sorted(times)
+        assert times[0].year == y and times[-1].year == y
+
+
+# ── 시각 처리 ────────────────────────────────────────────────────────
+def test_ipchun_changes_year_and_month():
+    before = compute(birth("2024-02-04", "17:00"))
+    after = compute(birth("2024-02-04", "17:40"))
+    assert (before.year.text, before.month.text) == ("癸卯", "乙丑")
+    assert (after.year.text, after.month.text) == ("甲辰", "丙寅")
+
+
+def test_summer_time_1987_is_removed():
+    # 1987-07-01 10:00 (서머타임 UTC+10) → UTC 00:00 → 30분 보정 08:30 → 辰시
+    f = compute(birth("1987-07-01", "10:00"))
+    assert f.corrected_time == datetime(1987, 7, 1, 8, 30)
+    assert f.hour.branch == "辰"
+
+
+def test_kst_830_period_needs_no_correction():
+    f = compute(birth("1958-01-10", "15:20"))
+    assert f.corrected_time == datetime(1958, 1, 10, 15, 20)
+
+
+@pytest.mark.parametrize(
+    "correction, expected",
+    [("kr_30min", time(11, 30)), ("none", time(12, 0)), ("longitude", time(11, 28))],
+)
+def test_time_correction_methods(correction, expected):
+    cfg = SajuConfig(time_correction=correction, birth_longitude=127.0 if correction == "longitude" else None)
+    f = compute(birth("2020-05-01", "12:00"), cfg)
+    assert f.corrected_time.time().replace(second=0, microsecond=0) == expected
+
+
+def test_true_solar_adds_equation_of_time():
+    # 11월 초 균시차는 약 +16분
+    lon = SajuConfig(time_correction="longitude", birth_longitude=127.0)
+    true = SajuConfig(time_correction="true_solar", birth_longitude=127.0)
+    a = compute(birth("2020-11-03", "12:00"), lon).corrected_time
+    b = compute(birth("2020-11-03", "12:00"), true).corrected_time
+    assert timedelta(minutes=15) < b - a < timedelta(minutes=17)
+
+
+# ── 자시 ─────────────────────────────────────────────────────────────
+def test_jasi_default_moves_day_and_keeps_alternative():
+    f = compute(birth("1990-05-15", "23:40"))
+    assert f.day.text == "辛巳"  # 다음 날 일주
+    assert f.hour.branch == "子"
+    assert f.jasi_alternative is not None and f.jasi_alternative.day.text == "庚辰"
+
+
+def test_yajasi_split_keeps_day_and_uses_next_rat_hour():
+    f = compute(birth("1990-05-15", "23:40"), SajuConfig(day_boundary="yajasi_split"))
+    nxt = compute(birth("1990-05-16", "00:40"))  # 다음 날 子시(보정 00:10)
+    assert f.day.text == "庚辰"
+    assert f.hour == nxt.hour
+
+
+def test_midnight_boundary_uses_same_day_stem():
+    f = compute(birth("1990-05-15", "23:40"), SajuConfig(day_boundary="midnight"))
+    assert f.day.text == "庚辰"
+    assert f.hour.text == "丙子"  # 乙庚일 → 丙子시
+    assert f.jasi_alternative is None
+
+
+def test_no_alternative_outside_rat_hour():
+    assert compute(birth("1990-05-15", "10:40")).jasi_alternative is None
+
+
+# ── 시간 모름 ────────────────────────────────────────────────────────
+def test_unknown_time():
+    f = compute(birth("2000-07-15"))
+    assert f.hour is None and "시주 미상" in f.caveats
+    assert "hour" not in f.twelve_stages and "hour" not in f.hidden_stems
+    assert sum(f.elements.values()) == pytest.approx(100, abs=0.5)
+
+
+def test_unknown_time_on_jie_day_warns():
+    f = compute(birth("1979-04-05"))  # 청명
+    assert any("절입일" in c for c in f.caveats)
+
+
+# ── 오행·십성·12운성 ─────────────────────────────────────────────────
+def test_ten_god_table():
+    assert [T.ten_god("甲", s) for s in T.STEMS] == [
+        "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인",
+    ]  # fmt: skip
+    assert T.ten_god("乙", "甲") == "겁재"
+    assert T.ten_god("甲", T.main_stem("子")) == "정인"  # 子 = 癸
+
+
+def test_twelve_stages():
+    assert T.twelve_stage("甲", "亥") == "장생"
+    assert T.twelve_stage("甲", "卯") == "제왕"
+    assert T.twelve_stage("乙", "午") == "장생"  # 음간 역행
+    assert T.twelve_stage("乙", "亥", "eum_yang_dong_saeng") == "장생"  # 음양동생
+
+
+def test_element_and_ten_god_ratios():
+    f = compute(birth("2000-01-01", "12:00", gender="M"))  # 己卯 丙子 戊午 戊午
+    assert f.elements == {"목": 12.5, "화": 37.5, "토": 37.5, "금": 0.0, "수": 12.5}
+    assert sum(f.ten_gods.values()) == pytest.approx(100, abs=0.5)
+    assert f.pillar_ten_gods["day"]["stem"] == "일간"
+    hidden = compute(birth("2000-01-01", "12:00"), SajuConfig(element_count="hidden_weighted"))
+    assert hidden.elements != f.elements
+    assert sum(hidden.elements.values()) == pytest.approx(100, abs=0.5)
+
+
+def test_relations():
+    f = compute(birth("2000-01-01", "12:00"))  # 子·午 충
+    assert any(r.kind == "지지충" and set(r.chars) == {"子", "午"} for r in f.relations)
+
+
+# ── 신강·신약 ────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "days, stem, role",
+    [
+        (0.5, "乙", "여기"),
+        (8.9, "乙", "여기"),
+        (9.5, "癸", "중기"),
+        (11.9, "癸", "중기"),
+        (12.1, "戊", "정기"),
+    ],
+)
+def test_commander_stem_in_jin_month(days, stem, role):
+    assert commander_stem("辰", timedelta(days=days)) == (stem, role)
+
+
+def test_strength_points_and_verdict():
+    f = compute(birth("2000-01-01", "12:00"))
+    d = f.strength_detail
+    assert sum(i.max_points for i in d.items) == 100
+    assert d.total == sum(i.points for i in d.items)
+    assert f.strength == ("신강" if d.total >= 55 else "신약" if d.total <= 45 else "중화")
+
+
+def test_strength_without_hour_scales_to_75():
+    d = compute(birth("2000-01-01")).strength_detail
+    assert sum(i.max_points for i in d.items) == 75
+    assert d.total == round(sum(i.points for i in d.items) * 100 / 75, 1)
+
+
+def test_three_criteria_method():
+    f = compute(birth("2000-01-01", "12:00"), SajuConfig(strength_method="three_criteria"))
+    d = f.strength_detail
+    assert f.strength == ("신강" if sum([d.deukryeong, d.deukji, d.deukse]) >= 2 else "신약")
+
+
+# ── 대운·세운·월운 ───────────────────────────────────────────────────
+def test_daeun_direction():
+    # 庚午년(양) 남자 → 순행, 여자 → 역행
+    m = compute(birth("1990-06-01", "10:00", gender="M"))
+    w = compute(birth("1990-06-01", "10:00", gender="F"))
+    assert m.daeun_forward is True and w.daeun_forward is False
+    assert m.daeun[0].pillar.index == (m.month.index + 1) % 60
+    assert w.daeun[0].pillar.index == (w.month.index - 1) % 60
+
+
+def test_daeun_periods_are_ten_years_apart():
+    f = compute(birth("1990-06-01", "10:00", gender="M"))
+    assert len(f.daeun) == 10
+    for a, b in zip(f.daeun, f.daeun[1:], strict=False):
+        assert (b.start - a.start).days in range(3650, 3655)
+        assert b.start_age - a.start_age == 10
+
+
+def test_daeun_start_from_days_to_jie():
+    # 2024-02-04 17:00 (입춘 27분 전) 여자 癸년(음) → 순행, 대운 시작이 거의 0세
+    f = compute(birth("2024-02-04", "17:00", gender="F"))
+    assert f.daeun_forward is True
+    assert f.daeun[0].start_age == 0
+
+
+def test_daeun_needs_gender():
+    f = compute(birth("1990-06-01", "10:00"))
+    assert f.daeun == [] and any("성별" in c for c in f.caveats)
+
+
+def test_seun_wolun():
+    assert seun(2026).text == "丙午"
+    assert wolun(2026, 12).text == "庚子"
+
+
+# ── 저장 형식 ────────────────────────────────────────────────────────
+def test_to_json_is_serializable():
+    f = compute(birth("1990-05-15", "23:40", gender="M"))
+    data = json.loads(json.dumps(f.to_json(), ensure_ascii=False))
+    assert data["day"]["text"] == "辛巳"
+    assert data["jasi_alternative"]["day"]["text"] == "庚辰"
+    assert data["config_hash"] == SajuConfig().hash()
+
+
+def test_config_hash():
+    assert SajuConfig().hash() == SajuConfig().hash()
+    assert SajuConfig().hash() != SajuConfig(day_boundary="yajasi_split").hash()
+    assert SajuConfig().describe() == "30분 보정 · 자시부터 다음 날"
+
+
+def test_invalid_lunar_date():
+    with pytest.raises(ValueError):
+        compute(birth("2021-02-30", calendar="LUNAR", is_leap_month=True))
