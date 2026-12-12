@@ -50,26 +50,19 @@ class HashingEmbedder:
 
 class OpenAIEmbedder:
     dim = 1536
-    _BATCH = 96
 
     def __init__(self, model: str = "text-embedding-3-small"):
         self.model = model
         self.name = f"openai-{model}"
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        from openai import OpenAI
+        """llm.gateway의 LangChain OpenAIEmbeddings로 96개씩 묶어 보낸다."""
+        from llm.gateway import embeddings
 
-        client = OpenAI(
-            api_key=os.getenv("OPENAI_API_KEY"),
-            base_url=os.getenv("OPENAI_BASE_URL") or None,
-            timeout=30.0,
-            max_retries=2,
-        )
-        rows: list[list[float]] = []
-        for i in range(0, len(texts), self._BATCH):
-            resp = client.embeddings.create(model=self.model, input=texts[i : i + self._BATCH])
-            rows.extend(d.embedding for d in sorted(resp.data, key=lambda d: d.index))
-        return _normalize(np.array(rows, dtype=np.float32).reshape(len(texts), -1))
+        if not texts:
+            return np.zeros((0, self.dim), dtype=np.float32)
+        rows = embeddings(self.model).embed_documents(texts)
+        return _normalize(np.array(rows, dtype=np.float32))
 
 
 def get_embedder(name: str | None = None) -> Embedder:

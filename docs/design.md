@@ -378,7 +378,7 @@ updated: 2026-12-12
 |---|---|---|
 | 웹 | Django 4.2 (WSGI) | Django 5.2 LTS (ASGI, `uvicorn`) — SSE 스트리밍용 |
 | 오케스트레이션 | 없음 | **LangGraph** (그래프 시각화가 가능해 발표·디버깅에 유리) |
-| LLM | OpenAI `gpt-4o-mini` 직접 호출 | LangChain `init_chat_model`로 감싼 `llm/gateway.py` 경유 (주 모델 + 소형 모델) |
+| LLM | OpenAI `gpt-4o-mini` 직접 호출 | LangChain `init_chat_model`로 감싼 `llm/gateway.py` 경유 (주 모델 + 소형 모델 + 대체 모델) **— 구현 2026-12-13.** 모델은 `LLM_MAIN_MODEL`·`LLM_SMALL_MODEL`·`LLM_FALLBACK_MODEL`에 "공급자:모델"로 지정. 임베딩도 같은 계층(LangChain `OpenAIEmbeddings`) |
 | 구조화 출력 | 일부 JSON Schema | Pydantic 모델로 통일 |
 | DB | SQLite / MySQL (`managed=False`) | PostgreSQL + pgvector, 모든 모델을 마이그레이션으로 관리 |
 | 비동기 작업 | 없음 | v1은 Celery 없이 ASGI 백그라운드 작업 + 관리 명령(재처리용). 부하가 생기면 그때 Redis + Celery |

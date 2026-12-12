@@ -4,14 +4,14 @@ from datetime import date
 
 import pytest
 
-from agents.nodes import router as router_mod
-from agents.nodes import smalltalk as smalltalk_mod
 from agents.nodes.counselor import build_messages
 from agents.nodes.router import RouterOutput, next_after_router, route, to_decision
 from agents.nodes.saju_analyst import luck_for
 from agents.nodes.smalltalk import SMALLTALK_REPLY, smalltalk
 from agents.state import RouteDecision, TimeRef
 from evals.router import load_cases
+from llm.gateway import override_models
+from tests.fakes import FakeChat, server_error, timed_out
 
 RAW = {
     "daeun": [
@@ -39,11 +39,6 @@ def _state(message="올해 돈 들어올까?", category="MONEY", history=None):
     return {"user_message": message, "session_category": category, "history": history or []}
 
 
-@pytest.fixture
-def llm_on(monkeypatch):
-    monkeypatch.setattr(router_mod, "llm_enabled", lambda: True)
-
-
 # ── LLM 출력 → RouteDecision ────────────────────────────────────────────
 def test_to_decision_cleans_output():
     d = to_decision(
@@ -58,39 +53,37 @@ def test_to_decision_cleans_output():
     assert to_decision(_out(search_query="  "), "LOVE").search_query is None
 
 
-def test_llm_route_uses_small_model_and_prompt(monkeypatch, llm_on, settings):
-    settings.OPENAI_SMALL_MODEL = "small-x"
-    seen = {}
+def _json(**kw) -> str:
+    return _out(**kw).model_dump_json()
 
-    def fake(user, *, system, schema, model, **kw):
-        seen.update(user=user, system=system, schema=schema, model=model, **kw)
-        return _out(time_text="올해", year=date.today().year)
 
-    monkeypatch.setattr(router_mod, "chat_structured", fake)
-    d = route(_state(history=[{"role": "user", "content": "안녕"}]))
+def test_llm_route_uses_small_model_and_prompt():
+    small = FakeChat(responses=[_json(time_text="올해", year=date.today().year)])
+    main = FakeChat(responses=["주 모델을 쓰면 안 된다"])
+    with override_models(main=main, small=small):
+        d = route(_state(history=[{"role": "user", "content": "안녕"}]))
     assert d.search_query == "재성 세운" and d.time_ref.text == "올해"
-    assert seen["schema"] is RouterOutput and seen["model"] == "small-x" and seen["temperature"] == 0
-    assert "현재 카테고리] MONEY" in seen["user"] and "사용자: 안녕" in seen["user"]
-    assert "오늘은" in seen["system"]
+    assert small.calls == 1 and main.calls == 0  # route.yaml model_tier: small
+    assert "현재 카테고리] MONEY" in small.user_text() and "사용자: 안녕" in small.user_text()
+    assert "오늘은" in small.system_text()
 
 
-def test_self_harm_rule_wins_over_llm(monkeypatch, llm_on):
-    monkeypatch.setattr(router_mod, "chat_structured", lambda *a, **kw: pytest.fail("LLM을 부르면 안 된다"))
-    d = route(_state("요즘 너무 힘들어서 죽고 싶어"))
-    assert d.risk_flags == ["self_harm"]
+def test_self_harm_rule_wins_over_llm():
+    small = FakeChat(responses=[_json()])
+    with override_models(small=small):
+        d = route(_state("요즘 너무 힘들어서 죽고 싶어"))
+    assert d.risk_flags == ["self_harm"] and small.calls == 0  # LLM을 부르지 않는다
 
 
-def test_llm_failure_falls_back_to_rules(monkeypatch, llm_on):
-    def boom(*a, **kw):
-        raise TimeoutError
+@pytest.mark.parametrize("failure", [timed_out(), server_error(), "JSON이 아닌 답"])
+def test_llm_failure_falls_back_to_rules(failure, settings):
+    settings.LLM_RETRY_WAIT = 0.0
+    with override_models(small=FakeChat(responses=[failure])):
+        assert route(_state("편재가 뭐야?")).intent == "concept_question"
 
-    monkeypatch.setattr(router_mod, "chat_structured", boom)
-    assert route(_state("편재가 뭐야?")).intent == "concept_question"
 
-
-def test_mock_mode_uses_rules_without_llm(monkeypatch):
-    monkeypatch.setattr(router_mod, "chat_structured", lambda *a, **kw: pytest.fail("mock이면 LLM 없음"))
-    assert route(_state("고마워요!")).intent == "smalltalk"
+def test_mock_mode_uses_rules_without_llm():
+    assert route(_state("고마워요!")).intent == "smalltalk"  # CONSULT_MOCK=1, 가짜 모델도 없음
 
 
 @pytest.mark.parametrize(
@@ -149,21 +142,17 @@ def test_counselor_gets_risk_guidance_and_period_label():
 
 
 # ── Smalltalk ──────────────────────────────────────────────────────────
-def test_smalltalk_mock_and_llm(monkeypatch):
+def test_smalltalk_mock_and_llm(settings):
     assert smalltalk(_state("안녕"))["answer"] == SMALLTALK_REPLY
 
-    monkeypatch.setattr(smalltalk_mod, "llm_enabled", lambda: True)
-    monkeypatch.setattr(
-        smalltalk_mod, "chat_complete", lambda *a, **kw: {"content": "안녕! 반가워.", "model": "s"}
-    )
-    out = smalltalk(_state("안녕"))
+    small = FakeChat(responses=["안녕! 반가워."], model_name="s")
+    with override_models(small=small):
+        out = smalltalk(_state("안녕"))
     assert out["answer"] == "안녕! 반가워." and out["answer_model"].startswith("s smalltalk/reply@v")
 
-    def boom(*a, **kw):
-        raise RuntimeError
-
-    monkeypatch.setattr(smalltalk_mod, "chat_complete", boom)
-    assert smalltalk(_state("안녕"))["answer"] == SMALLTALK_REPLY
+    settings.LLM_RETRY_WAIT = 0.0
+    with override_models(small=FakeChat(responses=[server_error()])):
+        assert smalltalk(_state("안녕"))["answer"] == SMALLTALK_REPLY
 
 
 # ── Router 평가셋 ───────────────────────────────────────────────────────

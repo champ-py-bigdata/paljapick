@@ -5,6 +5,8 @@
 - 답변 끝의 구분자 뒤는 추천 후속 질문으로 떼어 낸다 (스트리밍과 구조화 출력을 함께 쓰기 어려워서).
 - 근거에 없는 인용 번호([7] 등)는 지운다. 근거 카드와 번호가 어긋나지 않게.
 - Verifier가 재작성을 요청하면(rewrites > 0) 지적 사항을 붙여 다시 쓴다.
+  재작성 호출이 실패하면(일시 오류·예산 소진) 첫 답변을 그대로 두고, Verifier가 엔진 값으로 고친다.
+- LLM 호출은 llm.gateway를 거친다 (재시도·대체 모델·메시지 예산).
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import re
 from agents.nodes._stage import emit_stage
 from agents.prompts import load_prompt
 from agents.state import ConsultState
-from consult.services.llm_openai import chat_complete
+from llm import gateway
 
 logger = logging.getLogger(__name__)
 
@@ -85,15 +87,25 @@ def counselor(state: ConsultState) -> dict:
     system, user, tag = build_messages(state)
     base = load_prompt("counselor", "_base")
     try:
-        out = chat_complete(user, system=system, temperature=base.temperature, max_tokens=base.max_tokens)
+        reply = gateway.complete(
+            system,
+            user,
+            tier=base.model_tier,
+            temperature=base.temperature,
+            max_tokens=base.max_tokens,
+            label=tag,
+        )
     except Exception:
-        logger.exception("counselor: chat_complete failed")
+        if state.get("rewrites") and state.get("answer"):
+            logger.warning("counselor: 재작성 호출 실패 → 첫 답변을 두고 Verifier가 교정", exc_info=True)
+            return {}
+        logger.exception("counselor: LLM failed")
         return {"answer": FALLBACK_REPLY, "answer_model": "fallback", "suggestions": []}
 
-    body, suggestions = split_suggestions(out.get("content") or "")
+    body, suggestions = split_suggestions(reply.text)
     body = drop_bad_citations(body, len(state.get("evidence") or []))
     return {
         "answer": body or FALLBACK_REPLY,
-        "answer_model": f"{out.get('model') or ''} {tag}".strip(),
+        "answer_model": f"{reply.model} {tag}".strip(),
         "suggestions": suggestions,
     }

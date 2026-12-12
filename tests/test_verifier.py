@@ -6,11 +6,13 @@ from datetime import date, time
 import pytest
 import yaml
 
-from agents.nodes import counselor as counselor_mod
+from agents.nodes.router import RouterOutput
 from agents.nodes.verifier import EMPTY_AFTER_FIX, next_after_verifier, verifier
 from agents.state import LuckPeriod, SajuFacts
 from agents.verify_rules import apply_fixes, check_facts, check_safety, missing_citation, split_sentences
 from core.models import Category, ConversationMessage, ConversationSession, MessageFeedback, SajuReading
+from llm.gateway import override_models
+from tests.fakes import FakeChat
 
 PILLARS = {"year": "甲戌", "month": "丁卯", "day": "庚子", "hour": "癸未"}
 ELEMENTS = {"목": 25.0, "화": 12.5, "토": 25.0, "금": 12.5, "수": 25.0}
@@ -113,26 +115,40 @@ def money_session(make_user):
 
 
 @pytest.mark.django_db
-def test_wrong_fact_is_rewritten_then_fixed_and_traced(monkeypatch, client, money_session):
-    calls = []
-
-    def fake_chat(prompt, **kw):
-        calls.append(prompt)
-        return {"content": "너의 일간은 갑목이야. 오늘은 산책해 봐.", "model": "gpt-x"}
-
-    monkeypatch.setattr(counselor_mod, "chat_complete", fake_chat)
+def test_wrong_fact_is_rewritten_then_fixed_and_traced(client, money_session):
+    route = RouterOutput(
+        intent="saju_question",
+        categories=["SELF"],
+        time_text=None,
+        year=None,
+        month=None,
+        search_query="일간",
+        needs_memory=False,
+        risk_flags=[],
+    )
+    small = FakeChat(responses=[route.model_dump_json()], model_name="small-x")
+    main = FakeChat(responses=["너의 일간은 갑목이야. 오늘은 산책해 봐."], model_name="main-x")
     client.force_login(money_session.user)
-    data = client.post(
-        f"/api/session/{money_session.id}/messages",
-        {"message": "내 일간이 뭐야?"},
-        content_type="application/json",
-    ).json()
+    with override_models(main=main, small=small):
+        data = client.post(
+            f"/api/session/{money_session.id}/messages",
+            {"message": "내 일간이 뭐야?"},
+            content_type="application/json",
+        ).json()
 
-    assert len(calls) == 2 and "[다시 쓰기]" in calls[1]  # 한 번 다시 썼고
+    assert main.calls == 2 and "[다시 쓰기]" in main.user_text(1)  # 한 번 다시 썼고
     assert data["reply"] == "너의 일간은 경금이야. 오늘은 산책해 봐."  # 그래도 틀려서 엔진 값으로 고쳤다
     trace = ConversationMessage.objects.get(id=data["message_id"]).trace
     assert trace["rewrites"] == 1 and trace["fixes"][0]["before"].startswith("너의 일간은 갑목")
-    assert trace["route"]["intent"] == "saju_question"
+    assert trace["route"]["intent"] == "saju_question" and trace["route"]["categories"] == [
+        "SELF"
+    ]  # LLM 분류
+    # 메시지 하나의 LLM 호출 기록: Router(소형) → Counselor → 재작성 Counselor = 3회 (상한 4회)
+    assert [(c["label"].split("@")[0], c["model"]) for c in trace["llm"]["detail"]] == [
+        ("router/route", "small-x"),
+        ("counselor/_base", "main-x"),
+        ("counselor/_base", "main-x"),
+    ]
     assert "1994" not in str(trace)  # 개인 정보는 기록하지 않는다
 
 
