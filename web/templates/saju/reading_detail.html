@@ -2,7 +2,7 @@
 
 {% block title %}{{ reading.display_name }} 명식 — 팔자픽{% endblock %}
 
-{# F2 명식표 (v6): 목차 없이 한 줄로 스크롤. 사주팔자 → 오행 → 십성 → 대운·세운·신강약 #}
+{# F2 명식표 (v6): 목차 없이 한 줄로 스크롤. 사주팔자 → 오행 → 십성 → 신강약·대운·세운 #}
 {% block content %}
 <div class="saju">
   <nav class="people" aria-label="사주 고르기">
@@ -24,7 +24,7 @@
         {% if reading.target_type == "OTHER" and reading.relation %}
           <span class="badge">{{ reading.get_relation_display }}</span>
         {% endif %}
-        {% if reading.is_stub %}<span class="badge badge--warn">예시 결과</span>{% endif %}
+        
       </h1>
       <p class="saju__birth">
         {{ reading.birth_date_input|date:"Y년 n월 j일" }}
@@ -33,17 +33,24 @@
         {% if reading.gender %}· {{ reading.get_gender_display }}{% endif %}
       </p>
       <p class="saju__config">
-        적용 기준: 30분 보정 · {% if reading.yajasi_split %}야자시/조자시 적용{% else %}자시부터 다음 날{% endif %} · 팔자픽 신강약 기준
+        적용 기준: {% if config_line %}{{ config_line }}{% else %}30분 보정 · {% if reading.yajasi_split %}야자시/조자시 적용{% else %}자시부터 다음 날{% endif %}{% endif %} · 팔자픽 신강약 기준
       </p>
     </div>
     <a class="btn btn--primary saju__cta" href="{% url 'web:home' %}">이 사주로 상담하기</a>
   </header>
 
-  {% if reading.is_stub %}
+  {% if not facts %}
     <p class="note note--warn" role="note">
-      <strong>사주 계산 엔진을 준비하고 있어요.</strong>
-      입력한 출생 정보는 그대로 저장돼 있고, 엔진이 붙으면 아래 값이 실제 계산 결과로 바뀌어요. 지금 보이는 비율은 예시예요.
+      <strong>이 출생 정보로는 사주를 계산할 수 없어요.</strong>
+      음력 날짜나 윤달 여부를 확인하고 사주를 다시 등록해 주세요.
     </p>
+  {% elif caveats or jasi_alternative %}
+    <ul class="note" role="note">
+      {% for c in caveats %}<li>{{ c }}</li>{% endfor %}
+      {% if jasi_alternative %}
+        <li>자시(밤 11시 반~새벽 0시 반)에 태어나 계산 설정에 따라 일주가 달라져요. 지금 설정은 <strong>{{ columns.1.stem.char }}{{ columns.1.branch.char }}</strong>, {% if reading.yajasi_split %}야자시/조자시를 끄면{% else %}야자시/조자시를 켜면{% endif %} <strong>{{ jasi_alternative }}</strong>일주예요.</li>
+      {% endif %}
+    </ul>
   {% endif %}
 
   <section class="panel" aria-labelledby="sec-pillars">
@@ -53,24 +60,49 @@
         <p class="section-head__desc">네 기둥, 여덟 글자. 가운데 일간이 나를 뜻해요.</p>
       </div>
     </div>
-    <div class="pillars pillars--empty">
-      <span class="pillars__head">시주</span>
-      <span class="pillars__head pillars__head--me">일주</span>
-      <span class="pillars__head">월주</span>
-      <span class="pillars__head">연주</span>
-      {% for _ in "1234" %}
-        <span class="pillar{% if forloop.counter == 2 %} pillar--me{% endif %}">
-          {% if forloop.first and not reading.birth_time_input %}
-            <span class="pillar__char">·</span><span class="pillar__char">·</span>
-            <span class="pillar__meta">시간 모름</span>
-          {% else %}
-            <span class="pillar__char">?</span><span class="pillar__char">?</span>
-            <span class="pillar__meta">계산 준비 중</span>
-          {% endif %}
-        </span>
-      {% endfor %}
-    </div>
-    <p class="field__help">엔진이 붙으면 천간·지지와 함께 십성, 지장간, 12운성 줄이 나와요.</p>
+    {% if facts %}
+      <div class="chart" role="table" aria-label="사주팔자">
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader"></span>
+          {% for col in columns %}<span class="chart__head{% if col.me %} chart__head--me{% endif %}" role="columnheader">{{ col.label }}</span>{% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">십성</span>
+          {% for col in columns %}<span class="chart__god" role="cell">{% if col.empty %}{% else %}{% if col.me %}나{% else %}{{ col.stem.god }}{% endif %}{% endif %}</span>{% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">천간</span>
+          {% for col in columns %}
+            {% if col.empty %}<span class="chart__cell chart__cell--empty" role="cell"><span class="chart__char">·</span><span class="chart__ko">시간 모름</span></span>
+            {% else %}<span class="chart__cell {{ col.stem.css }}{% if col.me %} chart__cell--me{% endif %}" role="cell"><span class="chart__char">{{ col.stem.char }}</span><span class="chart__ko">{{ col.stem.ko }} · {{ col.stem.element }}</span></span>{% endif %}
+          {% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">지지</span>
+          {% for col in columns %}
+            {% if col.empty %}<span class="chart__cell chart__cell--empty" role="cell"><span class="chart__char">·</span><span class="chart__ko">&nbsp;</span></span>
+            {% else %}<span class="chart__cell {{ col.branch.css }}" role="cell"><span class="chart__char">{{ col.branch.char }}</span><span class="chart__ko">{{ col.branch.ko }} · {{ col.branch.element }}</span></span>{% endif %}
+          {% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">십성</span>
+          {% for col in columns %}<span class="chart__god" role="cell">{% if not col.empty %}{{ col.branch.god }}{% endif %}</span>{% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">지장간</span>
+          {% for col in columns %}<span class="chart__small" role="cell">{% for h in col.hidden %}{{ h.char }}{% endfor %}</span>{% endfor %}
+        </div>
+        <div class="chart__row" role="row">
+          <span class="chart__rowhead" role="rowheader">12운성</span>
+          {% for col in columns %}<span class="chart__small" role="cell">{{ col.stage|default:"" }}</span>{% endfor %}
+        </div>
+      </div>
+      {% if relations %}
+        <p class="chart__relations">
+          {% for r in relations %}<span class="chip chip--static">{{ r.chars }} {{ r.kind }}{% if r.element %}({{ r.element }}){% endif %}</span>{% endfor %}
+        </p>
+      {% endif %}
+    {% endif %}
   </section>
 
   <div class="saju__grid">
@@ -78,7 +110,7 @@
       <div class="section-head">
         <div>
           <h2 id="sec-elements" class="section-head__title">오행</h2>
-          <p class="section-head__desc">여덟 글자에 담긴 목·화·토·금·수의 비율{% if reading.is_stub %} (예시){% endif %}</p>
+          <p class="section-head__desc">여덟 글자에 담긴 목·화·토·금·수의 비율</p>
         </div>
       </div>
       <ul class="meter-list">
@@ -96,7 +128,7 @@
       <div class="section-head">
         <div>
           <h2 id="sec-tengods" class="section-head__title">십성</h2>
-          <p class="section-head__desc">일간을 기준으로 본 관계의 분포{% if reading.is_stub %} (예시){% endif %}</p>
+          <p class="section-head__desc">일간을 기준으로 본 관계의 분포</p>
         </div>
       </div>
       <ul class="meter-list">
@@ -116,16 +148,59 @@
   <section class="panel" aria-labelledby="sec-luck">
     <div class="section-head">
       <div>
-        <h2 id="sec-luck" class="section-head__title">대운 · 세운 · 신강·신약</h2>
-        <p class="section-head__desc">10년 흐름과 올해의 기운, 나의 힘의 세기</p>
+        <h2 id="sec-luck" class="section-head__title">신강·신약 · 대운 · 세운</h2>
+        <p class="section-head__desc">나의 힘의 세기와 10년 흐름, 올해의 기운</p>
       </div>
     </div>
-    <ul class="coming">
-      <li><strong>대운</strong> 10년 단위 흐름을 "2031년~ (만 25세~)"처럼 연도와 나이로 보여 줘요.</li>
-      <li><strong>세운</strong> 올해와 내년이 내 사주에 주는 영향을 보여 줘요.</li>
-      <li><strong>신강·신약</strong> 득령·득지·득세 점수와 판정, 근거를 함께 보여 줘요.</li>
-    </ul>
-    <p class="field__help">사주 계산 엔진(M1)이 붙으면 채워져요.</p>
+    {% if facts %}
+      <div class="strength">
+        <p class="strength__verdict">
+          <span class="strength__badge strength__badge--{{ strength }}">{{ strength }}</span>
+          <span class="strength__score">{{ strength_detail.total|floatformat:"-1" }}점</span>
+          <span class="field__help">55점 이상 신강 · 45점 이하 신약 · 그 사이 중화{% if not reading.birth_time_input %} (시주를 몰라 75점 만점을 100점으로 환산){% endif %}</span>
+        </p>
+        <ul class="strength__list">
+          {% for g in strength_groups %}
+            <li class="strength__item">
+              <span class="strength__label">{{ g.label }} <small>({{ g.where }})</small></span>
+              <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.points g.max 100 %}%"></span></span>
+              <span class="strength__points">{{ g.points }} / {{ g.max }} {% if g.ok %}✔{% else %}✘{% endif %}</span>
+              {% if g.note %}<span class="strength__note">{{ g.note }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <h3 class="luck__title">대운 <small>{% if daeun %}{% if daeun_forward %}순행{% else %}역행{% endif %} · 10년마다 바뀌어요{% endif %}</small></h3>
+      {% if daeun %}
+        <ol class="luck" aria-label="대운">
+          {% for d in daeun %}
+            <li class="luck__item{% if d.current %} luck__item--now{% endif %}"{% if d.current %} aria-current="true"{% endif %}>
+              <span class="luck__when">{{ d.year }}년~<br><small>만 {{ d.age }}세~</small></span>
+              <span class="luck__god">{{ d.stem.god }}</span>
+              <span class="luck__char {{ d.stem.css }}">{{ d.stem.char }}</span>
+              <span class="luck__char {{ d.branch.css }}">{{ d.branch.char }}</span>
+              <span class="luck__god">{{ d.branch.god }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="field__help">성별을 입력하면 대운을 볼 수 있어요.</p>
+      {% endif %}
+
+      <h3 class="luck__title">세운 <small>올해와 내년</small></h3>
+      <ol class="luck luck--short" aria-label="세운">
+        {% for s in seun %}
+          <li class="luck__item">
+            <span class="luck__when">{{ s.year }}년</span>
+            <span class="luck__god">{{ s.stem.god }}</span>
+            <span class="luck__char {{ s.stem.css }}">{{ s.stem.char }}</span>
+            <span class="luck__char {{ s.branch.css }}">{{ s.branch.char }}</span>
+            <span class="luck__god">{{ s.branch.god }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

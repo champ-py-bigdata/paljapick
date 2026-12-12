@@ -34,8 +34,11 @@ from core.models import (
     ConversationSession,
     SajuReading,
 )
+from core.saju import apply_analysis, ensure_analysis
+from saju_engine import SajuConfig, seun
+from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
 
-from .utils import apply_stub_analysis, build_chat_context
+from .utils import build_chat_context
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -214,7 +217,11 @@ def signup_view(request):
                 birth_date_input=birth_date,
                 birth_time_input=birth_time,
             )
-            apply_stub_analysis(reading)
+            try:
+                apply_analysis(reading)
+            except ValueError:  # 없는 음력 날짜: 계정만 만들고 등록 화면에서 다시 받는다
+                reading.delete()
+                birth_error = "없는 날짜"
 
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     if birth_date and not birth_error:
@@ -348,15 +355,20 @@ def reading_new(request):
             fields["yajasi_split"] = bool(my_reading and my_reading.yajasi_split)
             fields["consent_at"] = timezone.now()
 
-        reading = SajuReading.objects.create(
-            user=request.user,
-            target_type=target_type,
-            calendar_type=_calendar_type(request.POST),
-            birth_date_input=birth_date,
-            birth_time_input=birth_time,
-            **fields,
-        )
-        apply_stub_analysis(reading)
+        try:
+            with transaction.atomic():
+                reading = SajuReading.objects.create(
+                    user=request.user,
+                    target_type=target_type,
+                    calendar_type=_calendar_type(request.POST),
+                    birth_date_input=birth_date,
+                    birth_time_input=birth_time,
+                    **fields,
+                )
+                apply_analysis(reading)
+        except ValueError as e:
+            messages.error(request, str(e))
+            return render(request, "saju/register.html", ctx, status=400)
         if target_type == "SELF" and request.session.get(PENDING_CONSULT_KEY):
             messages.success(request, "사주를 등록했어요. 적어 둔 질문으로 상담을 시작해 보세요.")
             return redirect("web:home")
@@ -407,19 +419,115 @@ def reading_mine(request):
 def reading_detail(request, rid: int):
     reading = get_object_or_404(SajuReading, id=rid, user=request.user)
     people = SajuReading.objects.filter(user=request.user).order_by("target_type", "-created_at")
+    raw = ensure_analysis(reading)
     ratio = reading.elements_ratio or {}
     ten_gods = reading.ten_gods_ratio or {}
     ctx = {
         "reading": reading,
         "people": people,
+        "facts": raw,
         "elements": [
             {"name": name, "hanja": hanja, "css": css, "value": ratio.get(name, 0)}
             for name, hanja, css in ELEMENTS
         ],
-        "ten_gods": sorted(({"name": k, "value": v} for k, v in ten_gods.items()), key=lambda g: -g["value"]),
+        "ten_gods": sorted(
+            ({"name": k, "value": v} for k, v in ten_gods.items() if v), key=lambda g: -g["value"]
+        ),
         "ten_gods_max": max(ten_gods.values(), default=0) or 1,
     }
+    if raw:
+        ctx.update(_chart_context(raw))
     return render(request, "saju/reading_detail.html", ctx)
+
+
+ELEMENT_CSS = {"목": "el-wood", "화": "el-fire", "토": "el-earth", "금": "el-metal", "수": "el-water"}
+PILLAR_LABELS = [("hour", "시주"), ("day", "일주"), ("month", "월주"), ("year", "연주")]
+
+
+def _char(c: str, god: str | None = None) -> dict:
+    el = STEM_ELEMENT.get(c) or BRANCH_ELEMENT.get(c)
+    ko = STEM_KO.get(c) or BRANCH_KO.get(c)
+    return {"char": c, "ko": ko, "element": el, "css": ELEMENT_CSS[el], "god": god}
+
+
+def _chart_context(raw: dict) -> dict:
+    """명식표·대운·세운·신강약 화면용 값 (calc_json["raw"]에서)."""
+    columns = []
+    for key, label in PILLAR_LABELS:
+        p = raw.get(key)
+        if not p:
+            columns.append({"key": key, "label": label, "empty": True})
+            continue
+        gods = raw["pillar_ten_gods"][key]
+        columns.append(
+            {
+                "key": key,
+                "label": label,
+                "me": key == "day",
+                "stem": _char(p["stem"], gods["stem"]),
+                "branch": _char(p["branch"], gods["branch"]),
+                "hidden": [_char(h) for h in raw["hidden_stems"][key]],
+                "stage": raw["twelve_stages"][key],
+            }
+        )
+
+    this_year = timezone.localdate().year
+    today = timezone.localdate().isoformat()
+    daeun = []
+    periods = raw.get("daeun") or []
+    for n, d in enumerate(periods):
+        nxt = periods[n + 1]["start"] if n + 1 < len(periods) else "9999"
+        daeun.append(
+            {
+                "year": int(d["start"][:4]),
+                "age": d["start_age"],
+                "stem": _char(d["pillar"]["stem"], d["ten_god_stem"]),
+                "branch": _char(d["pillar"]["branch"], d["ten_god_branch"]),
+                "current": d["start"] <= today < nxt,
+            }
+        )
+    dm = raw["day_master"]
+    seun_rows = []
+    for y in (this_year, this_year + 1):
+        p = seun(y)
+        seun_rows.append(
+            {
+                "year": y,
+                "stem": _char(p.stem, ten_god(dm, p.stem)),
+                "branch": _char(p.branch, ten_god(dm, main_stem(p.branch))),
+            }
+        )
+    detail = raw["strength_detail"]
+    alt = raw.get("jasi_alternative")
+    return {
+        "columns": columns,
+        "daeun": daeun,
+        "daeun_forward": raw.get("daeun_forward"),
+        "seun": seun_rows,
+        "strength": raw["strength"],
+        "strength_detail": detail,
+        "strength_groups": [
+            {
+                "label": label,
+                "where": where,
+                "ok": detail[flag],
+                "points": sum(i["points"] for i in detail["items"] if i["label"] == label),
+                "max": sum(i["max_points"] for i in detail["items"] if i["label"] == label),
+                "chars": "".join(i["char"] for i in detail["items"] if i["label"] == label),
+                "note": next((i["note"] for i in detail["items"] if i["label"] == label and i["note"]), ""),
+            }
+            for label, where, flag in (
+                ("득령", "월지", "deukryeong"),
+                ("득지", "일지", "deukji"),
+                ("득세", "나머지", "deukse"),
+            )
+        ],
+        "day_master": _char(dm),
+        "relations": raw.get("relations") or [],
+        "jasi_alternative": alt["day"]["text"] if alt else None,
+        "config_line": SajuConfig(**raw["config"]).describe(),
+        "caveats": raw.get("caveats") or [],
+    }
 
 
 # 오행: 이름, 한자, CSS 클래스 (tokens.css의 오행 5색)
