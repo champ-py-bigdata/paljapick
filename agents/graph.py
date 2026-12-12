@@ -95,3 +95,22 @@ def run_consult(state: ConsultState) -> ConsultState:
 def mermaid() -> str:
     """문서·발표용 그래프 그림 (Mermaid)."""
     return get_graph().get_graph().draw_mermaid()
+
+
+def trace_of(result: ConsultState) -> dict:
+    """답변 메시지에 저장하는 실행 기록 (F9 피드백·평가셋 후보용). 개인 정보(이름·생년월일)는 넣지 않는다."""
+    route = result.get("route")
+    luck = result.get("luck")
+    verdict = result.get("verdict")
+    return {
+        "route": route.model_dump(mode="json") if route else None,
+        "luck": luck.model_dump(exclude_none=True) if luck else None,
+        "caveats": list(result.get("caveats") or []),
+        "evidence": [
+            {"doc_id": e.doc_id, "heading": e.heading, "score": e.score} for e in result.get("evidence") or []
+        ],
+        "rewrites": result.get("rewrites", 0),
+        "verdict_reasons": list(verdict.reasons) if verdict else [],
+        "fixes": [f.model_dump() for f in result.get("fixes") or []],
+        "model": result.get("answer_model"),
+    }

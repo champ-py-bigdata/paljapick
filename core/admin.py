@@ -1,7 +1,14 @@
 from django.contrib import admin
 from django.utils import timezone
 
-from .models import Category, ConversationMessage, ConversationSession, EmailQueue, SajuReading
+from .models import (
+    Category,
+    ConversationMessage,
+    ConversationSession,
+    EmailQueue,
+    MessageFeedback,
+    SajuReading,
+)
 
 
 class ConversationMessageInline(admin.TabularInline):
@@ -72,9 +79,20 @@ class ConversationMessageAdmin(admin.ModelAdmin):
     list_display = ("id", "session_id", "role", "created_at", "is_deleted")
     list_filter = ("role", "is_deleted")
     search_fields = ("session__id", "content")
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "trace")
     ordering = ("-created_at",)
     raw_id_fields = ("session",)
+
+
+@admin.register(MessageFeedback)
+class MessageFeedbackAdmin(admin.ModelAdmin):
+    """F9: 👎 사례를 보고 평가셋 후보로 옮긴다. 답변의 실행 기록(trace)은 메시지 화면에서 본다."""
+
+    list_display = ("id", "message_id", "rating", "reason", "comment", "created_at")
+    list_filter = ("rating", "reason")
+    search_fields = ("comment", "message__content")
+    ordering = ("-created_at",)
+    raw_id_fields = ("message",)
 
 
 @admin.register(EmailQueue)

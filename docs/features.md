@@ -174,6 +174,7 @@
 - **화면:** 답변마다 👍/👎, 👎를 누르면 이유 선택 (틀린 정보 / 너무 뻔함 / 불편한 표현 / 기타)
 - **활용:** A3 대시보드 통계, 👎 사례를 평가셋(`evals/`)에 추가해 회귀 테스트
 - **완료 기준:** 피드백이 해당 답변의 에이전트 실행 기록(trace)과 연결되어 저장된다.
+- **구현 (2026-12-13):** `MessageFeedback`(답변당 하나, 다시 누르면 바뀜) ↔ `ConversationMessage.trace`. API `POST /api/message/<id>/feedback` `{"rating": "up"|"down", "reason": "wrong"|"generic"|"uncomfortable"|"other", "comment"}`, 대화 조회에 `id`·`feedback` 포함. 관리자 화면에서 👎 사례를 본다. 버튼 화면은 상담 화면 개편 때.
 
 ---
 
