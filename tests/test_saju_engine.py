@@ -291,3 +291,64 @@ def test_config_hash():
 def test_invalid_lunar_date():
     with pytest.raises(ValueError):
         compute(birth("2021-02-30", calendar="LUNAR", is_leap_month=True))
+
+
+# ── 오행 해석 보정 (design.md 4.3) ───────────────────────────────────
+def test_hap_transform_needs_month_support_and_no_clash():
+    from saju_engine.engine import Pillar, hap_transforms
+
+    P = Pillar
+    # 午未 합(화), 卯월(목 → 화를 생) → 성립
+    assert hap_transforms(
+        {"year": P("庚", "午"), "month": P("己", "卯"), "day": P("癸", "未"), "hour": P("戊", "午")}
+    ) == [("day", "hour", "branch", "未午", "화")]
+    # 같은 합이라도 酉월(금)이면 성립하지 않는다
+    assert (
+        hap_transforms(
+            {"year": P("庚", "午"), "month": P("己", "酉"), "day": P("癸", "未"), "hour": P("戊", "午")}
+        )
+        == []
+    )
+    # 子가 있어 午가 충을 받으면 풀린다
+    assert (
+        hap_transforms(
+            {"year": P("庚", "子"), "month": P("己", "卯"), "day": P("癸", "未"), "hour": P("戊", "午")}
+        )
+        == []
+    )
+    # 일간이 낀 천간합(戊癸)은 보지 않는다, 연·월 甲己는 午월(화 → 토를 생)에서 성립
+    got = hap_transforms(
+        {"year": P("甲", "辰"), "month": P("己", "午"), "day": P("戊", "申"), "hour": P("癸", "亥")}
+    )
+    assert ("year", "month", "stem", "甲己", "토") in got
+    assert all(g[2] == "branch" or "day" not in g[:2] for g in got)
+
+
+def test_element_options_change_ratio_not_pillars():
+    b = birth("1990-06-11", "12:00", gender="M")  # 庚午 壬午 丁未 丙午, 여름생
+    plain = compute(b)
+    adj = compute(b, SajuConfig(hap_transform=True, johu_gungseong=True))
+    assert pillars_of(plain) == pillars_of(adj)
+    assert adj.elements_plain == plain.elements
+    assert adj.elements["화"] > plain.elements["화"]
+    assert any("지지합" in n for n in adj.element_notes)
+    assert "궁성: 월지 2배" in adj.element_notes and any("조후: 여름" in n for n in adj.element_notes)
+    assert sum(adj.elements.values()) == pytest.approx(100, abs=0.5)
+    assert plain.element_notes == []
+
+
+def test_hap_note_when_nothing_combines():
+    f = compute(birth("2000-01-01", "12:00"), SajuConfig(hap_transform=True))
+    assert f.element_notes == ["합 오행 변화: 조건을 갖춘 합 없음"]
+    assert f.elements == f.elements_plain
+
+
+def test_johu_only_for_summer_and_winter():
+    spring = compute(birth("1990-04-15", "12:00"), SajuConfig(johu_gungseong=True))
+    assert not any(n.startswith("조후") for n in spring.element_notes)
+
+
+def test_true_solar_describe_and_hash():
+    cfg = SajuConfig(time_correction="true_solar", hap_transform=True, johu_gungseong=True)
+    assert cfg.describe() == "진태양시 · 자시부터 다음 날 · 합 오행 변화 · 조후·궁성"
+    assert cfg.hash() != SajuConfig().hash()

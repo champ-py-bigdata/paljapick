@@ -34,7 +34,7 @@ from core.models import (
     ConversationSession,
     SajuReading,
 )
-from core.saju import apply_analysis, ensure_analysis
+from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis
 from saju_engine import SajuConfig, seun
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
 
@@ -352,7 +352,8 @@ def reading_new(request):
 
         if target_type == "OTHER":
             # 함께 볼 사람의 계산 설정은 내 사주와 같게 적용한다 (F1)
-            fields["yajasi_split"] = bool(my_reading and my_reading.yajasi_split)
+            for key in SETTING_FIELDS:
+                fields[key] = bool(my_reading and getattr(my_reading, key))
             fields["consent_at"] = timezone.now()
 
         try:
@@ -402,7 +403,8 @@ def _parse_profile(post, target_type: str) -> tuple[dict, str | None]:
             return {}, "함께 볼 사람의 출생 정보를 쓰려면 동의가 필요해요."
         fields["relation"] = relation
     else:
-        fields["yajasi_split"] = bool(post.get("yajasi_split"))
+        for key in SETTING_FIELDS:
+            fields[key] = bool(post.get(key))
     return fields, None
 
 
@@ -438,6 +440,53 @@ def reading_detail(request, rid: int):
     if raw:
         ctx.update(_chart_context(raw))
     return render(request, "saju/reading_detail.html", ctx)
+
+
+@login_required
+@require_POST
+def reading_settings(request, rid: int):
+    """계산 설정 바꾸기. 함께 볼 사람의 설정은 내 사주를 따르므로 내 사주에서만 바꾸고, 모두 다시 계산한다."""
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user, target_type="SELF")
+    new = {key: bool(request.POST.get(key)) for key in SETTING_FIELDS}
+    changed = any(getattr(reading, k) != v for k, v in new.items())
+    if changed:
+        old_day = (reading.raw_result or {}).get("day", {}).get("text")
+        with transaction.atomic():
+            for r in SajuReading.objects.filter(user=request.user):
+                for k, v in new.items():
+                    setattr(r, k, v)
+                r.save(update_fields=list(new))
+                try:
+                    apply_analysis(r)
+                except ValueError:
+                    logger.warning("reading_settings: cannot compute reading %s", r.id)
+        reading.refresh_from_db()
+        new_day = (reading.raw_result or {}).get("day", {}).get("text")
+        if old_day and new_day and old_day != new_day:
+            messages.warning(
+                request, f"계산 설정을 바꿨어요. 일주가 {old_day}에서 {new_day}(으)로 바뀌었어요."
+            )
+        else:
+            messages.success(request, "계산 설정을 바꿨어요.")
+    return redirect(reverse("web:reading_detail", args=[reading.id]))
+
+
+def calc_rules(request):
+    """팔자픽 계산 기준 공개 (design.md 4.1·4.3)."""
+    from saju_engine import engine as E
+
+    return render(
+        request,
+        "saju/calc_rules.html",
+        {
+            "strong_at": E.STRONG_AT,
+            "weak_at": E.WEAK_AT,
+            "points": E.STRENGTH_POINTS,
+            "month_weight": E.GUNGSEONG_MONTH_WEIGHT,
+            "johu_points": E.JOHU_POINTS,
+            "engine_version": E.ENGINE_VERSION,
+        },
+    )
 
 
 ELEMENT_CSS = {"목": "el-wood", "화": "el-fire", "토": "el-earth", "금": "el-metal", "수": "el-water"}
@@ -525,6 +574,7 @@ def _chart_context(raw: dict) -> dict:
         "day_master": _char(dm),
         "relations": raw.get("relations") or [],
         "jasi_alternative": alt["day"]["text"] if alt else None,
+        "element_notes": raw.get("element_notes") or [],
         "config_line": SajuConfig(**raw["config"]).describe(),
         "caveats": raw.get("caveats") or [],
     }

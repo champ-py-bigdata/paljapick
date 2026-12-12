@@ -152,16 +152,7 @@
     {% if target_type == "SELF" %}
     <section class="panel" aria-labelledby="panel-config">
       <h2 id="panel-config" class="panel__title">계산 설정</h2>
-      <label class="switch switch--block">
-        <input type="checkbox" name="yajasi_split" value="1" {% if form.yajasi_split %}checked{% endif %}
-               aria-describedby="yajasi-help">
-        <span class="switch__track" aria-hidden="true"></span>
-        <span class="switch__label">야자시/조자시 적용</span>
-      </label>
-      <p id="yajasi-help" class="field__help">
-        꺼 두면 밤 11시부터 다음 날로 계산해요 (기본). 켜면 자정 전(야자시)은 그날, 자정 뒤(조자시)는 다음 날로 봐요.
-        시간은 서울 기준 30분 보정을 써요.
-      </p>
+      {% include "saju/_calc_settings.html" with opts=form %}
     </section>
     {% else %}
     <section class="panel" aria-labelledby="panel-consent">

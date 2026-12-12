@@ -1,0 +1,44 @@
+{# 계산 설정 스위치 (등록 화면·명식표 공용). opts: 현재 값 (dict 또는 SajuReading) #}
+<label class="switch switch--block">
+  <input type="checkbox" name="yajasi_split" value="1" {% if opts.yajasi_split %}checked{% endif %}
+         aria-describedby="yajasi-help">
+  <span class="switch__track" aria-hidden="true"></span>
+  <span class="switch__label">야자시/조자시 적용</span>
+</label>
+<p id="yajasi-help" class="field__help">
+  꺼 두면 밤 11시부터 다음 날로 계산해요 (기본). 켜면 자정 전(야자시)은 그날, 자정 뒤(조자시)는 다음 날로 봐요.
+  시간은 서울 기준 30분 보정을 써요.
+</p>
+
+<details class="advanced"{% if opts.true_solar or opts.hap_transform or opts.johu_gungseong %} open{% endif %}>
+  <summary class="advanced__summary">계산 설정 더 보기</summary>
+  <p class="field__help">만세력마다 다르게 보는 부분이에요. 잘 모르겠으면 모두 꺼 두세요 (기본).</p>
+
+  <label class="switch switch--block">
+    <input type="checkbox" name="true_solar" value="1" {% if opts.true_solar %}checked{% endif %} aria-describedby="true-solar-help">
+    <span class="switch__track" aria-hidden="true"></span>
+    <span class="switch__label">시태양시 적용</span>
+  </label>
+  <p id="true-solar-help" class="field__help">
+    30분 대신 실제 해의 위치로 시간을 보정해요. 계절에 따라 −14분~+16분이 더 달라져, 시간 경계 근처에 태어났다면 시주가 바뀔 수 있어요. 출생지는 서울로 계산해요.
+  </p>
+
+  <label class="switch switch--block">
+    <input type="checkbox" name="hap_transform" value="1" {% if opts.hap_transform %}checked{% endif %} aria-describedby="hap-help">
+    <span class="switch__track" aria-hidden="true"></span>
+    <span class="switch__label">합에 따른 오행 변화 해석</span>
+  </label>
+  <p id="hap-help" class="field__help">
+    붙어 있는 글자가 합을 이루고 태어난 달이 그 기운을 도우면, 두 글자를 바뀐 오행으로 세요. 여덟 글자는 그대로이고 오행 비율만 달라져요.
+  </p>
+
+  <label class="switch switch--block">
+    <input type="checkbox" name="johu_gungseong" value="1" {% if opts.johu_gungseong %}checked{% endif %} aria-describedby="johu-help">
+    <span class="switch__track" aria-hidden="true"></span>
+    <span class="switch__label">조후·궁성 해석</span>
+  </label>
+  <p id="johu-help" class="field__help">
+    태어난 달의 글자(월지)를 2배로 세고, 여름생은 화, 겨울생은 수를 더해 계절의 더위·추위를 반영해요. 오행 비율만 달라져요.
+  </p>
+  <p class="field__help"><a href="{% url 'web:calc_rules' %}">팔자픽 계산 기준 자세히 보기</a></p>
+</details>
