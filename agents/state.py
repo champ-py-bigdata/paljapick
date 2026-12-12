@@ -66,6 +66,7 @@ class LuckPeriod(BaseModel):
     """질문 시기의 대운·세운·월운. M1 엔진에서 채운다."""
 
     year: int | None = None
+    month: int | None = None  # 월운을 계산한 달 (연도만 물으면 None)
     daeun: str | None = None
     seun: str | None = None
     wolun: str | None = None

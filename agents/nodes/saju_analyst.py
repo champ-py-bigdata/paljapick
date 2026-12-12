@@ -5,13 +5,13 @@ from datetime import date
 from django.utils import timezone
 
 from agents.nodes._stage import emit_stage
-from agents.state import ConsultState, LuckPeriod, SajuFacts
+from agents.state import ConsultState, LuckPeriod, SajuFacts, TimeRef
 from core.models import SajuReading
 from core.saju import ensure_analysis
 from saju_engine import SajuConfig, seun, wolun
 
 
-def current_luck(raw: dict, today: date) -> LuckPeriod:
+def current_luck(raw: dict, today: date, *, with_month: bool = True) -> LuckPeriod:
     iso = today.isoformat()
     daeun = None
     for p in raw.get("daeun") or []:
@@ -19,10 +19,25 @@ def current_luck(raw: dict, today: date) -> LuckPeriod:
             daeun = p["pillar"]["text"]
     return LuckPeriod(
         year=today.year,
+        month=today.month if with_month else None,
         daeun=daeun,
         seun=seun(today.year).text,
-        wolun=wolun(today.year, today.month).text,
+        wolun=wolun(today.year, today.month).text if with_month else None,
     )
+
+
+def luck_for(raw: dict, today: date, time_ref: TimeRef | None) -> LuckPeriod:
+    """질문 속 시기("내년", "2028년 3월")의 대운·세운·월운. 시기가 없으면 오늘 기준.
+
+    연도만 있으면 그 해 가운데(7월)로 대운을 정하고 월운은 비운다. 달을 모르는데 월운을 말하면 틀린 사실이 되기 때문이다.
+    """
+    if not time_ref or not time_ref.year or not (1900 <= time_ref.year <= 2200):
+        return current_luck(raw, today)
+    if time_ref.month:
+        return current_luck(raw, date(time_ref.year, time_ref.month, 15))
+    if time_ref.year == today.year:
+        return current_luck(raw, today)
+    return current_luck(raw, date(time_ref.year, 7, 1), with_month=False)
 
 
 POSITION_KO = {"year": "연", "month": "월", "day": "일", "hour": "시"}
@@ -69,6 +84,6 @@ def saju_analyst(state: ConsultState) -> dict:
     )
     return {
         "saju": facts,
-        "luck": current_luck(raw, timezone.localdate()),
+        "luck": luck_for(raw, timezone.localdate(), state["route"].time_ref if state.get("route") else None),
         "caveats": list(raw.get("caveats") or []),
     }

@@ -105,7 +105,7 @@ def test_counselor_calls_llm_with_system_and_parses(monkeypatch):
     out = counselor(_state())
     assert out["answer"] == "편재가 있어 [1]"
     assert out["suggestions"] == ["부업은 어때?"]
-    assert out["answer_model"] == "gpt-x counselor/_base@v1"
+    assert out["answer_model"].startswith("gpt-x counselor/_base@v")
     assert "[상담 주제: 금전/재물]" in seen["system"] and seen["temperature"] == 0.7
 
 

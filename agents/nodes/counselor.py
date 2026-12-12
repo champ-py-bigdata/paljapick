@@ -46,7 +46,9 @@ def build_messages(state: ConsultState) -> tuple[str, str, str]:
     saju = state.get("saju")
     luck = state.get("luck")
     saju_json = saju.model_dump(include=SAJU_FIELDS_FOR_LLM, exclude_none=True) if saju else None
-    system = base.render("system", perspectives=perspectives)
+    system = base.render(
+        "system", perspectives=perspectives, risk_flags=list(route.risk_flags) if route else []
+    )
     user = base.render(
         "user",
         saju=saju_json,
@@ -56,6 +58,7 @@ def build_messages(state: ConsultState) -> tuple[str, str, str]:
         memories=state.get("memories") or [],
         history=state.get("history") or [],
         question=state["user_message"],
+        time_text=route.time_ref.text if route and route.time_ref else "",
         suggestion_marker=SUGGESTION_MARKER,
     )
     verdict = state.get("verdict")

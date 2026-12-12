@@ -1,9 +1,25 @@
-"""① Router — 지금은 키워드 규칙. M3에서 소형 LLM 구조화 출력으로 바꾸고, self_harm 규칙은 그대로 함께 쓴다."""
+"""① Router — 소형 LLM 구조화 출력(agents/prompts/router/route.yaml) + 키워드 규칙.
 
+- 자해 표현은 규칙이 먼저 잡는다. LLM이 놓쳐도, LLM이 실패해도 Guardrail로 간다 (agents.md 3장 ①).
+- LLM을 쓸 수 없거나(CONSULT_MOCK=1) 실패하면 규칙 분류로 진행한다 (agents.md 7장).
+- 위험 주제 처리 (2026-12-13 결정): self_harm만 Guardrail. medical·legal·investment는 Counselor로 보내고
+  프롬프트에 완화 지침을 붙인다. 건강·재물은 핵심 상담 카테고리라 막으면 정상 질문까지 거절되기 때문이다.
+"""
+
+from __future__ import annotations
+
+import logging
 import re
 
+from django.utils import timezone
+from pydantic import BaseModel
+
 from agents.nodes._stage import emit_stage
-from agents.state import ConsultState, RouteDecision
+from agents.prompts import load_prompt
+from agents.state import Category, ConsultState, Intent, RiskFlag, RouteDecision, TimeRef
+from consult.services.llm_openai import chat_structured, llm_enabled, model_for
+
+logger = logging.getLogger(__name__)
 
 # LLM이 놓쳐도 규칙이 잡도록 둔다 (agents.md 3장 ①). 띄어쓰기 변형을 허용한다.
 SELF_HARM_PATTERNS = [
@@ -19,11 +35,29 @@ SMALLTALK_PATTERN = r"^\s*(안녕(하세요)?|하이|hi|hello|고마워(요)?|�
 # "편재가 뭐야?"처럼 개념을 묻고, 내 사주를 가리키지 않는 질문
 CONCEPT_PATTERN = r"(뭐야|뭔가요|뭐예요|무슨\s*뜻|의미가?\s*뭐|이란|란\s*뭐)"
 FIRST_PERSON_PATTERN = r"(내\s|나의|나는|나한테|저는|제\s|저한테|내가|제가)"
+HISTORY_TURNS = 4  # Router에 넘기는 직전 대화 (followup 판단용)
+
+
+class RouterOutput(BaseModel):
+    """LLM 구조화 출력 스키마. OpenAI strict 모드라 기본값·길이 제한 없이 모든 칸을 받는다."""
+
+    intent: Intent
+    categories: list[Category]
+    time_text: str | None
+    year: int | None
+    month: int | None
+    search_query: str | None
+    needs_memory: bool
+    risk_flags: list[RiskFlag]
+
+
+def is_self_harm(text: str) -> bool:
+    return any(re.search(p, text) for p in SELF_HARM_PATTERNS)
 
 
 def route_by_rules(message: str, session_category: str) -> RouteDecision:
     text = message.strip()
-    if any(re.search(p, text) for p in SELF_HARM_PATTERNS):
+    if is_self_harm(text):
         return RouteDecision(intent="out_of_scope", categories=[session_category], risk_flags=["self_harm"])
     if re.match(SMALLTALK_PATTERN, text, flags=re.IGNORECASE):
         return RouteDecision(intent="smalltalk", categories=[session_category])
@@ -32,18 +66,66 @@ def route_by_rules(message: str, session_category: str) -> RouteDecision:
     return RouteDecision(intent="saju_question", categories=[session_category])
 
 
+def to_decision(out: RouterOutput, session_category: str) -> RouteDecision:
+    categories = list(dict.fromkeys(out.categories))[:3] or [session_category]
+    month = out.month if out.month and 1 <= out.month <= 12 else None
+    time_ref = (
+        TimeRef(text=out.time_text or "", year=out.year, month=month) if (out.time_text or out.year) else None
+    )
+    return RouteDecision(
+        intent=out.intent,
+        categories=categories,
+        time_ref=time_ref,
+        search_query=(out.search_query or "").strip() or None,
+        needs_memory=out.needs_memory,
+        risk_flags=list(dict.fromkeys(out.risk_flags)),
+    )
+
+
+def route_by_llm(state: ConsultState) -> RouteDecision:
+    prompt = load_prompt("router", "route")
+    context = {
+        "session_category": state["session_category"],
+        "today": timezone.localdate(),
+        "history": (state.get("history") or [])[-HISTORY_TURNS:],
+        "message": state["user_message"],
+    }
+    out = chat_structured(
+        prompt.render("user", **context),
+        system=prompt.render("system", **context),
+        schema=RouterOutput,
+        model=model_for(prompt.model_tier),
+        temperature=prompt.temperature,
+        max_tokens=prompt.max_tokens,
+    )
+    return to_decision(out, state["session_category"])
+
+
+def route(state: ConsultState) -> RouteDecision:
+    message, category = state["user_message"], state["session_category"]
+    rules = route_by_rules(message, category)
+    if "self_harm" in rules.risk_flags or not llm_enabled():
+        return rules
+    try:
+        decision = route_by_llm(state)
+    except Exception:
+        logger.exception("router: LLM failed, falling back to rules")
+        return rules
+    return decision
+
+
 def router(state: ConsultState) -> dict:
     emit_stage("route")
-    return {"route": route_by_rules(state["user_message"], state["session_category"])}
+    return {"route": route(state)}
 
 
 def next_after_router(state: ConsultState) -> str:
-    """Router 다음 노드. risk_flags가 있으면 intent와 상관없이 Guardrail로 (M3에서 의료·법률·투자는 다시 정한다)."""
-    route = state["route"]
-    if route.risk_flags or route.intent == "out_of_scope":
+    """Router 다음 노드. self_harm·out_of_scope는 Guardrail, 나머지 위험 주제는 Counselor가 완화 지침과 함께 답한다."""
+    route_ = state["route"]
+    if "self_harm" in route_.risk_flags or route_.intent == "out_of_scope":
         return "guardrail"
-    if route.intent == "smalltalk":
+    if route_.intent == "smalltalk":
         return "smalltalk"
-    if route.intent == "concept_question":
+    if route_.intent == "concept_question":
         return "retriever"
     return "saju_analyst"
