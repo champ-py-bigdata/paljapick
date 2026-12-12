@@ -23,11 +23,18 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from agents.graph import initial_state, run_consult
+from agents.graph import initial_state, run_consult, trace_of
 
 from .categories import normalize_category_key
 from .limits import daily_limit_reached
-from .models import Category, ConversationMessage, ConversationSession, EmailQueue, SajuReading
+from .models import (
+    Category,
+    ConversationMessage,
+    ConversationSession,
+    EmailQueue,
+    MessageFeedback,
+    SajuReading,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -110,11 +117,17 @@ def messages(request, sid):
         since = parse_datetime(request.GET.get("since") or "")
         if since:
             qs = qs.filter(created_at__gt=since)
-        rows = qs.values("role", "content", "created_at")[:limit]
+        rows = qs.values("id", "role", "content", "created_at", "feedback__rating")[:limit]
         return j(
             {
                 "messages": [
-                    {"role": m["role"], "content": m["content"], "ts": m["created_at"].isoformat()}
+                    {
+                        "id": m["id"],
+                        "role": m["role"],
+                        "content": m["content"],
+                        "ts": m["created_at"].isoformat(),
+                        "feedback": m["feedback__rating"],
+                    }
                     for m in rows
                 ]
             }
@@ -152,7 +165,7 @@ def messages(request, sid):
         user_message=user_text,
         history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
     )
-    evidence, suggestions = [], []
+    evidence, suggestions, trace = [], [], {}
     try:
         result = run_consult(state)
         ai_text = (result.get("answer") or "").strip() or FALLBACK_REPLY
@@ -163,12 +176,52 @@ def messages(request, sid):
             for i, e in enumerate(result.get("evidence") or [], 1)
         ]
         suggestions = list(result.get("suggestions") or [])
+        trace = trace_of(result)
     except Exception:
         logger.exception("consult graph failed")
         ai_text, model = FALLBACK_REPLY, "fallback"
 
-    ConversationMessage.objects.create(session=session, role="assistant", content=ai_text, model=model)
-    return j({"reply": ai_text, "model": model, "evidence": evidence, "suggestions": suggestions})
+    reply = ConversationMessage.objects.create(
+        session=session, role="assistant", content=ai_text, model=model, trace=trace
+    )
+    return j(
+        {
+            "message_id": reply.id,
+            "reply": ai_text,
+            "model": model,
+            "evidence": evidence,
+            "suggestions": suggestions,
+        }
+    )
+
+
+# ── F9 답변 피드백 ───────────────────────────────────────────────────
+@login_required
+@require_POST
+def message_feedback(request, mid):
+    """{"rating": "up" | "down", "reason": "wrong" | "generic" | "uncomfortable" | "other", "comment": "…"}"""
+    body = _parse_json(request)
+    if body is None:
+        return err("invalid_json", "요청 형식이 올바르지 않습니다.")
+    rating = {"up": 1, "down": -1}.get(body.get("rating"))
+    if rating is None:
+        return err("invalid_rating", "rating은 up 또는 down입니다.")
+    reason = body.get("reason") or ""
+    if reason not in {key for key, _ in MessageFeedback.REASON_CHOICES} | {""}:
+        return err("invalid_reason", "알 수 없는 이유입니다.")
+    if rating == 1:
+        reason = ""
+    comment = str(body.get("comment") or "").strip()[:500]
+
+    msg = ConversationMessage.objects.filter(
+        id=mid, role="assistant", is_deleted=False, session__user=request.user
+    ).first()
+    if not msg:
+        return err("not_found", "답변을 찾을 수 없습니다.", status=404)
+    MessageFeedback.objects.update_or_create(
+        message=msg, defaults={"rating": rating, "reason": reason, "comment": comment}
+    )
+    return j({"ok": True, "rating": body.get("rating")})
 
 
 # ── 세션 종료 ────────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ api_patterns = [
     path("session", core_views.create_session, name="create_session"),
     path("session/<str:sid>/messages", core_views.messages, name="messages"),
     path("session/<str:sid>/end", core_views.end_session, name="end_session"),
+    path("message/<int:mid>/feedback", core_views.message_feedback, name="message_feedback"),
     path("session/<str:sid>/export.<str:fmt>", core_views.session_export, name="session_export"),
     path("sessions", core_views.list_sessions, name="sessions_list"),
     path("guard/status", core_views.guard_status, name="guard_status"),

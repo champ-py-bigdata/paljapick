@@ -212,6 +212,9 @@ class ConversationMessage(models.Model):
     model = models.CharField(max_length=50, blank=True, default="")
     tokens_input = models.IntegerField(null=True, blank=True)
     tokens_output = models.IntegerField(null=True, blank=True)
+    # 에이전트 실행 기록 (agents.md): 경로·근거·교정·재작성. F9 피드백이 이 기록과 연결된다.
+    # 이름·생년월일 같은 개인 정보는 넣지 않는다.
+    trace = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     is_deleted = models.BooleanField(default=False)
 
@@ -225,6 +228,31 @@ class ConversationMessage(models.Model):
 
     def __str__(self):
         return f"Msg#{self.id} ({self.role})"
+
+
+class MessageFeedback(models.Model):
+    """F9 답변 피드백. 답변 하나에 하나 (다시 누르면 바꾼다). 👎 사례는 평가셋 후보가 된다."""
+
+    REASON_CHOICES = [
+        ("wrong", "틀린 정보"),
+        ("generic", "너무 뻔함"),
+        ("uncomfortable", "불편한 표현"),
+        ("other", "기타"),
+    ]
+
+    message = models.OneToOneField(ConversationMessage, on_delete=models.CASCADE, related_name="feedback")
+    rating = models.SmallIntegerField(choices=[(1, "좋아요"), (-1, "아쉬워요")])
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES, blank=True, default="")
+    comment = models.CharField(max_length=500, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "message_feedback"
+        indexes = [models.Index(fields=["rating", "created_at"])]
+
+    def __str__(self):
+        return f"Feedback#{self.id} msg={self.message_id} {self.rating:+d}"
 
 
 class EmailQueue(models.Model):
