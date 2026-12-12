@@ -144,3 +144,79 @@ def test_stub_reading_is_recomputed_on_view(auth_client, user):
     r.refresh_from_db()
     assert r.model_version.startswith("engine-")
     assert r.raw_result["day"]["text"] == "戊午"
+
+
+def test_register_saves_advanced_settings_and_other_follows(auth_client, user):
+    auth_client.post("/reading/new", {**SELF_FORM, "true_solar": "1", "hap_transform": "1"})
+    me = SajuReading.objects.get(user=user)
+    assert (me.true_solar, me.hap_transform, me.johu_gungseong) == (True, True, False)
+    assert me.raw_result["config"]["time_correction"] == "true_solar"
+    auth_client.post(
+        "/reading/new?target=other",
+        {
+            **SELF_FORM,
+            "target_type": "OTHER",
+            "name": "민지",
+            "relation": "FRIEND",
+            "consent": "1",
+            "johu_gungseong": "1",
+        },
+    )
+    other = SajuReading.objects.get(user=user, target_type="OTHER")
+    # 함께 볼 사람은 내 설정을 따른다 (폼 값은 무시)
+    assert (other.yajasi_split, other.true_solar, other.hap_transform, other.johu_gungseong) == (
+        True,
+        True,
+        True,
+        False,
+    )
+
+
+def test_settings_change_recomputes_everyone(auth_client, user):
+    auth_client.post("/reading/new", {**SELF_FORM, "yajasi_split": ""})
+    me = SajuReading.objects.get(user=user)
+    other = SajuReading.objects.create(
+        user=user, target_type="OTHER", calendar_type="SOLAR", birth_date_input=date(2000, 1, 1), name="민지"
+    )
+    resp = auth_client.post(f"/reading/{me.id}/settings", {"hap_transform": "1", "johu_gungseong": "1"})
+    assert resp.status_code == 302
+    me.refresh_from_db()
+    other.refresh_from_db()
+    assert me.hap_transform and me.johu_gungseong and not me.yajasi_split
+    assert other.hap_transform and other.johu_gungseong
+    assert other.raw_result["config"]["johu_gungseong"] is True
+    html = auth_client.get(f"/reading/{me.id}").content.decode()
+    assert "궁성: 월지 2배" in html and "조후·궁성" in html
+
+
+def test_settings_change_warns_when_day_pillar_changes(auth_client, user):
+    form = {
+        **SELF_FORM,
+        "calendar_type": "SOLAR",
+        "is_leap_month": "",
+        "birth_hour": "23",
+        "birth_minute": "40",
+        "yajasi_split": "",
+    }
+    auth_client.post("/reading/new", form)
+    me = SajuReading.objects.get(user=user)
+    resp = auth_client.post(f"/reading/{me.id}/settings", {"yajasi_split": "1"}, follow=True)
+    assert "일주가" in resp.content.decode()
+
+
+def test_settings_only_on_own_self_reading(auth_client, user, make_user):
+    other = SajuReading.objects.create(
+        user=user, target_type="OTHER", calendar_type="SOLAR", birth_date_input=date(2000, 1, 1)
+    )
+    assert auth_client.post(f"/reading/{other.id}/settings", {"true_solar": "1"}).status_code == 404
+    stranger = make_user("eve")
+    theirs = SajuReading.objects.create(
+        user=stranger, calendar_type="SOLAR", birth_date_input=date(2000, 1, 1)
+    )
+    assert auth_client.post(f"/reading/{theirs.id}/settings", {"true_solar": "1"}).status_code == 404
+    assert auth_client.get(f"/reading/{theirs.id}/settings").status_code == 405
+
+
+def test_calc_rules_page(client):
+    html = client.get("/help/calc").content.decode()
+    assert "팔자픽 계산 기준" in html and "득령" in html and "午未→화" in html

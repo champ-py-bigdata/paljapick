@@ -25,7 +25,7 @@ from saju_engine import tables as T
 from saju_engine.astro import equation_of_time_minutes
 from saju_engine.terms import JIE_INDEXES, next_jie, previous_jie
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"
 SEOUL = ZoneInfo("Asia/Seoul")
 
 # 신강·신약 (design.md 4.1 "팔자픽 기준"). 바꾸면 ENGINE_VERSION을 올린다.
@@ -50,6 +50,9 @@ class SajuConfig:
     element_count: Literal["simple", "hidden_weighted"] = "simple"
     twelve_stages: Literal["yang_saeng_eum_sa", "eum_yang_dong_saeng"] = "yang_saeng_eum_sa"
     birth_longitude: float | None = None  # longitude·true_solar일 때만 (서울 126.98)
+    # 오행 해석 보정 (4.3, 팔자픽 기준). 네 기둥은 바꾸지 않고 오행 비율만 바꾼다.
+    hap_transform: bool = False  # 합에 따른 오행 변화
+    johu_gungseong: bool = False  # 조후·궁성
 
     def hash(self) -> str:
         raw = json.dumps(asdict(self), sort_keys=True)
@@ -64,7 +67,12 @@ class SajuConfig:
             "true_solar": "진태양시",
         }
         jasi = {"jasi_23": "자시부터 다음 날", "yajasi_split": "야자시/조자시 적용", "midnight": "0시 기준"}
-        return f"{corr[self.time_correction]} · {jasi[self.day_boundary]}"
+        parts = [corr[self.time_correction], jasi[self.day_boundary]]
+        if self.hap_transform:
+            parts.append("합 오행 변화")
+        if self.johu_gungseong:
+            parts.append("조후·궁성")
+        return " · ".join(parts)
 
 
 @dataclass(frozen=True)
@@ -146,7 +154,9 @@ class SajuFacts:
     day: Pillar
     hour: Pillar | None
     day_master: str
-    elements: dict[str, float]  # 목화토금수 비율 (%)
+    elements: dict[str, float]  # 목화토금수 비율 (%). 설정의 해석 보정을 적용한 값
+    elements_plain: dict[str, float]  # 보정 전 비율 (element_count 방식만 적용)
+    element_notes: list[str]  # 적용된 보정 설명 ("甲己 합 → 토", "월지 2배" …)
     ten_gods: dict[str, float]  # 십성 비율 (%), 일간 제외
     hidden_stems: dict[str, list[str]]  # 기둥별 지장간
     pillar_ten_gods: dict[str, dict[str, str]]  # 기둥별 {"stem": 십성, "branch": 십성}
@@ -286,20 +296,92 @@ def _ratio(counts: dict[str, float], keys: list[str]) -> dict[str, float]:
     return {k: round(counts.get(k, 0) * 100 / total, 1) for k in keys}
 
 
-def element_ratio(pillars: dict[str, Pillar | None], method: str) -> dict[str, float]:
+SEASON_OF = {
+    b: season
+    for season, bs in {"봄": "寅卯辰", "여름": "巳午未", "가을": "申酉戌", "겨울": "亥子丑"}.items()
+    for b in bs
+}
+JOHU_ELEMENT = {"여름": "화", "겨울": "수"}  # 한난이 치우친 계절만 보정한다
+JOHU_POINTS = 1.0
+GUNGSEONG_MONTH_WEIGHT = 2.0
+ADJACENT = [("year", "month"), ("month", "day"), ("day", "hour")]
+
+
+def _clashed(char: str, pillars: dict[str, Pillar | None], stem: bool) -> bool:
+    chars = [(p.stem if stem else p.branch) for p in pillars.values() if p is not None]
+    table = T.STEM_CLASHES if stem else T.BRANCH_CLASHES
+    return any(frozenset(char + other) in table for other in chars if other != char)
+
+
+def hap_transforms(pillars: dict[str, Pillar | None]) -> list[tuple[str, str, str, str, str]]:
+    """합화가 성립한 짝. 반환: [(위치a, 위치b, "stem"|"branch", 두 글자, 바뀐 오행)]
+
+    팔자픽 기준 (design.md 4.3):
+    - 붙어 있는 기둥끼리의 천간합·지지 육합만 본다.
+    - 월지 오행이 바뀔 오행과 같거나 그 오행을 생해야 한다 (월령의 도움).
+    - 두 글자 중 하나라도 충을 받으면 성립하지 않는다.
+    - 일간은 바뀌지 않는다 (일간이 낀 천간합은 보지 않는다).
+    """
+    month = pillars["month"]
+    out = []
+    for a, b in ADJACENT:
+        pa, pb = pillars[a], pillars[b]
+        if pa is None or pb is None:
+            continue
+        for kind in ("stem", "branch"):
+            ca, cb = (pa.stem, pb.stem) if kind == "stem" else (pa.branch, pb.branch)
+            if kind == "stem" and "day" in (a, b):
+                continue
+            table = T.STEM_COMBOS if kind == "stem" else T.BRANCH_COMBOS
+            el = table.get(frozenset(ca + cb))
+            if el is None:
+                continue
+            season = T.BRANCH_ELEMENT[month.branch]
+            if not (season == el or T.generates(season, el)):
+                continue
+            if _clashed(ca, pillars, kind == "stem") or _clashed(cb, pillars, kind == "stem"):
+                continue
+            out.append((a, b, kind, ca + cb, el))
+    return out
+
+
+def element_ratio(
+    pillars: dict[str, Pillar | None], method: str, cfg: SajuConfig | None = None
+) -> tuple[dict[str, float], list[str]]:
+    """오행 비율과 적용한 보정 설명."""
+    cfg = cfg or SajuConfig()
+    notes: list[str] = []
+    changed: dict[tuple[str, str], str] = {}
+    if cfg.hap_transform:
+        for a, b, kind, chars, el in hap_transforms(pillars):
+            changed[(a, kind)] = changed[(b, kind)] = el
+            notes.append(f"{chars} {'천간합' if kind == 'stem' else '지지합'} → {el}")
+        if not changed:
+            notes.append("합 오행 변화: 조건을 갖춘 합 없음")
     counts: dict[str, float] = {}
-    for p in pillars.values():
+
+    def add(e: str, w: float) -> None:
+        counts[e] = counts.get(e, 0) + w
+
+    for pos, p in pillars.items():
         if p is None:
             continue
-        counts[T.STEM_ELEMENT[p.stem]] = counts.get(T.STEM_ELEMENT[p.stem], 0) + 1
-        if method == "hidden_weighted":
+        add(changed.get((pos, "stem"), T.STEM_ELEMENT[p.stem]), 1)
+        weight = GUNGSEONG_MONTH_WEIGHT if (cfg.johu_gungseong and pos == "month") else 1
+        if (pos, "branch") in changed:
+            add(changed[(pos, "branch")], weight)
+        elif method == "hidden_weighted":
             for stem, days in T.HIDDEN_STEMS[p.branch]:
-                e = T.STEM_ELEMENT[stem]
-                counts[e] = counts.get(e, 0) + days / 30
+                add(T.STEM_ELEMENT[stem], weight * days / 30)
         else:
-            e = T.BRANCH_ELEMENT[p.branch]
-            counts[e] = counts.get(e, 0) + 1
-    return _ratio(counts, T.ELEMENTS)
+            add(T.BRANCH_ELEMENT[p.branch], weight)
+    if cfg.johu_gungseong:
+        notes.append(f"궁성: 월지 {GUNGSEONG_MONTH_WEIGHT:g}배")
+        season = SEASON_OF[pillars["month"].branch]
+        if season in JOHU_ELEMENT:
+            add(JOHU_ELEMENT[season], JOHU_POINTS)
+            notes.append(f"조후: {season} 출생 → {JOHU_ELEMENT[season]} +{JOHU_POINTS:g}")
+    return _ratio(counts, T.ELEMENTS), notes
 
 
 def ten_god_maps(pillars: dict[str, Pillar | None], dm: str) -> tuple[dict, dict[str, float]]:
@@ -474,6 +556,7 @@ def compute(birth: BirthInput, config: SajuConfig | None = None, *, _with_alt: b
             caveats.append("절입일 출생 — 태어난 시간에 따라 월주가 달라질 수 있음")
 
     pillars = {"year": year, "month": month, "day": day, "hour": hour}
+    elements, element_notes = element_ratio(pillars, cfg.element_count, cfg)
     dm = day.stem
     per_gods, god_ratio = ten_god_maps(pillars, dm)
     verdict, detail = strength(pillars, dm, ym_moment - jie_at, cfg.strength_method)
@@ -487,7 +570,9 @@ def compute(birth: BirthInput, config: SajuConfig | None = None, *, _with_alt: b
         day=day,
         hour=hour,
         day_master=dm,
-        elements=element_ratio(pillars, cfg.element_count),
+        elements=elements,
+        elements_plain=element_ratio(pillars, cfg.element_count)[0],
+        element_notes=element_notes,
         ten_gods=god_ratio,
         hidden_stems={k: [s for s, _ in T.HIDDEN_STEMS[p.branch]] for k, p in pillars.items() if p},
         pillar_ten_gods=per_gods,

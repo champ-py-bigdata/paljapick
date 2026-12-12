@@ -113,6 +113,9 @@
           <p class="section-head__desc">여덟 글자에 담긴 목·화·토·금·수의 비율</p>
         </div>
       </div>
+      {% if element_notes %}
+        <p class="field__help">적용한 해석 보정: {{ element_notes|join:", " }}</p>
+      {% endif %}
       <ul class="meter-list">
         {% for el in elements %}
           <li class="meter {{ el.css }}">
@@ -200,6 +203,24 @@
           </li>
         {% endfor %}
       </ol>
+    {% endif %}
+  </section>
+  <section class="panel" id="settings" aria-labelledby="sec-settings">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-settings" class="section-head__title">계산 설정</h2>
+        <p class="section-head__desc">지금 적용: {{ config_line|default:"30분 보정 · 자시부터 다음 날" }}</p>
+      </div>
+    </div>
+    {% if reading.target_type == "SELF" %}
+      <form method="post" action="{% url 'web:reading_settings' reading.id %}">
+        {% csrf_token %}
+        {% include "saju/_calc_settings.html" with opts=reading %}
+        <button class="btn btn--secondary" type="submit">설정 저장하고 다시 계산</button>
+      </form>
+      <p class="field__help">함께 볼 사람들도 이 설정으로 다시 계산해요.</p>
+    {% else %}
+      <p class="field__help">함께 볼 사람은 내 사주의 계산 설정을 따라요. 바꾸려면 내 사주 화면에서 바꿔 주세요.</p>
     {% endif %}
   </section>
 </div>

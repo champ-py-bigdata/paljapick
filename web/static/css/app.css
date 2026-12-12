@@ -1056,6 +1056,17 @@ fieldset.panel > legend + * { clear: both; }
 .register__bar-inner { max-width: 600px; }
 .register__bar .btn { min-height: 52px; font-size: var(--text-lg); box-shadow: var(--shadow-md); }
 
+/* 고급 계산 설정 · 계산 기준 */
+.advanced { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.advanced > .switch { margin-top: var(--space-4); }
+.advanced__summary { color: var(--color-primary-text); font-weight: var(--weight-bold); cursor: pointer; }
+.advanced__summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+#settings form .btn { margin-top: var(--space-4); }
+.rules { max-width: 760px; margin: 0 auto; }
+.rules h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-base); }
+.rules ul { display: grid; gap: var(--space-2); padding-left: var(--space-5); color: var(--color-text-secondary); }
+.rules strong { color: var(--color-text); }
+
 /* ── 명식표 (F2) ──────────────────────────────────────── */
 .saju { max-width: 1040px; margin: 0 auto; }
 
