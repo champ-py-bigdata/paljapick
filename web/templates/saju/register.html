@@ -1,0 +1,194 @@
+{% extends "layouts/app.html" %}
+{% load static %}
+
+{% block title %}{% if target_type == "OTHER" %}함께 볼 사람 등록{% else %}내 사주 등록{% endif %} — 팔자픽{% endblock %}
+
+{# F1 사주 등록. 글자로 치지 않고 고르는 입력, 하단 고정 버튼 (platform.md 6장 v6) #}
+{% block page %}
+<div class="wrap">
+<section class="register" aria-labelledby="register-title">
+  <header class="register__head">
+    <h1 id="register-title" class="register__title">
+      {% if target_type == "OTHER" %}함께 볼 사람 등록{% else %}내 사주 등록{% endif %}
+    </h1>
+    <p class="register__lead">
+      {% if target_type == "OTHER" %}
+        궁합이나 관계 고민을 상담할 때 이 사람의 사주를 함께 근거로 써요.
+      {% else %}
+        태어난 날과 시간으로 사주팔자를 세워요. 시간을 몰라도 등록할 수 있어요.
+      {% endif %}
+    </p>
+    <nav class="segmented" aria-label="등록할 사람">
+      <a class="segmented__item" href="{% url 'web:reading_new' %}"
+         {% if target_type == "SELF" %}aria-current="page"{% endif %}>내 사주</a>
+      <a class="segmented__item" href="{% url 'web:reading_new' %}?target=other"
+         {% if target_type == "OTHER" %}aria-current="page"{% endif %}>함께 볼 사람</a>
+    </nav>
+  </header>
+
+  {% include "partials/messages.html" %}
+
+  <form class="register__form" method="post" action="{% url 'web:reading_new' %}" data-register-form>
+    {% csrf_token %}
+    <input type="hidden" name="target_type" value="{{ target_type }}">
+
+    {% if target_type == "OTHER" %}
+    <fieldset class="panel">
+      <legend class="panel__title">나와의 관계</legend>
+      <div class="chips">
+        {% for value, label in relations %}
+          <label class="chip">
+            <input class="visually-hidden" type="radio" name="relation" value="{{ value }}" required
+                   {% if form.relation == value %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="panel-basic">
+      <h2 id="panel-basic" class="panel__title">기본 정보</h2>
+      <div class="field">
+        <label for="id_name">이름 또는 닉네임</label>
+        <input id="id_name" class="input" name="name" type="text" maxlength="20" required
+               value="{{ form.name|default:'' }}"
+               placeholder="{% if target_type == 'OTHER' %}예: 엄마, 민지{% else %}상담에서 부를 이름{% endif %}">
+      </div>
+      <fieldset class="field field--group">
+        <legend>성별</legend>
+        <div class="segmented segmented--input">
+          {% for value, label in genders %}
+            <label class="segmented__item">
+              <input class="visually-hidden" type="radio" name="gender" value="{{ value }}" required
+                     {% if form.gender == value %}checked{% endif %}>
+              <span>{{ label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="panel" aria-labelledby="panel-date">
+      <h2 id="panel-date" class="panel__title">태어난 날</h2>
+      <fieldset class="field field--group">
+        <legend class="visually-hidden">양력 또는 음력</legend>
+        <div class="segmented segmented--input">
+          <label class="segmented__item">
+            <input class="visually-hidden" type="radio" name="calendar_type" value="SOLAR"
+                   {% if form.calendar_type != "LUNAR" %}checked{% endif %}>
+            <span>양력</span>
+          </label>
+          <label class="segmented__item">
+            <input class="visually-hidden" type="radio" name="calendar_type" value="LUNAR"
+                   {% if form.calendar_type == "LUNAR" %}checked{% endif %}>
+            <span>음력</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="select-row">
+        <label class="select">
+          <span class="visually-hidden">태어난 해</span>
+          <select class="input" name="birth_year" required>
+            <option value="">연도</option>
+            {% for y in years %}<option value="{{ y }}"{% if y|stringformat:"d" == form.birth_year %} selected{% endif %}>{{ y }}년</option>{% endfor %}
+          </select>
+        </label>
+        <label class="select">
+          <span class="visually-hidden">태어난 달</span>
+          <select class="input" name="birth_month" required>
+            <option value="">월</option>
+            {% for m in months %}<option value="{{ m }}"{% if m|stringformat:"d" == form.birth_month %} selected{% endif %}>{{ m }}월</option>{% endfor %}
+          </select>
+        </label>
+        <label class="select">
+          <span class="visually-hidden">태어난 날</span>
+          <select class="input" name="birth_day" required>
+            <option value="">일</option>
+            {% for d in days %}<option value="{{ d }}"{% if d|stringformat:"d" == form.birth_day %} selected{% endif %}>{{ d }}일</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+
+      {# 음력을 고르면 보인다 (CSS :has) #}
+      <label class="switch register__leap">
+        <input type="checkbox" name="is_leap_month" value="1" {% if form.is_leap_month %}checked{% endif %}>
+        <span class="switch__track" aria-hidden="true"></span>
+        <span class="switch__label">윤달이에요</span>
+      </label>
+    </section>
+
+    <section class="panel" aria-labelledby="panel-time">
+      <h2 id="panel-time" class="panel__title">태어난 시간</h2>
+      <div class="select-row select-row--time" data-time-selects>
+        <label class="select">
+          <span class="visually-hidden">시</span>
+          <select class="input" name="birth_hour" data-hour>
+            <option value="">시</option>
+            {% for h in hours %}<option value="{{ h }}"{% if h|stringformat:"d" == form.birth_hour %} selected{% endif %}>{{ h }}시</option>{% endfor %}
+          </select>
+        </label>
+        <label class="select">
+          <span class="visually-hidden">분</span>
+          <select class="input" name="birth_minute" data-minute>
+            <option value="">분</option>
+            {% for mi in minutes %}<option value="{{ mi }}"{% if mi|stringformat:"d" == form.birth_minute %} selected{% endif %}>{{ mi }}분</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label class="switch">
+        <input type="checkbox" name="unknown_birth_time" value="1" data-unknown-time
+               {% if form.unknown_birth_time %}checked{% endif %}>
+        <span class="switch__track" aria-hidden="true"></span>
+        <span class="switch__label">시간을 몰라요</span>
+      </label>
+      <p class="field__help register__unknown-note">시주를 비워 두고, 상담할 때 "태어난 시간 모름"을 전제로 답해요.</p>
+      <p class="note register__jasi" data-jasi-note hidden>
+        자시(밤 11시~새벽 1시) 무렵이에요. 아래 <strong>야자시/조자시</strong> 설정에 따라 일주가 달라질 수 있어요.
+      </p>
+    </section>
+
+    {% if target_type == "SELF" %}
+    <section class="panel" aria-labelledby="panel-config">
+      <h2 id="panel-config" class="panel__title">계산 설정</h2>
+      <label class="switch switch--block">
+        <input type="checkbox" name="yajasi_split" value="1" {% if form.yajasi_split %}checked{% endif %}
+               aria-describedby="yajasi-help">
+        <span class="switch__track" aria-hidden="true"></span>
+        <span class="switch__label">야자시/조자시 적용</span>
+      </label>
+      <p id="yajasi-help" class="field__help">
+        꺼 두면 밤 11시부터 다음 날로 계산해요 (기본). 켜면 자정 전(야자시)은 그날, 자정 뒤(조자시)는 다음 날로 봐요.
+        시간은 서울 기준 30분 보정을 써요.
+      </p>
+    </section>
+    {% else %}
+    <section class="panel" aria-labelledby="panel-consent">
+      <h2 id="panel-consent" class="panel__title">출생 정보 사용 동의</h2>
+      <p class="field__help">
+        다른 사람의 출생 정보는 그 사람의 개인정보예요. 상담 근거로만 쓰고, 언제든 지울 수 있어요.
+        계산 설정은 내 사주와 같게 적용해요.
+      </p>
+      <label class="check">
+        <input type="checkbox" name="consent" value="1" required {% if form.consent %}checked{% endif %}>
+        <span>이 사람에게 알리고 동의를 받았거나, 상담에만 쓰는 데 동의해요 <span class="check__req">(필수)</span></span>
+      </label>
+    </section>
+    {% endif %}
+
+    <div class="register__bar">
+      <div class="wrap register__bar-inner">
+        <button class="btn btn--primary btn--block" type="submit">
+          {% if target_type == "OTHER" %}등록하고 명식 보기{% else %}내 사주 보기{% endif %}
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/register.js' %}" defer></script>
+{% endblock %}

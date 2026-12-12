@@ -12,6 +12,15 @@ from django.utils import timezone
 
 CALENDAR_CHOICES = (("SOLAR", "양력"), ("LUNAR", "음력"))
 TARGET_CHOICES = (("SELF", "본인"), ("OTHER", "타인"))
+GENDER_CHOICES = (("M", "남성"), ("F", "여성"))
+# 함께 볼 사람과의 관계 (F1·F8)
+RELATION_CHOICES = (
+    ("FAMILY", "가족"),
+    ("FRIEND", "친구"),
+    ("PARTNER", "연인"),
+    ("COWORKER", "직장 동료"),
+    ("ETC", "기타"),
+)
 ROLE_CHOICES = (("system", "system"), ("user", "user"), ("assistant", "assistant"))
 SESSION_STATUS = (("OPEN", "OPEN"), ("ENDED", "ENDED"), ("CANCELLED", "CANCELLED"))
 EMAIL_STATUS = (("QUEUED", "QUEUED"), ("SENT", "SENT"), ("FAILED", "FAILED"))
@@ -60,6 +69,16 @@ class SajuReading(models.Model):
     calendar_type = models.CharField(max_length=5, choices=CALENDAR_CHOICES)
     birth_date_input = models.DateField()
     birth_time_input = models.TimeField(null=True, blank=True)
+
+    # F1 입력 (2026-12-12 추가). 기존 행은 빈 값으로 둔다.
+    name = models.CharField("이름 또는 닉네임", max_length=20, blank=True, default="")
+    gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, default="")
+    is_leap_month = models.BooleanField("윤달", default=False)
+    # 계산 설정: 야자시/조자시 적용 (기본 꺼짐 = 자시부터 다음 날). design.md 4.1
+    yajasi_split = models.BooleanField("야자시/조자시 적용", default=False)
+    relation = models.CharField(max_length=10, choices=RELATION_CHOICES, blank=True, default="")
+    # 함께 볼 사람의 출생 정보 사용 동의 시각 (본인 사주는 비움)
+    consent_at = models.DateTimeField(null=True, blank=True)
 
     calc_json = models.JSONField(null=True, blank=True)
     summary_text = models.TextField(blank=True, default="")
@@ -121,6 +140,17 @@ class SajuReading(models.Model):
         if save:
             self.save(update_fields=["calc_json", "summary_text", "model_version"])
 
+    @property
+    def display_name(self) -> str:
+        if self.name:
+            return self.name
+        return "내 사주" if self.target_type == "SELF" else "함께 볼 사람"
+
+    @property
+    def is_stub(self) -> bool:
+        """사주 엔진(M1) 전의 예시 결과인지."""
+        return self.model_version == "stub"
+
     def to_prompt_dict(self):
         bt = self.birth_time_input.strftime("%H:%M") if self.birth_time_input else None
         return {
@@ -129,6 +159,11 @@ class SajuReading(models.Model):
             "calendar_type": self.calendar_type,
             "birth_date": self.birth_date_input.isoformat() if self.birth_date_input else None,
             "birth_time": bt,
+            "is_leap_month": self.is_leap_month,
+            "name": self.name,
+            "gender": self.gender,
+            "relation": self.relation,
+            "yajasi_split": self.yajasi_split,
             "elements": self.elements_ratio,
             "ten_gods": self.ten_gods_ratio,
             "summary": self.summary_text,

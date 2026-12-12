@@ -1,0 +1,131 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}{{ reading.display_name }} 명식 — 팔자픽{% endblock %}
+
+{# F2 명식표 (v6): 목차 없이 한 줄로 스크롤. 사주팔자 → 오행 → 십성 → 대운·세운·신강약 #}
+{% block content %}
+<div class="saju">
+  <nav class="people" aria-label="사주 고르기">
+    {% for p in people %}
+      <a class="people__item" href="{% url 'web:reading_detail' p.id %}"
+         {% if p.id == reading.id %}aria-current="page"{% endif %}>
+        <span class="people__seal" aria-hidden="true">{{ p.display_name|slice:":1" }}</span>
+        {{ p.display_name }}{% if p.target_type == "SELF" %}<span class="visually-hidden"> (본인)</span>{% endif %}
+      </a>
+    {% endfor %}
+    <a class="people__add" href="{% url 'web:reading_new' %}?target=other">+ 함께 볼 사람</a>
+  </nav>
+
+  <header class="panel saju__profile">
+    <span class="saju__seal" aria-hidden="true">{{ reading.display_name|slice:":1" }}</span>
+    <div class="saju__who">
+      <h1 class="saju__name">
+        {{ reading.display_name }}
+        {% if reading.target_type == "OTHER" and reading.relation %}
+          <span class="badge">{{ reading.get_relation_display }}</span>
+        {% endif %}
+        {% if reading.is_stub %}<span class="badge badge--warn">예시 결과</span>{% endif %}
+      </h1>
+      <p class="saju__birth">
+        {{ reading.birth_date_input|date:"Y년 n월 j일" }}
+        ({{ reading.get_calendar_type_display }}{% if reading.is_leap_month %}·윤달{% endif %})
+        · {% if reading.birth_time_input %}{{ reading.birth_time_input|time:"H:i" }}{% else %}태어난 시간 모름{% endif %}
+        {% if reading.gender %}· {{ reading.get_gender_display }}{% endif %}
+      </p>
+      <p class="saju__config">
+        적용 기준: 30분 보정 · {% if reading.yajasi_split %}야자시/조자시 적용{% else %}자시부터 다음 날{% endif %} · 팔자픽 신강약 기준
+      </p>
+    </div>
+    <a class="btn btn--primary saju__cta" href="{% url 'web:home' %}">이 사주로 상담하기</a>
+  </header>
+
+  {% if reading.is_stub %}
+    <p class="note note--warn" role="note">
+      <strong>사주 계산 엔진을 준비하고 있어요.</strong>
+      입력한 출생 정보는 그대로 저장돼 있고, 엔진이 붙으면 아래 값이 실제 계산 결과로 바뀌어요. 지금 보이는 비율은 예시예요.
+    </p>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="sec-pillars">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-pillars" class="section-head__title">사주팔자</h2>
+        <p class="section-head__desc">네 기둥, 여덟 글자. 가운데 일간이 나를 뜻해요.</p>
+      </div>
+    </div>
+    <div class="pillars pillars--empty">
+      <span class="pillars__head">시주</span>
+      <span class="pillars__head pillars__head--me">일주</span>
+      <span class="pillars__head">월주</span>
+      <span class="pillars__head">연주</span>
+      {% for _ in "1234" %}
+        <span class="pillar{% if forloop.counter == 2 %} pillar--me{% endif %}">
+          {% if forloop.first and not reading.birth_time_input %}
+            <span class="pillar__char">·</span><span class="pillar__char">·</span>
+            <span class="pillar__meta">시간 모름</span>
+          {% else %}
+            <span class="pillar__char">?</span><span class="pillar__char">?</span>
+            <span class="pillar__meta">계산 준비 중</span>
+          {% endif %}
+        </span>
+      {% endfor %}
+    </div>
+    <p class="field__help">엔진이 붙으면 천간·지지와 함께 십성, 지장간, 12운성 줄이 나와요.</p>
+  </section>
+
+  <div class="saju__grid">
+    <section class="panel" aria-labelledby="sec-elements">
+      <div class="section-head">
+        <div>
+          <h2 id="sec-elements" class="section-head__title">오행</h2>
+          <p class="section-head__desc">여덟 글자에 담긴 목·화·토·금·수의 비율{% if reading.is_stub %} (예시){% endif %}</p>
+        </div>
+      </div>
+      <ul class="meter-list">
+        {% for el in elements %}
+          <li class="meter {{ el.css }}">
+            <span class="meter__label"><span class="meter__hanja" aria-hidden="true">{{ el.hanja }}</span>{{ el.name }}</span>
+            <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {{ el.value }}%"></span></span>
+            <span class="meter__value">{{ el.value }}%</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="sec-tengods">
+      <div class="section-head">
+        <div>
+          <h2 id="sec-tengods" class="section-head__title">십성</h2>
+          <p class="section-head__desc">일간을 기준으로 본 관계의 분포{% if reading.is_stub %} (예시){% endif %}</p>
+        </div>
+      </div>
+      <ul class="meter-list">
+        {% for g in ten_gods %}
+          <li class="meter meter--plain">
+            <span class="meter__label">{{ g.name }}</span>
+            <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.value ten_gods_max 100 %}%"></span></span>
+            <span class="meter__value">{{ g.value }}%</span>
+          </li>
+        {% empty %}
+          <li class="field__help">아직 계산된 값이 없어요.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="sec-luck">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-luck" class="section-head__title">대운 · 세운 · 신강·신약</h2>
+        <p class="section-head__desc">10년 흐름과 올해의 기운, 나의 힘의 세기</p>
+      </div>
+    </div>
+    <ul class="coming">
+      <li><strong>대운</strong> 10년 단위 흐름을 "2031년~ (만 25세~)"처럼 연도와 나이로 보여 줘요.</li>
+      <li><strong>세운</strong> 올해와 내년이 내 사주에 주는 영향을 보여 줘요.</li>
+      <li><strong>신강·신약</strong> 득령·득지·득세 점수와 판정, 근거를 함께 보여 줘요.</li>
+    </ul>
+    <p class="field__help">사주 계산 엔진(M1)이 붙으면 채워져요.</p>
+  </section>
+</div>
+{% endblock %}

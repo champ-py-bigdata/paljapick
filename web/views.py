@@ -7,12 +7,10 @@
 - 로그인 후 `next`로 외부 사이트에 보내지 않도록 주소를 검사한다.
 """
 
-import json
 import logging
 import uuid
 from datetime import date, time
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
@@ -22,12 +20,20 @@ from django.db import transaction
 from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from core.categories import home_topics, normalize_category_key
-from core.models import Category, ConversationMessage, ConversationSession, SajuReading
+from core.models import (
+    GENDER_CHOICES,
+    RELATION_CHOICES,
+    Category,
+    ConversationMessage,
+    ConversationSession,
+    SajuReading,
+)
 
 from .utils import apply_stub_analysis, build_chat_context
 
@@ -61,6 +67,9 @@ def _parse_birth(post) -> tuple[date | None, time | None, str | None]:
 
     unknown = bool(post.get("unknown_birth_time") or post.get("birth_time_unknown"))
     raw_time = (post.get("birth_time_input") or post.get("birth_time") or "").strip()
+    if not raw_time and (post.get("birth_hour") or "").strip():
+        # 등록 화면은 시·분을 따로 고른다
+        raw_time = f"{post.get('birth_hour').strip()}:{(post.get('birth_minute') or '0').strip()}"
     birth_time = None
     if raw_time and not unknown:
         try:
@@ -167,6 +176,8 @@ def signup_view(request):
         return redirect("/")
     if request.method != "POST":
         return _no_store(render(request, "accounts/signup.html"))
+    # 가입은 계정만 만든다. 출생 정보는 가입 직후 "내 사주 등록" 화면에서 받는다 (F1).
+    # (예전 가입 폼처럼 생년월일을 함께 보내면 사주도 같이 만든다)
 
     post = request.POST
     username = (post.get("username") or "").strip()
@@ -205,8 +216,11 @@ def signup_view(request):
             )
             apply_stub_analysis(reading)
 
-    messages.success(request, "회원가입이 완료되었습니다. 로그인 해주세요.")
-    return redirect("web:login")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    if birth_date and not birth_error:
+        return redirect("web:reading_mine")
+    messages.success(request, "가입했어요. 이제 내 사주를 등록해 주세요.")
+    return redirect("web:reading_new")
 
 
 @login_required
@@ -305,11 +319,34 @@ def reading_new(request):
     if target_type not in ("SELF", "OTHER"):
         target_type = "SELF"
 
+    my_reading = (
+        SajuReading.objects.filter(user=request.user, target_type="SELF").order_by("-created_at").first()
+    )
+    ctx = {
+        "target_type": target_type,
+        "form": request.POST,
+        "years": range(timezone.localdate().year, 1899, -1),
+        "months": range(1, 13),
+        "days": range(1, 32),
+        "hours": range(24),
+        "minutes": range(60),
+        "genders": GENDER_CHOICES,
+        "relations": RELATION_CHOICES,
+        "has_my_reading": bool(my_reading),
+    }
+
     if request.method == "POST":
-        birth_date, birth_time, error = _parse_birth(request.POST)
+        fields, error = _parse_profile(request.POST, target_type)
+        birth_date, birth_time, birth_error = _parse_birth(request.POST)
+        error = error or birth_error
         if error:
             messages.error(request, error)
-            return render(request, "saju/new_mansae.html", {"target_type": target_type}, status=400)
+            return render(request, "saju/register.html", ctx, status=400)
+
+        if target_type == "OTHER":
+            # 함께 볼 사람의 계산 설정은 내 사주와 같게 적용한다 (F1)
+            fields["yajasi_split"] = bool(my_reading and my_reading.yajasi_split)
+            fields["consent_at"] = timezone.now()
 
         reading = SajuReading.objects.create(
             user=request.user,
@@ -317,11 +354,44 @@ def reading_new(request):
             calendar_type=_calendar_type(request.POST),
             birth_date_input=birth_date,
             birth_time_input=birth_time,
+            **fields,
         )
         apply_stub_analysis(reading)
+        if target_type == "SELF" and request.session.get(PENDING_CONSULT_KEY):
+            messages.success(request, "사주를 등록했어요. 적어 둔 질문으로 상담을 시작해 보세요.")
+            return redirect("web:home")
         return redirect(reverse("web:reading_detail", args=[reading.id]))
 
-    return render(request, "saju/new_mansae.html", {"target_type": target_type})
+    return render(request, "saju/register.html", ctx)
+
+
+def _parse_profile(post, target_type: str) -> tuple[dict, str | None]:
+    """등록 화면의 이름·성별·윤달·관계·계산 설정을 읽는다. 오류가 있으면 ({}, 메시지)."""
+    name = (post.get("name") or "").strip()
+    if not name:
+        return {}, "이름 또는 닉네임을 적어 주세요."
+    if len(name) > 20:
+        return {}, "이름 또는 닉네임은 20자 이내로 적어 주세요."
+    gender = (post.get("gender") or "").upper()
+    if gender not in dict(GENDER_CHOICES):
+        return {}, "성별을 골라 주세요."
+    if not post.get("unknown_birth_time") and not (post.get("birth_hour") or post.get("birth_time")):
+        return {}, "태어난 시간을 고르거나 '시간을 몰라요'를 켜 주세요."
+    fields = {
+        "name": name,
+        "gender": gender,
+        "is_leap_month": _calendar_type(post) == "LUNAR" and bool(post.get("is_leap_month")),
+    }
+    if target_type == "OTHER":
+        relation = (post.get("relation") or "").upper()
+        if relation not in dict(RELATION_CHOICES):
+            return {}, "나와의 관계를 골라 주세요."
+        if not post.get("consent"):
+            return {}, "함께 볼 사람의 출생 정보를 쓰려면 동의가 필요해요."
+        fields["relation"] = relation
+    else:
+        fields["yajasi_split"] = bool(post.get("yajasi_split"))
+    return fields, None
 
 
 @login_required
@@ -336,12 +406,27 @@ def reading_mine(request):
 @login_required
 def reading_detail(request, rid: int):
     reading = get_object_or_404(SajuReading, id=rid, user=request.user)
-    v2 = (request.GET.get("v") or "1").strip() == "2"
-    prefix = "saju/mansae_other_table" if reading.target_type == "OTHER" else "saju/mansae_self_table"
+    people = SajuReading.objects.filter(user=request.user).order_by("target_type", "-created_at")
+    ratio = reading.elements_ratio or {}
+    ten_gods = reading.ten_gods_ratio or {}
     ctx = {
         "reading": reading,
-        "elements_json": json.dumps(reading.elements_ratio or {}, ensure_ascii=False),
-        "ten_gods_json": json.dumps(reading.ten_gods_ratio or {}, ensure_ascii=False),
-        "debug": settings.DEBUG,
+        "people": people,
+        "elements": [
+            {"name": name, "hanja": hanja, "css": css, "value": ratio.get(name, 0)}
+            for name, hanja, css in ELEMENTS
+        ],
+        "ten_gods": sorted(({"name": k, "value": v} for k, v in ten_gods.items()), key=lambda g: -g["value"]),
+        "ten_gods_max": max(ten_gods.values(), default=0) or 1,
     }
-    return render(request, f"{prefix}{'2' if v2 else '1'}.html", ctx)
+    return render(request, "saju/reading_detail.html", ctx)
+
+
+# 오행: 이름, 한자, CSS 클래스 (tokens.css의 오행 5색)
+ELEMENTS = [
+    ("목", "木", "el-wood"),
+    ("화", "火", "el-fire"),
+    ("토", "土", "el-earth"),
+    ("금", "金", "el-metal"),
+    ("수", "水", "el-water"),
+]

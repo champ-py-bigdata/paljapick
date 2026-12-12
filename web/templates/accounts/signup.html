@@ -1,215 +1,64 @@
-{# web/templates/accounts/signup.html — FINAL (time input 적용, 기능 보존) #}
-{% extends "base.html" %}
-{% load static %}
+{% extends "layouts/app.html" %}
 
-{% block title %}팔자픽: 회원가입{% endblock %}
+{% block title %}회원가입 — 팔자픽{% endblock %}
+{% block main_modifier %} site-main--center{% endblock %}
 
-{% block extra_css %}
-<style>
-  .container { position: relative; }
-  .background { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
+{# 가입은 계정만 만든다. 출생 정보는 다음 화면(내 사주 등록)에서 받는다. #}
+{% block page %}
+<div class="wrap">
+<section class="auth" aria-labelledby="signup-title">
+  <div class="auth__head">
+    <span class="auth__seal" aria-hidden="true">八</span>
+    <h1 id="signup-title" class="auth__title">팔자픽 시작하기</h1>
+    <p class="auth__lead">계정을 만들고, 다음 화면에서 내 사주를 등록해요.</p>
+  </div>
 
-  .button, .ui,
-  .signup_input-name, .signup_input-email, .signup_input-password,
-  .signup_input-birthyear, .signup_input-birthmonth, .signup_input-birthday, .signup_input-birthtime { position:absolute; }
+  <ol class="steps" aria-label="가입 단계">
+    <li class="steps__item steps__item--current" aria-current="step"><span class="steps__num">1</span>계정 만들기</li>
+    <li class="steps__item"><span class="steps__num">2</span>내 사주 등록</li>
+  </ol>
 
-  /* 접근성 라벨 숨김 */
-  .sr-only{
-    position:absolute !important; width:1px; height:1px; margin:-1px; padding:0;
-    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
-  }
+  {% include "partials/messages.html" %}
 
-  /* 로그인 하러가기 CTA (말풍선+화살표) — 폼 submit 역할 */
-  .signup-login-cta{
-    position:absolute;
-    top: 70vh;
-    right: 14vw;
-    display:flex; align-items:center;
-    z-index:4; background:none; border:none; padding:0; cursor:pointer;
-  }
-  .signup-login-cta .bubble{ height:160px; display:block; }
-  .signup-login-cta .arrow{
-    height:120px; display:block;
-    filter:drop-shadow(0 2px 3px rgba(0,0,0,.18));
-    margin-left:-6px; /* 버블 쪽으로 살짝 붙임 */
-  }
-  .signup-login-cta:hover .arrow{ transform: translateX(2px); }
+  <div class="card">
+    <form method="post" action="{% url 'web:signup' %}" novalidate>
+      {% csrf_token %}
 
-  /* 동그라미 마킹(보여줄 때만) */
-  .circle-mark{ position:absolute; pointer-events:none; z-index:3; display:none; }
-  .circle-mark.on{ display:block; }
+      <div class="field">
+        <label for="id_username">아이디</label>
+        <input id="id_username" class="input" name="username" type="text" maxlength="150"
+               value="{{ request.POST.username|default:'' }}"
+               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </div>
 
-  /* 실패/안내 메시지 박스 (있을 때만 노출) */
-  .signup-messages{ position:absolute; top:46vh; left:52vw; transform:translate(-50%,-50%); z-index:5; }
-  .signup-messages .messages{ list-style:none; margin:0; padding:0; }
-  .signup-messages .messages li{
-    background:rgba(0,0,0,.65); color:#fff;
-    padding:.6rem .9rem; border-radius:10px;
-    box-shadow:0 2px 6px rgba(0,0,0,.25);
-    font-size:1rem; line-height:1.3;
-    white-space:nowrap;
-  }
-</style>
-{% endblock %}
+      <div class="field">
+        <label for="id_email">이메일 <span class="field__optional">선택</span></label>
+        <input id="id_email" class="input" name="email" type="email"
+               value="{{ request.POST.email|default:'' }}" autocomplete="email"
+               aria-describedby="email-help">
+        <p id="email-help" class="field__help">상담 요약을 메일로 받을 때만 써요.</p>
+      </div>
 
-{% block content %}
-<div class="container">
-  <!-- 배경 -->
-  <img class="background" src="{% static 'img/background_half.png' %}" alt="배경">
+      <div class="field">
+        <label for="id_password">비밀번호</label>
+        <input id="id_password" class="input" name="password" type="password"
+               autocomplete="new-password" required aria-describedby="password-help">
+        <p id="password-help" class="field__help">8자 이상, 아이디와 비슷하거나 흔한 비밀번호는 쓸 수 없어요.</p>
+      </div>
 
-  <!-- 로고 -->
-  <a href="{% url 'web:home' %}">
-    <img class="button logo" src="{% static 'img/paljapick_Logo.png' %}" alt="로고">
-  </a>
+      <div class="field">
+        <label for="id_password2">비밀번호 확인</label>
+        <input id="id_password2" class="input" name="password2" type="password"
+               autocomplete="new-password" required>
+      </div>
 
-  <!-- 라벨/장식 -->
-  <img class="ui signup_signup"        src="{% static 'img/signup.png' %}"               alt="회원가입">
-  <img class="ui signup_saju-info"     src="{% static 'img/signup_saju-info.png' %}"     alt="사주 정보">
-  <img class="ui signup_name"          src="{% static 'img/signup_name.png' %}"          alt="이름">
-  <img class="ui signup_email"         src="{% static 'img/email.png' %}"                alt="이메일">
-  <img class="ui signup_password"      src="{% static 'img/password.png' %}"             alt="비밀번호">
-  <img class="ui signup_login-info"    src="{% static 'img/signup_login-info.png' %}"    alt="로그인 정보">
-  <img class="ui signup_birthyear"     src="{% static 'img/signup_birthyear.png' %}"     alt="출생년도">
-  <img class="ui signup_birthmonth"    src="{% static 'img/signup_birthmonth.png' %}"    alt="출생월">
-  <img class="ui signup_birthday"      src="{% static 'img/signup_birthday.png' %}"      alt="출생일">
-  <img class="ui signup_birthtime"     src="{% static 'img/signup_birthtime.png' %}"     alt="출생시">
+      <button class="btn btn--primary btn--block" type="submit">계정 만들기</button>
+    </form>
+  </div>
 
-  <!-- 실패/안내 메시지: 실패 시 한 번만 출력 -->
-  {% if messages %}
-    <div class="signup-messages">
-      <ul class="messages">
-        {% for m in messages %}
-          <li>{{ m }}</li>
-        {% endfor %}
-      </ul>
-    </div>
-  {% endif %}
-
-  <!-- 성별 버튼(이미지) & 동그라미 -->
-  <img id="btn-gender-m" class="button signup_gender-m" src="{% static 'img/signup_gender-m.png' %}" draggable="false" alt="남성">
-  <img id="btn-gender-f" class="button signup_gender-f" src="{% static 'img/signup_gender-f.png' %}" draggable="false" alt="여성">
-  <img id="mark-gender-m" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55vh; left:31vw; width:4.5vw;" alt="">
-  <img id="mark-gender-f" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:55.2vh; left:36vw; width:4.5vw;" alt="">
-
-  <!-- 양/음력 버튼(이미지) & 동그라미 -->
-  <img id="btn-solar" class="button signup_solarcalendar" src="{% static 'img/signup_solarcalendar.png' %}" draggable="false" alt="양력">
-  <img id="btn-lunar" class="button signup_lunarcalendar" src="{% static 'img/signup_lunarcalendar.png' %}" draggable="false" alt="음력">
-  <img id="mark-solar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:9.5vw; width:4.5vw;" alt="">
-  <img id="mark-lunar" class="ui circle-mark" src="{% static 'img/signup_circle-mark.png' %}" style="top:65vh; left:15vw; width:4.5vw;" alt="">
-
-  <!-- 폼 -->
-  <form id="signupForm" action="{% url 'web:signup' %}" method="post" autocomplete="on">
-    {% csrf_token %}
-
-    <label class="sr-only" for="id_username">아이디</label>
-    <input id="id_username" name="username" class="signup_input-name"
-           type="text" placeholder="아이디" required autocomplete="username">
-
-    <label class="sr-only" for="id_email">이메일</label>
-    <input id="id_email" name="email" class="signup_input-email"
-           type="email" placeholder="example@mail.com" autocomplete="email">
-
-    <label class="sr-only" for="id_password">비밀번호</label>
-    <input id="id_password" name="password" class="signup_input-password"
-           type="password" placeholder="비밀번호" required autocomplete="new-password">
-
-    <!-- UserCreationForm 호환용 히든 -->
-    <input type="hidden" id="id_password1" name="password1">
-    <input type="hidden" id="id_password2" name="password2">
-
-    <!-- 성별/달력 히든 -->
-    <input type="hidden" id="id_gender" name="gender" value="">
-    <input type="hidden" id="id_calendar_type" name="calendar_type" value="">
-
-    <label class="sr-only" for="s_birthyear">출생년도</label>
-    <input id="s_birthyear" name="birth_year" class="signup_input-birthyear"
-           type="number" placeholder="YYYY" min="1900" max="2099">
-    <label class="sr-only" for="s_birthmonth">출생월</label>
-    <input id="s_birthmonth" name="birth_month" class="signup_input-birthmonth"
-           type="number" placeholder="MM" min="1" max="12">
-    <label class="sr-only" for="s_birthday">출생일</label>
-    <input id="s_birthday" name="birth_day" class="signup_input-birthday"
-           type="number" placeholder="DD" min="1" max="31">
-
-    <label class="sr-only" for="s_birthtime">출생시각</label>
-    <!-- 🔹 여기만 변경: text → time -->
-    <input id="s_birthtime" name="birth_time" class="signup_input-birthtime"
-           type="time" step="60">
-
-    <input type="checkbox" id="id_unknown_birth_time" name="unknown_birth_time" class="unknown-btn" aria-label="출생시각 모름">
-    <label for="id_unknown_birth_time" class="unknown_birthtime">
-      <img src="{% static 'img/unknown_birthtime.png' %}" alt="출생시각 모름">
-    </label>
-
-    <input type="hidden" id="id_birth_date_input" name="birth_date_input" value="">
-    <input type="hidden" id="id_birth_time_input" name="birth_time_input" value="">
-    <!-- 성공 후 이동을 위해 next 전달 (뷰에서 처리 필요) -->
-    <input type="hidden" name="next" value="{% url 'web:login' %}">
-  </form>
-
-  <!-- 로그인 하러가기 CTA (폼 submit 역할) -->
-  <button id="signupSubmitCTA" class="signup-login-cta" type="button" aria-label="회원가입 후 로그인으로 이동">
-    <img class="bubble" src="{% static 'img/login_bubble_trim.png' %}" alt="로그인">
-    <img class="arrow"  src="{% static 'img/arrow_trim.png' %}" alt="">
-  </button>
+  <p class="auth__foot">
+    이미 계정이 있나요? <a href="{% url 'web:login' %}">로그인</a>
+  </p>
+</section>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-(function(){
-  const $ = (id)=>document.getElementById(id);
-
-  /* ===== 동그라미 마킹 & 히든값 세팅 ===== */
-  const btnGM=$('btn-gender-m'), btnGF=$('btn-gender-f');
-  const mkGM=$('mark-gender-m'), mkGF=$('mark-gender-f');
-  const hidGender=$('id_gender');
-  btnGM?.addEventListener('click', ()=>{ mkGM.classList.add('on'); mkGF.classList.remove('on'); hidGender.value='M'; });
-  btnGF?.addEventListener('click', ()=>{ mkGF.classList.add('on'); mkGM.classList.remove('on'); hidGender.value='F'; });
-
-  const btnSol=$('btn-solar'), btnLun=$('btn-lunar');
-  const mkSol=$('mark-solar'), mkLun=$('mark-lunar');
-  const hidCal=$('id_calendar_type');
-  btnSol?.addEventListener('click', ()=>{ mkSol.classList.add('on'); mkLun.classList.remove('on'); hidCal.value='SOLAR'; });
-  btnLun?.addEventListener('click', ()=>{ mkLun.classList.add('on'); mkSol.classList.remove('on'); hidCal.value='LUNAR'; });
-
-  /* ===== 생년월일/시간 히든값 동기화 ===== */
-  const y=$('s_birthyear'), m=$('s_birthmonth'), d=$('s_birthday'), t=$('s_birthtime');
-  const unk=$('id_unknown_birth_time');
-  const birthDateIn=$('id_birth_date_input'), birthTimeIn=$('id_birth_time_input');
-
-  function syncDate(){
-    const yy=(y?.value||'').padStart(4,'0'),
-          mm=(m?.value||'').padStart(2,'0'),
-          dd=(d?.value||'').padStart(2,'0');
-    birthDateIn.value = (y?.value && m?.value && d?.value) ? `${yy}-${mm}-${dd}` : '';
-  }
-  function syncTime(){
-    const v = t?.value || '';
-    birthTimeIn.value = unk?.checked ? '' : v;
-    if(unk?.checked){
-      t?.setAttribute('disabled','disabled');
-      t?.classList.add('is-disabled');
-    }else{
-      t?.removeAttribute('disabled');
-      t?.classList.remove('is-disabled');
-    }
-  }
-
-  ['input','change'].forEach(ev=>{
-    y?.addEventListener(ev,syncDate); m?.addEventListener(ev,syncDate); d?.addEventListener(ev,syncDate);
-    t?.addEventListener(ev,syncTime); unk?.addEventListener(ev,syncTime);
-  });
-  syncDate(); syncTime();
-
-  /* ===== CTA 클릭 → 비번 복제하고 submit ===== */
-  const form=$('signupForm');
-  $('signupSubmitCTA')?.addEventListener('click', ()=>{
-    const pw=$('id_password')?.value || '';
-    $('id_password1').value=pw;
-    $('id_password2').value=pw;   // (뷰가 password2를 요구하는 경우 대비)
-    form.submit();
-  });
-})();
-</script>
 {% endblock %}
