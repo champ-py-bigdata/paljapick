@@ -30,7 +30,7 @@ def test_signup_creates_user_and_reading(client):
     assert resp.status_code == 302  # 예전 가입 폼처럼 생년월일을 같이 보내면 사주도 만든다
     reading = SajuReading.objects.get(user__username="newbie")
     assert str(reading.birth_date_input) == "1995-03-01"
-    assert reading.model_version == "stub"
+    assert reading.model_version.startswith("engine-")  # 사주 엔진으로 계산
 
 
 def test_login_ignores_external_next(client, user):

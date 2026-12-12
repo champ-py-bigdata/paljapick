@@ -77,13 +77,15 @@ def test_guardrail_answer_has_hotlines(user, reading):
 def test_saju_analyst_reads_reading_and_caveats(user, reading):
     out = run_consult(_state(user, reading, "올해 운은?"))
     assert out["saju"].reading_id == reading.id
-    assert out["caveats"] == ["시주 미상"]  # fixture에는 태어난 시간이 없다
+    assert "시주 미상" in out["caveats"]  # fixture에는 태어난 시간이 없다
+    assert out["luck"].seun and out["saju"].is_stub is False
     assert out["saju"].config_line == "30분 보정 · 자시부터 다음 날"
     assert out["answer"]  # CONSULT_MOCK 고정 답변
 
 
 def test_birth_time_removes_caveat(user, reading):
     reading.birth_time_input = time(9, 30)
+    reading.gender = "F"
     reading.save()
     assert run_consult(_state(user, reading, "올해 운은?"))["caveats"] == []
 

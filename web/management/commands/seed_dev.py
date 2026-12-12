@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from core.models import Category, ConversationMessage, ConversationSession, SajuReading
-from web.utils import apply_stub_analysis
+from core.saju import apply_analysis
 
 DEV_USERNAME = "devuser"
 DEV_PASSWORD = "dev-only-Paljapick-2026"  # noqa: S105 — 로컬 개발 DB 전용
@@ -38,7 +38,7 @@ class Command(BaseCommand):
                 birth_date_input=date(1998, 4, 17),
                 birth_time_input=time(9, 30),
             )
-            apply_stub_analysis(reading)
+            apply_analysis(reading)
             session = ConversationSession.objects.create(
                 id=str(uuid.uuid4()), user=user, category=Category.objects.get(key="CAREER"), reading=reading
             )

@@ -1,5 +1,7 @@
 """F1 사주 등록·F2 명식표 화면 (2026-12-12 새 레이아웃)."""
 
+from datetime import date
+
 import pytest
 from django.contrib.auth import get_user_model
 
@@ -15,7 +17,7 @@ SELF_FORM = {
     "calendar_type": "LUNAR",
     "is_leap_month": "1",
     "birth_year": "1998",
-    "birth_month": "4",
+    "birth_month": "5",
     "birth_day": "17",
     "birth_hour": "9",
     "birth_minute": "30",
@@ -48,7 +50,7 @@ def test_register_self_saves_profile_fields(auth_client, user):
         True,
         True,
     )
-    assert str(r.birth_date_input) == "1998-04-17" and r.birth_time_input.strftime("%H:%M") == "09:30"
+    assert str(r.birth_date_input) == "1998-05-17" and r.birth_time_input.strftime("%H:%M") == "09:30"
     assert r.consent_at is None
 
 
@@ -113,10 +115,32 @@ def test_register_screens_render(auth_client):
     assert 'name="consent"' in other and 'name="relation"' in other
 
 
-def test_reading_detail_shows_profile_and_stub_notice(auth_client, user):
+def test_reading_detail_shows_engine_chart(auth_client, user):
     auth_client.post("/reading/new", SELF_FORM)
     r = SajuReading.objects.get(user=user)
+    assert r.model_version.startswith("engine-") and not r.is_stub
     html = auth_client.get(f"/reading/{r.id}").content.decode()
-    assert "수연" in html and "1998년 4월 17일" in html and "윤달" in html
-    assert "예시 결과" in html and "야자시/조자시 적용" in html
+    assert "수연" in html and "1998년 5월 17일" in html and "윤달" in html
+    assert "예시 결과" not in html and "야자시/조자시 적용" in html
     assert html.count('class="meter ') >= 5  # 오행 5줄
+    # 음력 1998년 윤5월 17일 = 양력 1998-07-10, 09:30 → 戊寅년 己未월 戊午일 丁巳시
+    for char in ["戊", "寅", "己", "未", "午", "丁", "巳"]:
+        assert f'class="chart__char">{char}<' in html
+    assert "대운" in html and "luck__item" in html and "strength__badge" in html
+
+
+def test_register_rejects_nonexistent_lunar_date(auth_client, user):
+    resp = auth_client.post("/reading/new", {**SELF_FORM, "birth_month": "4"})  # 1998년에 윤4월은 없다
+    assert resp.status_code == 400
+    assert "없는 음력 날짜" in resp.content.decode()
+    assert not SajuReading.objects.filter(user=user).exists()
+
+
+def test_stub_reading_is_recomputed_on_view(auth_client, user):
+    r = SajuReading.objects.create(
+        user=user, calendar_type="SOLAR", birth_date_input=date(2000, 1, 1), model_version="stub"
+    )
+    auth_client.get(f"/reading/{r.id}")
+    r.refresh_from_db()
+    assert r.model_version.startswith("engine-")
+    assert r.raw_result["day"]["text"] == "戊午"

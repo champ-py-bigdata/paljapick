@@ -1,0 +1,1410 @@
+{
+  "about": "사주 엔진 골든셋. saju_engine/golden.py 설명 참고. verified=false는 엔진 결과를 적어 둔 회귀 기준이다.",
+  "settings": "포스텔러: 서울, 조후·궁성/합 보정 끔, 시태양시 끔, 야자시/조자시는 yajasi_split 사례만 켬",
+  "cases": [
+    {
+      "id": "ipchun-2024-before",
+      "tags": "입춘 경계",
+      "input": {
+        "date": "2024-02-04",
+        "time": "16:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "癸卯",
+        "month": "乙丑",
+        "day": "戊戌",
+        "hour": "庚申"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-2024-after",
+      "tags": "입춘 경계",
+      "input": {
+        "date": "2024-02-04",
+        "time": "18:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "甲辰",
+        "month": "丙寅",
+        "day": "戊戌",
+        "hour": "辛酉"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-1990-before",
+      "tags": "입춘 경계",
+      "input": {
+        "date": "1990-02-04",
+        "time": "10:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己巳",
+        "month": "丁丑",
+        "day": "庚子",
+        "hour": "辛巳"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-1990-after",
+      "tags": "입춘 경계",
+      "input": {
+        "date": "1990-02-04",
+        "time": "12:15",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚午",
+        "month": "戊寅",
+        "day": "庚子",
+        "hour": "壬午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-2025-before",
+      "tags": "입춘 경계",
+      "input": {
+        "date": "2025-02-03",
+        "time": "22:15",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "甲辰",
+        "month": "丁丑",
+        "day": "癸卯",
+        "hour": "癸亥"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-2025-after-jasi",
+      "tags": "입춘 경계·자시",
+      "input": {
+        "date": "2025-02-04",
+        "time": "00:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙巳",
+        "month": "戊寅",
+        "day": "甲辰",
+        "hour": "甲子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-1903-before",
+      "tags": "입춘 경계·1900년대 초",
+      "input": {
+        "date": "1903-02-05",
+        "time": "07:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "壬寅",
+        "month": "癸丑",
+        "day": "甲子",
+        "hour": "戊辰"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipchun-1903-after",
+      "tags": "입춘 경계·1900년대 초",
+      "input": {
+        "date": "1903-02-05",
+        "time": "09:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "癸卯",
+        "month": "甲寅",
+        "day": "甲子",
+        "hour": "己巳"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipha-1988-before",
+      "tags": "절입 경계",
+      "input": {
+        "date": "1988-05-05",
+        "time": "15:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "戊辰",
+        "month": "丙辰",
+        "day": "庚申",
+        "hour": "癸未"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "ipha-1988-after",
+      "tags": "절입 경계",
+      "input": {
+        "date": "1988-05-05",
+        "time": "17:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "戊辰",
+        "month": "丁巳",
+        "day": "庚申",
+        "hour": "甲申"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "mangjong-1960-before",
+      "tags": "절입 경계·서머타임·UTC+8:30",
+      "input": {
+        "date": "1960-06-06",
+        "time": "01:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚子",
+        "month": "辛巳",
+        "day": "乙丑",
+        "hour": "丙子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "mangjong-1960-after",
+      "tags": "절입 경계·서머타임·UTC+8:30",
+      "input": {
+        "date": "1960-06-06",
+        "time": "03:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚子",
+        "month": "壬午",
+        "day": "乙丑",
+        "hour": "丁丑"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "baengno-1956-before",
+      "tags": "절입 경계·서머타임·자시",
+      "input": {
+        "date": "1956-09-08",
+        "time": "00:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丙申",
+        "month": "丙申",
+        "day": "戊寅",
+        "hour": "壬子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "baengno-1956-after",
+      "tags": "절입 경계·서머타임",
+      "input": {
+        "date": "1956-09-08",
+        "time": "02:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丙申",
+        "month": "丁酉",
+        "day": "戊寅",
+        "hour": "癸丑"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "daeseol-2001-before",
+      "tags": "절입 경계",
+      "input": {
+        "date": "2001-12-07",
+        "time": "09:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛巳",
+        "month": "己亥",
+        "day": "甲辰",
+        "hour": "戊辰"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "daeseol-2001-after",
+      "tags": "절입 경계",
+      "input": {
+        "date": "2001-12-07",
+        "time": "11:40",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛巳",
+        "month": "庚子",
+        "day": "甲辰",
+        "hour": "庚午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "sohan-2070-before",
+      "tags": "절입 경계·2050년 이후",
+      "input": {
+        "date": "2070-01-05",
+        "time": "08:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己丑",
+        "month": "丙子",
+        "day": "庚午",
+        "hour": "庚辰"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "sohan-2070-after",
+      "tags": "절입 경계·2050년 이후",
+      "input": {
+        "date": "2070-01-05",
+        "time": "10:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己丑",
+        "month": "丁丑",
+        "day": "庚午",
+        "hour": "辛巳"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "soseo-1949-before",
+      "tags": "절입 경계·서머타임",
+      "input": {
+        "date": "1949-07-07",
+        "time": "20:40",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己丑",
+        "month": "庚午",
+        "day": "戊戌",
+        "hour": "壬戌"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "soseo-1949-after",
+      "tags": "절입 경계·서머타임",
+      "input": {
+        "date": "1949-07-07",
+        "time": "22:40",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己丑",
+        "month": "辛未",
+        "day": "戊戌",
+        "hour": "癸亥"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "jasi-1995-2340",
+      "tags": "자시",
+      "input": {
+        "date": "1995-03-15",
+        "time": "23:40",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "己卯",
+        "day": "丙午",
+        "hour": "戊子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "jasi-1995-0020",
+      "tags": "자시",
+      "input": {
+        "date": "1995-03-16",
+        "time": "00:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "己卯",
+        "day": "丙午",
+        "hour": "戊子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "jasi-2010-0110",
+      "tags": "자시",
+      "input": {
+        "date": "2010-10-10",
+        "time": "01:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚寅",
+        "month": "丙戌",
+        "day": "癸巳",
+        "hour": "壬子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "jasi-1972-2350",
+      "tags": "자시",
+      "input": {
+        "date": "1972-08-20",
+        "time": "23:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "壬子",
+        "month": "戊申",
+        "day": "甲申",
+        "hour": "甲子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "jasi-1982-0045",
+      "tags": "자시",
+      "input": {
+        "date": "1982-01-01",
+        "time": "00:45",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛酉",
+        "month": "庚子",
+        "day": "甲申",
+        "hour": "甲子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "leap-1995-8",
+      "tags": "윤달",
+      "input": {
+        "date": "1995-08-15",
+        "time": "14:00",
+        "calendar": "LUNAR",
+        "leap": true,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "丙戌",
+        "day": "癸酉",
+        "hour": "己未"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "leap-2020-4",
+      "tags": "윤달",
+      "input": {
+        "date": "2020-04-10",
+        "time": "09:00",
+        "calendar": "LUNAR",
+        "leap": true,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚子",
+        "month": "辛巳",
+        "day": "乙亥",
+        "hour": "庚辰"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "leap-2023-2",
+      "tags": "윤달",
+      "input": {
+        "date": "2023-02-20",
+        "time": "18:00",
+        "calendar": "LUNAR",
+        "leap": true,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "癸卯",
+        "month": "丙辰",
+        "day": "戊戌",
+        "hour": "辛酉"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "leap-1984-10",
+      "tags": "윤달",
+      "input": {
+        "date": "1984-10-05",
+        "time": "06:00",
+        "calendar": "LUNAR",
+        "leap": true,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "甲子",
+        "month": "乙亥",
+        "day": "乙丑",
+        "hour": "己卯"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "lunar-1990-3",
+      "tags": "음력",
+      "input": {
+        "date": "1990-03-03",
+        "time": "12:00",
+        "calendar": "LUNAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚午",
+        "month": "己卯",
+        "day": "癸巳",
+        "hour": "戊午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "kst830-1910",
+      "tags": "UTC+8:30·1900년대 초",
+      "input": {
+        "date": "1910-03-06",
+        "time": "18:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚戌",
+        "month": "戊寅",
+        "day": "庚午",
+        "hour": "乙酉"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "kst830-1955",
+      "tags": "UTC+8:30",
+      "input": {
+        "date": "1955-04-10",
+        "time": "08:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙未",
+        "month": "庚辰",
+        "day": "辛丑",
+        "hour": "壬辰"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "kst830-1958",
+      "tags": "UTC+8:30",
+      "input": {
+        "date": "1958-01-10",
+        "time": "15:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丁酉",
+        "month": "癸丑",
+        "day": "丁亥",
+        "hour": "戊申"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "kst830-1961",
+      "tags": "UTC+8:30",
+      "input": {
+        "date": "1961-07-01",
+        "time": "12:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛丑",
+        "month": "甲午",
+        "day": "乙未",
+        "hour": "壬午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dst-1948",
+      "tags": "서머타임",
+      "input": {
+        "date": "1948-07-01",
+        "time": "13:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "戊子",
+        "month": "戊午",
+        "day": "丁亥",
+        "hour": "丙午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dst-1951",
+      "tags": "서머타임",
+      "input": {
+        "date": "1951-06-01",
+        "time": "07:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛卯",
+        "month": "癸巳",
+        "day": "壬申",
+        "hour": "癸卯"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dst-1957",
+      "tags": "서머타임·UTC+8:30",
+      "input": {
+        "date": "1957-08-15",
+        "time": "20:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丁酉",
+        "month": "戊申",
+        "day": "己未",
+        "hour": "甲戌"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dst-1987",
+      "tags": "서머타임",
+      "input": {
+        "date": "1987-06-20",
+        "time": "14:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丁卯",
+        "month": "丙午",
+        "day": "庚子",
+        "hour": "壬午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "dst-1988",
+      "tags": "서머타임",
+      "input": {
+        "date": "1988-09-01",
+        "time": "03:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "戊辰",
+        "month": "庚申",
+        "day": "己未",
+        "hour": "乙丑"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "notime-1979",
+      "tags": "시간 모름·절입일",
+      "input": {
+        "date": "1979-04-05",
+        "time": null,
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己未",
+        "month": "丁卯",
+        "day": "壬寅",
+        "hour": null
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "notime-2000",
+      "tags": "시간 모름",
+      "input": {
+        "date": "2000-07-15",
+        "time": null,
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "庚辰",
+        "month": "癸未",
+        "day": "甲戌",
+        "hour": null
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "notime-1965",
+      "tags": "시간 모름",
+      "input": {
+        "date": "1965-11-30",
+        "time": null,
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙巳",
+        "month": "丁亥",
+        "day": "戊子",
+        "hour": null
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "early-1901",
+      "tags": "1900년대 초",
+      "input": {
+        "date": "1901-06-15",
+        "time": "10:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "辛丑",
+        "month": "甲午",
+        "day": "甲子",
+        "hour": "己巳"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "early-1905-lmt",
+      "tags": "1900년대 초·지방평균시",
+      "input": {
+        "date": "1905-09-01",
+        "time": "16:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙巳",
+        "month": "甲申",
+        "day": "癸卯",
+        "hour": "庚申"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "late-2055",
+      "tags": "2050년 이후",
+      "input": {
+        "date": "2055-03-21",
+        "time": "11:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "己卯",
+        "day": "丙寅",
+        "hour": "癸巳"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "late-2099",
+      "tags": "2050년 이후",
+      "input": {
+        "date": "2099-12-31",
+        "time": "20:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己未",
+        "month": "丙子",
+        "day": "壬寅",
+        "hour": "庚戌"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "late-2077",
+      "tags": "2050년 이후",
+      "input": {
+        "date": "2077-07-07",
+        "time": "07:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "丁酉",
+        "month": "丁未",
+        "day": "庚戌",
+        "hour": "己卯"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "plain-1970",
+      "tags": "일반",
+      "input": {
+        "date": "1970-01-01",
+        "time": "13:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己酉",
+        "month": "丙子",
+        "day": "辛巳",
+        "hour": "甲午"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "plain-1999",
+      "tags": "일반",
+      "input": {
+        "date": "1999-12-31",
+        "time": "22:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "己卯",
+        "month": "丙子",
+        "day": "丁巳",
+        "hour": "辛亥"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "plain-2012-0229",
+      "tags": "일반·윤년",
+      "input": {
+        "date": "2012-02-29",
+        "time": "05:00",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "jasi_23"
+      },
+      "expected": {
+        "year": "壬辰",
+        "month": "壬寅",
+        "day": "庚申",
+        "hour": "戊寅"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "yajasi-1995-2340",
+      "tags": "야자시",
+      "input": {
+        "date": "1995-03-15",
+        "time": "23:40",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "yajasi_split"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "己卯",
+        "day": "乙巳",
+        "hour": "戊子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "yajasi-1995-0020",
+      "tags": "야자시",
+      "input": {
+        "date": "1995-03-16",
+        "time": "00:20",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "yajasi_split"
+      },
+      "expected": {
+        "year": "乙亥",
+        "month": "己卯",
+        "day": "乙巳",
+        "hour": "戊子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "yajasi-1972-2350",
+      "tags": "야자시",
+      "input": {
+        "date": "1972-08-20",
+        "time": "23:50",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "F"
+      },
+      "config": {
+        "day_boundary": "yajasi_split"
+      },
+      "expected": {
+        "year": "壬子",
+        "month": "戊申",
+        "day": "癸未",
+        "hour": "甲子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    },
+    {
+      "id": "yajasi-2003-0010",
+      "tags": "야자시",
+      "input": {
+        "date": "2003-05-05",
+        "time": "00:10",
+        "calendar": "SOLAR",
+        "leap": false,
+        "gender": "M"
+      },
+      "config": {
+        "day_boundary": "yajasi_split"
+      },
+      "expected": {
+        "year": "癸未",
+        "month": "丙辰",
+        "day": "丁丑",
+        "hour": "壬子"
+      },
+      "check": {
+        "site": "포스텔러 만세력",
+        "verified": false,
+        "checked_on": null,
+        "note": ""
+      }
+    }
+  ]
+}
