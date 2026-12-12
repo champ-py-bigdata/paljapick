@@ -88,12 +88,25 @@
   /* ── 모양 ───────────────────────────────────────────── */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 16px;               /* 패널 기본 모서리 (정렬 규칙: 16px) */
   --radius-full: 999px;
+  --radius-seal: 5px;              /* 도장 모양 */
 
   --shadow-sm: 0 1px 2px rgb(36 33 29 / 0.06);
   --shadow-md: 0 4px 16px rgb(36 33 29 / 0.08);
   --shadow-lg: 0 12px 40px rgb(36 33 29 / 0.08);
+  --shadow-lift: 0 6px 20px rgb(36 33 29 / 0.09);   /* 고를 수 있는 카드에 마우스를 올렸을 때 */
+
+  /* ── 질감 ───────────────────────────────────────────── */
+  /* 한지 결: 아주 옅은 섬유 노이즈. 배경색 위에 겹쳐 쓴다. 없애려면 none으로 바꾼다. */
+  --texture-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* ── 움직임 ─────────────────────────────────────────── */
+  /* prefers-reduced-motion이면 app.css에서 모두 끈다 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 0.15s;
+  --duration-base: 0.3s;
+  --duration-slow: 0.6s;
 
   /* ── 레이아웃 ───────────────────────────────────────── */
   --layout-max: 1120px;

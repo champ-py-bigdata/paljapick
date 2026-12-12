@@ -34,10 +34,29 @@ CATEGORY_QUESTIONS = {
 }
 
 
+# 홈 주제 카드의 도장 글자. 주제를 한 글자 한자로 줄여 명조로 찍는다. (장식이라 화면 낭독기에서는 숨긴다)
+CATEGORY_GLYPHS = {
+    "LOVE": "緣",  # 인연 연
+    "MONEY": "財",  # 재물 재
+    "CAREER": "業",  # 일 업
+    "HEALTH": "康",  # 편안할 강
+    "SELF": "我",  # 나 아
+    "MIND": "心",  # 마음 심
+    "FUTURE": "運",  # 운 운
+    "DECIDE": "擇",  # 가릴 택
+    "READING": "命",  # 목숨 명
+}
+
+
 def home_topics() -> list[dict]:
-    """홈 주제 카드: 슬러그(URL), 라벨, 질문."""
+    """홈 주제 카드: 슬러그(URL), 라벨, 질문, 도장 글자."""
     return [
-        {"slug": key.lower(), "label": label, "question": CATEGORY_QUESTIONS[key]}
+        {
+            "slug": key.lower(),
+            "label": label,
+            "question": CATEGORY_QUESTIONS[key],
+            "glyph": CATEGORY_GLYPHS[key],
+        }
         for key, label, *_ in CATEGORIES
     ]
 

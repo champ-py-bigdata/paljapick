@@ -59,3 +59,24 @@ def test_every_category_has_a_question():
     from core.categories import CATEGORIES, CATEGORY_QUESTIONS
 
     assert {key for key, *_ in CATEGORIES} == set(CATEGORY_QUESTIONS)
+
+
+def test_every_category_has_a_seal_glyph(client):
+    from core.categories import CATEGORIES, CATEGORY_GLYPHS
+
+    assert {key for key, *_ in CATEGORIES} == set(CATEGORY_GLYPHS)
+    html = client.get("/").content.decode()
+    assert html.count("topic-option__seal") == 9
+
+
+def test_login_uses_new_layout_with_labeled_fields(client):
+    html = client.get("/login").content.decode()
+    assert "css/app.css" in html
+    assert '<label for="id_username">' in html and '<label for="id_password">' in html
+    assert "img/login.png" not in html
+
+
+def test_login_failure_message_is_shown(client, make_user):
+    make_user("carol")
+    resp = client.post("/login", {"username": "carol", "password": "wrong"})
+    assert "아이디 또는 비밀번호가 올바르지 않습니다." in resp.content.decode()
