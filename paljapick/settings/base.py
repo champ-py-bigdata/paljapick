@@ -129,9 +129,23 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@localhost")
 
-# ── LLM ──────────────────────────────────────────────────────────────
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")  # 주 모델 (Counselor)
-OPENAI_SMALL_MODEL = os.getenv("OPENAI_SMALL_MODEL", "gpt-4o-mini")  # 소형 모델 (Router·Smalltalk)
+# ── LLM (llm/gateway.py, agents.md 7장) ─────────────────────────────
+# 모델은 "공급자:모델" 문자열 (LangChain init_chat_model). 공급자를 바꾸려면 이 값과 해당 langchain-* 패키지만 바꾼다.
+# 예전 변수 OPENAI_MODEL·OPENAI_SMALL_MODEL도 계속 읽는다 (공급자 openai로 본다).
+LLM_MAIN_MODEL = (
+    os.getenv("LLM_MAIN_MODEL") or f"openai:{os.getenv('OPENAI_MODEL') or 'gpt-4o-mini'}"
+)  # Counselor
+LLM_SMALL_MODEL = (
+    os.getenv("LLM_SMALL_MODEL") or f"openai:{os.getenv('OPENAI_SMALL_MODEL') or 'gpt-4o-mini'}"
+)  # Router·Smalltalk
+# 주·소형 모델이 일시 오류로 계속 실패할 때 한 번 넘겨 보는 모델. 비우면 대체 모델 없음.
+LLM_FALLBACK_MODEL = os.getenv("LLM_FALLBACK_MODEL", "openai:gpt-4.1-mini")
+LLM_RETRIES = int(os.getenv("LLM_RETRIES", "2"))  # 일시 오류(429·5xx·연결) 재시도 횟수
+LLM_RETRY_WAIT = float(os.getenv("LLM_RETRY_WAIT", "0.5"))  # 첫 재시도 대기(초), 이후 지수 증가 (최대 4초)
+LLM_TIMEOUT_MAIN = float(os.getenv("LLM_TIMEOUT_MAIN", "20"))
+LLM_TIMEOUT_SMALL = float(os.getenv("LLM_TIMEOUT_SMALL", "10"))
+LLM_MAX_CALLS_PER_MESSAGE = int(os.getenv("LLM_MAX_CALLS_PER_MESSAGE", "4"))  # 재작성 포함
+LLM_DEADLINE_SECONDS = float(os.getenv("LLM_DEADLINE_SECONDS", "20"))  # 메시지 하나의 하드 상한
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
 # 사용자별 하루 메시지 상한 (platform.md 4장)
 DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "50"))

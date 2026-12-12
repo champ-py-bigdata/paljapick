@@ -6,8 +6,8 @@ from datetime import date, time
 import pytest
 
 from agents.graph import initial_state, run_consult
-from agents.nodes import counselor as counselor_mod
 from agents.nodes.counselor import (
+    FALLBACK_REPLY,
     SUGGESTION_MARKER,
     build_messages,
     counselor,
@@ -18,8 +18,10 @@ from agents.nodes.retriever import retriever
 from agents.prompts import load_prompt
 from agents.state import Evidence, RouteDecision, SajuFacts, Verdict
 from core.categories import CATEGORY_KEYS
+from llm.gateway import override_models
 from rag.embeddings import HashingEmbedder
 from rag.ingest import build_index
+from tests.fakes import FakeChat, server_error
 
 
 def _state(**kw):
@@ -94,27 +96,29 @@ def test_drop_bad_citations():
     assert drop_bad_citations("가 [1] 나 [2] 다 [0]", 1) == "가 [1] 나  다 "
 
 
-def test_counselor_calls_llm_with_system_and_parses(monkeypatch):
-    seen = {}
-
-    def fake_chat(prompt_text, system=None, **kw):
-        seen.update(prompt=prompt_text, system=system, **kw)
-        return {"content": f"편재가 있어 [1][3]\n{SUGGESTION_MARKER}\n부업은 어때?", "model": "gpt-x"}
-
-    monkeypatch.setattr(counselor_mod, "chat_complete", fake_chat)
-    out = counselor(_state())
+def test_counselor_calls_llm_with_system_and_parses():
+    main = FakeChat(responses=[f"편재가 있어 [1][3]\n{SUGGESTION_MARKER}\n부업은 어때?"], model_name="gpt-x")
+    with override_models(main=main):
+        out = counselor(_state())
     assert out["answer"] == "편재가 있어 [1]"
     assert out["suggestions"] == ["부업은 어때?"]
     assert out["answer_model"].startswith("gpt-x counselor/_base@v")
-    assert "[상담 주제: 금전/재물]" in seen["system"] and seen["temperature"] == 0.7
+    assert "[상담 주제: 금전/재물]" in main.system_text() and "올해 돈 들어올까?" in main.user_text()
 
 
-def test_counselor_falls_back_on_llm_error(monkeypatch):
-    def boom(*a, **kw):
-        raise RuntimeError("down")
+def test_counselor_falls_back_on_llm_error(settings):
+    settings.LLM_RETRY_WAIT = 0.0
+    with override_models(main=FakeChat(responses=[server_error()])):
+        out = counselor(_state())
+    assert (out["answer"], out["answer_model"]) == (FALLBACK_REPLY, "fallback")
 
-    monkeypatch.setattr(counselor_mod, "chat_complete", boom)
-    assert counselor(_state())["answer_model"] == "fallback"
+
+def test_failed_rewrite_keeps_first_answer(settings):
+    """재작성 호출이 실패하면 첫 답변을 그대로 둔다 (Verifier가 이어서 교정). 안내 문구로 덮지 않는다."""
+    settings.LLM_RETRY_WAIT = 0.0
+    state = _state(rewrites=1, answer="첫 답변", verdict=Verdict(passed=False, reasons=["x"]))
+    with override_models(main=FakeChat(responses=[server_error()])):
+        assert counselor(state) == {}
 
 
 # ── Retriever ───────────────────────────────────────────────────────────
@@ -140,11 +144,6 @@ def test_messages_api_returns_evidence_and_suggestions(monkeypatch, make_user, c
 
     monkeypatch.setenv("RAG_EMBEDDER", "hashing")
     build_index(HashingEmbedder(), include_unreviewed=True)
-    monkeypatch.setattr(
-        counselor_mod,
-        "chat_complete",
-        lambda *a, **kw: {"content": f"답 [1]\n{SUGGESTION_MARKER}\n다음 질문", "model": "gpt-x"},
-    )
     user = make_user("kim")
     reading = SajuReading.objects.create(
         user=user, calendar_type="SOLAR", birth_date_input=date(1994, 3, 15), birth_time_input=time(14, 20)
@@ -153,11 +152,12 @@ def test_messages_api_returns_evidence_and_suggestions(monkeypatch, make_user, c
         id=str(uuid.uuid4()), user=user, reading=reading, category=Category.objects.get(key="MONEY")
     )
     client.force_login(user)
-    resp = client.post(
-        f"/api/session/{session.id}/messages",
-        {"message": "재성이 없으면 돈을 못 모아?"},
-        content_type="application/json",
-    )
+    with override_models(main=FakeChat(responses=[f"답 [1]\n{SUGGESTION_MARKER}\n다음 질문"])):
+        resp = client.post(
+            f"/api/session/{session.id}/messages",
+            {"message": "재성이 없으면 돈을 못 모아?"},
+            content_type="application/json",
+        )
     data = resp.json()
     assert resp.status_code == 200 and data["reply"] == "답 [1]"
     assert data["suggestions"] == ["다음 질문"]

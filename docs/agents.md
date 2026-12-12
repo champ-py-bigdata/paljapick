@@ -264,11 +264,13 @@ class ConsultState(TypedDict):
 | `add_conditional_edges` | Router 분기, Verifier 재작성 루프(비스트리밍 경로) | |
 | 리듀서 (`Annotated[..., operator.add]`) | 문장별 교정 기록 쌓기 | |
 | `Send` | **M5 실험:** 복합 질문 → 카테고리별 Counselor 동시 실행 | 팬아웃 |
-| `RetryPolicy` (노드별) | LLM 호출 일시 오류 재시도 | 최대 2회 |
+| ~~`RetryPolicy` (노드별)~~ → LangChain `with_retry` + `with_fallbacks` (호출 단위) | LLM 호출 일시 오류 재시도 → 대체 모델 | 최대 2회. **2026-12-13 변경**, 아래 참고 |
 | `stream_mode=["messages", "custom", "updates"]` | 토큰 스트리밍, 진행 단계 이벤트, 단계별 결과 | SSE로 변환 |
 | `get_stream_writer()` | 각 노드에서 `stage` 이벤트 발행 | "사주를 살펴보는 중…" |
 | 서브그래프 | 세션 종료 그래프(⑥⑦)를 분리 | |
 | 그래프 시각화 (`draw_mermaid`) | 문서·발표 자료 | |
+
+> **재시도를 노드가 아니라 호출 단위로 둔 이유 (2026-12-13, `llm/gateway.py`):** 노드 `RetryPolicy`는 (1) 프롬프트 조립·검색까지 노드 전체를 다시 실행하고, (2) "재시도 2회 → 대체 모델" 순서를 표현하지 못하며(대체 모델을 노드 안에 두면 매 재시도마다 주 모델 → 대체 모델이 반복된다), (3) 실패를 노드 밖으로 던져야 재시도되므로 Router의 "실패하면 규칙 분류" 같은 노드별 대체 처리와 함께 쓸 수 없다. 그래서 같은 의미를 LangChain `Runnable.with_retry`(일시 오류만 고르는 조건 함수) + `with_fallbacks`로 구현했다. 시간 초과는 재시도·대체 모델 모두 건너뛴다 (시간 예산을 이미 다 씀).
 
 ### 쓰지 않는 기능 (v1)
 | 기능 | 이유 |
@@ -338,12 +340,12 @@ async def chat_stream(request, sid):
 
 | 상황 | 처리 |
 |---|---|
-| LLM 일시 오류 | 노드 `RetryPolicy` **2회** → 그래도 실패하면 **대체 모델**로 (`with_fallbacks`) → 그래도 실패하면 안내 문구 |
+| LLM 일시 오류 | 재시도 **2회** (`with_retry`, 429·5xx·연결 오류만, 지수 백오프 0.5→1초 + 지터) → 그래도 실패하면 **대체 모델** 1회 (`with_fallbacks`, `LLM_FALLBACK_MODEL`) → 그래도 실패하면 노드가 안내 문구·규칙으로 대신. 시간 초과·한도 소진(`insufficient_quota`)·잘못된 요청은 재시도하지 않는다 **(구현 2026-12-13)** |
 | Router 실패 | 기본값 `saju_question` + 세션 카테고리 + `search_query=None`(원래 질문으로 검색)으로 진행 |
 | Retriever 실패 | 근거 없이 진행하고, 답변에 "일반적인 해석"이라고 표시 |
 | 사주 정보 없음 (`reading_id` 없음) | Counselor가 사주 등록을 안내하는 경로로 |
-| 시간 | 목표: 첫 문장 3초, 전체 15초. **하드 상한 20초** → 지금까지 나온 문장으로 마무리하고 종료 |
-| 비용 | 메시지 1건당 LLM 호출 상한 **4회** (재작성 포함). Langfuse에서 건당 비용 감시 |
+| 시간 | 목표: 첫 문장 3초, 전체 15초. **하드 상한 20초** → 지금까지 나온 문장으로 마무리하고 종료. **비스트리밍 경로 구현 (2026-12-13):** 메시지 예산(`message_budget`)이 호출마다 `min(등급별 타임아웃, 남은 시간)`을 타임아웃으로 주고, 남은 시간이 2초 미만이면 새 호출을 시작하지 않는다. 재작성 호출이 이 때문에 실패하면 첫 답변을 두고 Verifier가 교정한다. 스트리밍 경로의 "나온 문장으로 마무리"는 M4 |
+| 비용 | 메시지 1건당 LLM 호출 상한 **4회** (재작성 포함, 실제로 모델을 부른 호출만 셈). **구현 (2026-12-13):** 넘으면 `LLMBudgetExceeded`. 호출마다 모델·토큰·걸린 시간·재시도·대체 모델 사용을 콜백으로 모아 답변의 `trace.llm`에 남긴다. Langfuse는 같은 콜백 자리에 붙인다 |
 
 메시지 1건 기준 예상 호출 횟수 (임베딩 호출 제외)
 
@@ -387,7 +389,8 @@ async def chat_stream(request, sid):
 
 | 수준 | 방법 | 도구 |
 |---|---|---|
-| 노드 단위 | 가짜 LLM으로 정해진 응답을 주고 노드 출력 확인 | LangChain `FakeListChatModel`, pytest |
+| 노드 단위 | 가짜 LLM으로 정해진 응답을 주고 노드 출력 확인 | LangChain `FakeListChatModel` (`tests/fakes.py` `FakeChat`: 받은 메시지 기록, 예외 응답, 구조화 출력), `llm.gateway.override_models`, pytest **(2026-12-13)** |
+| LLM 운영 경로 | 실제 `ChatOpenAI` → OpenAI SDK를 가짜 HTTP 서버(`httpx.MockTransport`)로: strict JSON 스키마 요청, 500 → 재시도 → 대체 모델, 임베딩 96개 묶음 | pytest (`tests/test_gateway_openai.py`, 네트워크 없음) |
 | 코드 노드 | SajuAnalyst, Verifier 규칙, Retriever 가산점을 일반 함수처럼 테스트 | pytest |
 | Verifier 오탐·미탐 | 위반 문장 / 정상 문장(개념 설명, 세운 언급) 각 50개 이상 라벨링 | pytest (오탐률 5% 이하) |
 | 문장 버퍼 | 토큰이 어디서 잘려 들어와도 문장이 같게 나오는지 | pytest + 무작위 분할 |
@@ -433,6 +436,7 @@ agents/
 | 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 **(완료 2026-12-13)** | 기존 서비스 수준 + 실제 사주 |
 | 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 **(검색 연결·API `evidence` 완료 2026-12-13, 카드 화면은 상담 화면 개편 때)** | 근거 인용이 붙음 |
 | 5 | Router 교체 + Guardrail + Smalltalk | M3 **(완료 2026-12-13)** | 질문 유형별 경로 분기 |
+| 5.5 | **LLM 게이트웨이** (`llm/gateway.py`: `init_chat_model`, 재시도·대체 모델, 메시지 예산, 호출 기록) | M3 **(완료 2026-12-13)** — 설계에 있었으나 M3 초에 OpenAI SDK 직접 호출로 대신했던 것을 바로잡음 | 공급자 교체·실패 처리·건당 비용 측정의 바탕 |
 | 6 | Verifier 규칙 + 문장 버퍼 + F9 피드백 | M3 끝 **(규칙·F9 백엔드 완료 2026-12-13, 문장 버퍼는 M4 SSE와 함께)** | 사실 일치율 측정 가능 |
 | 7 | SSE 스트리밍 + 진행 단계 UI | M4 | 실시간 응답 |
 | 8 | MemoryWriter·Summarizer (세션 종료 그래프) | M4 | 재방문 맥락 반영 |

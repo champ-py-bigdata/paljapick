@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from agents.nodes._stage import emit_stage
 from agents.prompts import load_prompt
 from agents.state import Category, ConsultState, Intent, RiskFlag, RouteDecision, TimeRef
-from consult.services.llm_openai import chat_structured, llm_enabled, model_for
+from llm import gateway
 
 logger = logging.getLogger(__name__)
 
@@ -90,21 +90,14 @@ def route_by_llm(state: ConsultState) -> RouteDecision:
         "history": (state.get("history") or [])[-HISTORY_TURNS:],
         "message": state["user_message"],
     }
-    out = chat_structured(
-        prompt.render("user", **context),
-        system=prompt.render("system", **context),
-        schema=RouterOutput,
-        model=model_for(prompt.model_tier),
-        temperature=prompt.temperature,
-        max_tokens=prompt.max_tokens,
-    )
+    out, _model = gateway.generate_structured(prompt, RouterOutput, **context)
     return to_decision(out, state["session_category"])
 
 
 def route(state: ConsultState) -> RouteDecision:
     message, category = state["user_message"], state["session_category"]
     rules = route_by_rules(message, category)
-    if "self_harm" in rules.risk_flags or not llm_enabled():
+    if "self_harm" in rules.risk_flags or not gateway.llm_enabled():
         return rules
     try:
         decision = route_by_llm(state)

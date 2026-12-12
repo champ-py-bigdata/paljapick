@@ -20,6 +20,7 @@ from agents.nodes.saju_analyst import saju_analyst
 from agents.nodes.smalltalk import smalltalk
 from agents.nodes.verifier import mark_rewrite, next_after_verifier, verifier
 from agents.state import ChatMessage, ConsultState
+from llm.gateway import message_budget
 
 
 def build_graph():
@@ -84,12 +85,18 @@ def initial_state(
         "fixes": [],
         "verdict": None,
         "rewrites": 0,
+        "llm_usage": None,
     }
 
 
 def run_consult(state: ConsultState) -> ConsultState:
-    """비스트리밍 경로 (기존 /messages). 최종 상태를 돌려준다."""
-    return get_graph().invoke(state)
+    """비스트리밍 경로 (기존 /messages). 최종 상태를 돌려준다.
+
+    메시지 하나를 LLM 예산(호출 4회·20초, agents.md 7장) 안에서 처리하고, 호출 기록을 `llm_usage`에 담는다.
+    """
+    with message_budget() as budget:
+        result = get_graph().invoke(state)
+    return {**result, "llm_usage": budget.usage()}
 
 
 def mermaid() -> str:
@@ -113,4 +120,5 @@ def trace_of(result: ConsultState) -> dict:
         "verdict_reasons": list(verdict.reasons) if verdict else [],
         "fixes": [f.model_dump() for f in result.get("fixes") or []],
         "model": result.get("answer_model"),
+        "llm": result.get("llm_usage"),
     }

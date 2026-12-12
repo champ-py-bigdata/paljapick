@@ -123,3 +123,4 @@ class ConsultState(TypedDict, total=False):
     fixes: Annotated[list[Fix], operator.add]  # ⑤ 문장마다 쌓인다
     verdict: Verdict | None  # ⑤
     rewrites: int  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)
+    llm_usage: dict | None  # 메시지 하나의 LLM 호출 기록 (llm.gateway.Budget.usage). 그래프 실행 뒤 채운다

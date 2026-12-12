@@ -10,14 +10,19 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from consult.services.llm_openai import chat_complete
 from consult.services.prompts_consult import build_prompt
 from core.limits import daily_limit_reached
 from core.models import ConversationMessage, ConversationSession
+from llm import gateway
 
 logger = logging.getLogger(__name__)
 
 SUMMARY_PROMPT = "다음 대화 내용을 3~6개의 불릿으로 요약하고, 마지막에 '한 줄 정리:'를 붙여줘.\n\n"
+DEFAULT_SYSTEM = "너는 공손한 한국어 상담가다. 모르면 모른다고 말하고, 과장/단정은 피하라."
+LLM_DOWN = {
+    "error": "llm_unavailable",
+    "message": "지금은 답변을 만들 수 없어요. 잠시 후 다시 시도해 주세요.",
+}
 
 
 def j(data, status=200):
@@ -68,8 +73,12 @@ def api_consult(request):
         convo = "\n".join(f"{m['role']}: {m['content']}" for m in history)
         if not convo:
             return j({"summary": ""})
-        out = chat_complete(SUMMARY_PROMPT + convo[-12000:])
-        return j({"summary": out.get("content"), "model": out.get("model")})
+        try:
+            out = gateway.complete(DEFAULT_SYSTEM, SUMMARY_PROMPT + convo[-12000:], label="consult/summary")
+        except Exception:
+            logger.exception("summary: LLM failed")
+            return j(LLM_DOWN, status=503)
+        return j({"summary": out.text, "model": out.model})
 
     question = (data.get("question") or data.get("message") or "").strip()
     if not question:
@@ -87,15 +96,20 @@ def api_consult(request):
         category_key = session.category.key
         ConversationMessage.objects.create(session=session, role="user", content=question)
 
-    out = chat_complete(
-        build_prompt(hist=history, category=category_key, user_msg=question, saju_summary=saju_summary)
-    )
-    answer = out.get("content") or ""
+    try:
+        out = gateway.complete(
+            DEFAULT_SYSTEM,
+            build_prompt(hist=history, category=category_key, user_msg=question, saju_summary=saju_summary),
+            label="consult/single",
+        )
+    except Exception:
+        logger.exception("api_consult: LLM failed")
+        return j(LLM_DOWN, status=503)
     if session:
         ConversationMessage.objects.create(
-            session=session, role="assistant", content=answer, model=out.get("model")
+            session=session, role="assistant", content=out.text, model=out.model[:50]
         )
-    return j({"assistant": answer, "model": out.get("model")})
+    return j({"assistant": out.text, "model": out.model})
 
 
 @login_required
