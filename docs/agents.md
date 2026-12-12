@@ -239,14 +239,16 @@ class ConsultState(TypedDict):
 
 | 노드 | 지금 | 바꿔 끼울 때 |
 |---|---|---|
-| Router | 키워드 규칙 (자해 표현, 잡담, "~가 뭐야?" 개념 질문) | M3: 소형 LLM 구조화 출력. 자해 규칙은 계속 함께 쓴다 |
+| Router | **실제 구현 (M3 2단계, 2026-12-13).** 소형 LLM 구조화 출력(`agents/prompts/router/route.yaml`, `beta.chat.completions.parse`): intent·카테고리 1~3개·시기(연·월)·검색어 재작성·위험 신호. 자해 키워드 규칙이 먼저 잡고, LLM을 못 쓰거나 실패하면 규칙 분류로 진행 | 평가셋 100문항으로 확대 |
 | SajuAnalyst | `SajuReading` 저장값 + "시주 미상" + 적용 기준 한 줄. 본인 사주만 읽는다 | M1 끝: `saju_engine` |
 | Retriever | **실제 구현 (M3 1단계, 2026-12-13).** M2 하이브리드 검색, `search_query`(없으면 원문)·카테고리·사주 가산점, top 5. 실패하면 빈 근거 | M4: 메모리 검색 |
 | Counselor | **실제 구현 (M3 1단계, 2026-12-13).** `agents/prompts/counselor/` 공통 + 카테고리 9개(YAML + Jinja2), 복합 질문은 관점 이어 붙이기, `[n]` 인용(근거에 없는 번호는 지움), 추천 질문 구분자 파싱. 사주 사실은 해석 값만 보내고 이름·생년월일·성별은 보내지 않는다. `answer_model`에 `모델 + 프롬프트@버전`을 남긴다 | M4: 문장 버퍼 |
-| Smalltalk | 고정 답변 | M3: 소형 LLM |
+| Smalltalk | **실제 구현 (M3 2단계).** 소형 LLM 1~2문장, 실패·mock이면 고정 답변 | — |
 | Verifier | 항상 통과 (재작성 루프 연결은 테스트로 확인) | M3 끝: 문장 규칙 검사 |
 | Guardrail | **실제 구현.** 자해 표현에는 109·1577-0199·112/119 안내 | — |
 
+- **질문 시기의 운 (M3 2단계):** Router가 "내년 봄"을 2027년 3월로 바꾸면 SajuAnalyst가 그 시기의 대운·세운·월운을 계산한다. 연도만 있으면 월운은 비운다 (달을 모르는데 월운을 말하면 틀린 사실이 된다).
+- **Router 평가셋:** `evals/router.yaml` 44문항 (1차). 규칙만의 기준선: intent 정확도 0.636, 첫 카테고리 0.977, 위험 신호 재현율 0.400 (돌려 말한 자해 2건, 의료·법률·투자 4건을 놓침). LLM 결과는 `CONSULT_MOCK=0 python -m evals.router`로 잰다.
 - 진행 단계 이벤트(`stage`)는 `get_stream_writer()`로 이미 발행한다. `stream_mode="custom"`으로 받으면 M4 SSE에 바로 쓸 수 있다.
 - 주의: `stream_mode="custom"`은 노드를 별도 스레드에서 실행한다. 노드 안에서 Django ORM을 쓰면 스레드별 DB 연결이 생기므로, M4 SSE에서는 async 뷰 + `sync_to_async` 또는 상태에 미리 읽어 두는 방식을 정한다.
 
@@ -428,7 +430,7 @@ agents/
 | 2 | SajuAnalyst를 진짜 엔진으로 교체 | M1 끝 | 답변에 실제 사주 값이 들어감 |
 | 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 **(완료 2026-12-13)** | 기존 서비스 수준 + 실제 사주 |
 | 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 **(검색 연결·API `evidence` 완료 2026-12-13, 카드 화면은 상담 화면 개편 때)** | 근거 인용이 붙음 |
-| 5 | Router 교체 + Guardrail + Smalltalk | M3 | 질문 유형별 경로 분기 |
+| 5 | Router 교체 + Guardrail + Smalltalk | M3 **(완료 2026-12-13)** | 질문 유형별 경로 분기 |
 | 6 | Verifier 규칙 + 문장 버퍼 + F9 피드백 | M3 끝 | 사실 일치율 측정 가능 |
 | 7 | SSE 스트리밍 + 진행 단계 UI | M4 | 실시간 응답 |
 | 8 | MemoryWriter·Summarizer (세션 종료 그래프) | M4 | 재방문 맥락 반영 |
@@ -447,4 +449,4 @@ agents/
 | 2 | 복합 질문 동시 실행 | v1 제외. Counselor 1회 호출에 관점 합치기 | |
 | 3 | 재작성 루프 횟수 | 비스트리밍 경로만 최대 1회. 스트리밍은 문장 교정 | |
 | 4 | 시간·호출 상한 | 첫 문장 3초 / 전체 15초 목표 / 하드 상한 20초, 호출 상한 4회 | |
-| 5 | 위험 질문 처리 | `self_harm`은 항상 Guardrail. 의료·법률·투자는 M3 시나리오로 비교 후 결정 | |
+| 5 | 위험 질문 처리 | `self_harm`은 항상 Guardrail. 의료·법률·투자는 M3 시나리오로 비교 후 결정 | **2026-12-13: `self_harm`·`out_of_scope`만 Guardrail. 의료·법률·투자는 Counselor로 보내고 `[주의 주제]` 완화 지침을 붙인다.** 건강·재물이 핵심 카테고리라 막으면 정상 질문("올해 건강운은?")까지 거절되고, Router 오탐 하나가 곧 상담 거절이 되기 때문. 시나리오 평가에서 위반이 나오면 다시 본다 |

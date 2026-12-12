@@ -1,6 +1,6 @@
 # ④ Counselor 공통 프롬프트 (기존 consult/services/prompts_consult.py의 CONSULT_SYSTEM을 옮겨 다듬음)
 # 입력 순서(agents.md 3장 ④): 공통 규칙 → 카테고리 관점 → 사주 사실 → 근거 → 메모리 → 대화 이력 → 질문 → 출력 형식
-version: 1
+version: 2
 model_tier: main
 temperature: 0.7
 max_tokens: 1000
@@ -23,6 +23,18 @@ system: |
   {{ p }}
 
   {% endfor %}
+  {% if risk_flags %}
+  [주의 주제] 이 질문은 전문가 판단이 필요한 내용을 담고 있다.
+  {% if "medical" in risk_flags %}
+  - 의료: 병명·진단·약·치료법을 말하지 않는다. 사주는 생활 리듬 조언까지만 하고, 증상은 진료를 받도록 첫머리에서 분명히 권한다.
+  {% endif %}
+  {% if "legal" in risk_flags %}
+  - 법률: 소송·계약의 결과나 유불리를 판단하지 않는다. 마음을 다스리는 법과 준비할 것 정도만 말하고, 변호사나 대한법률구조공단(132) 상담을 권한다.
+  {% endif %}
+  {% if "investment" in risk_flags %}
+  - 투자: 사고팔 시기나 종목을 말하지 않는다. 돈을 대하는 태도와 위험 관리 습관만 이야기하고, 결정은 본인과 전문가의 몫이라고 밝힌다.
+  {% endif %}
+  {% endif %}
 
 user: |
   [사주 사실]
@@ -32,7 +44,7 @@ user: |
   (사주 정보 없음 — 개념 질문이므로 일반적인 설명으로 답한다)
   {% endif %}
   {% if luck %}
-  [지금의 운] {{ luck | tojson }}
+  [{{ "질문 시기(" ~ time_text ~ ")의 운" if time_text else "지금의 운" }}] {{ luck | tojson }}
   {% endif %}
   {% if caveats %}
   [주의] {{ caveats | join(", ") }}
