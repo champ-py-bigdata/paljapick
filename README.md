@@ -63,9 +63,9 @@ uv run ruff check .
 
 ## 기여
 
-### 팀 프로젝트 (`v1.0-team2` 까지)
+### 팀 프로젝트 (`v1.0` 까지)
 - 원본 레포: [y5dmc-3x7tf/paljapick-team2](https://github.com/y5dmc-3x7tf/paljapick-team2)
-- 팀 프로젝트 최종본은 [`v1.0-team2`](https://github.com/champ-py-bigdata/paljapick/tree/v1.0-team2) 태그에 그대로 보존되어 있습니다.
+- 팀 프로젝트 최종본은 [`v1.0`](https://github.com/champ-py-bigdata/paljapick/tree/v1.0) 태그에 그대로 보존되어 있습니다.
 
 | 이름 | GitHub |
 |---|---|
@@ -74,5 +74,5 @@ uv run ruff check .
 | 이윤중 | [@idbswnd1000](https://github.com/idbswnd1000) |
 | 장수연 | [@syeonris72](https://github.com/syeonris72) |
 
-### 멀티 에이전트 + RAG 고도화 (`v1.0-team2` 이후)
+### 멀티 에이전트 + RAG 고도화 (`v1.0` 이후)
 - 장수연 ([@syeonris72](https://github.com/syeonris72)) — 설계, 사주 엔진, RAG, 에이전트 그래프, 스트리밍, 프론트엔드 개편, 평가

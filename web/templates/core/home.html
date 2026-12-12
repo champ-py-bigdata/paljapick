@@ -6,6 +6,7 @@
 
 {% block content %}
 <section class="ask" aria-labelledby="ask-title">
+  <p class="ask__eyebrow" aria-hidden="true"><span>四柱八字</span></p>
   <h1 id="ask-title" class="ask__title">
     {% if user.is_authenticated %}{{ user.get_username }} 님, {% endif %}무엇이 고민인가요?
   </h1>
@@ -21,8 +22,11 @@
           <label class="topic-option">
             <input class="visually-hidden" type="radio" name="category" value="{{ t.slug }}" required
                    {% if t.slug == pending_category %}checked{% endif %}>
-            <span class="topic-option__label">{{ t.label }}</span>
-            <span class="topic-option__question">{{ t.question }}</span>
+            <span class="topic-option__seal" aria-hidden="true">{{ t.glyph }}</span>
+            <span class="topic-option__text">
+              <span class="topic-option__label">{{ t.label }}</span>
+              <span class="topic-option__question">{{ t.question }}</span>
+            </span>
           </label>
         {% endfor %}
       </div>

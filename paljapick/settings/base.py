@@ -72,10 +72,11 @@ TEMPLATES = [
 ]
 
 # ── DB ───────────────────────────────────────────────────────────────
-# DATABASE_URL이 있으면 그것을 쓴다 (PostgreSQL). 없으면 로컬 SQLite.
+# DATABASE_URL이 있으면 그것을 쓴다 (PostgreSQL). 없거나 비어 있으면 로컬 SQLite.
+# (.env.example을 복사하면 `DATABASE_URL=`처럼 빈 값이 들어오므로 빈 문자열도 "없음"으로 본다)
 DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    "default": dj_database_url.parse(
+        os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=60,
         conn_health_checks=True,
     )
