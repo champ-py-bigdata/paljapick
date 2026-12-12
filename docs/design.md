@@ -340,6 +340,34 @@ updated: 2026-12-12
 | 키워드 검색 | `rank_bm25` + `kiwipiepy` | 한국어는 형태소 분석이 없으면 BM25 성능이 크게 떨어짐 |
 | 메모리 검색 | `user_id`로 반드시 필터링 | **다른 사용자 기억이 섞이면 개인정보 사고** → 테스트로 강제 |
 
+### 5.4 M2 구현 상태 (2026-12-13)
+
+| 파일 | 하는 일 |
+|---|---|
+| `rag/tokenizer.py` | Kiwi 형태소 분석. 명리 용어(재성·편관·대운…)를 사용자 사전에 넣고, 묶음 용어는 낱 용어로 넓힌다 (재성 → 편재·정재) |
+| `rag/embeddings.py` | `openai`(text-embedding-3-small) · `hashing`(글자 n-gram, 외부 호출 없음). `RAG_EMBEDDER`로 고른다 |
+| `rag/models.py` · `rag/store.py` | `KnowledgeChunk`(pgvector) + `PgVectorStore`/`MemoryStore`. 임베딩 종류별로 따로 저장해 비교 실험을 같은 DB에서 한다. 청크가 수백 개라 HNSW 인덱스 없이 정확 검색 |
+| `rag/ingest.py` | 형식 검사 → 검수한 문서만 청크로 → **바뀐 청크만** 다시 임베딩, 사라진 청크 삭제 |
+| `rag/search.py` | 벡터 top 20 + BM25 top 20 → RRF(k=60) → 가산점(카테고리 ×1.15, 사주에 있는 십성·오행 ×1.10) → 상위 5개 (한 문서 최대 2조각) |
+| 관리 명령 | `index_knowledge`(재인덱싱), `search_knowledge "질문" --category MONEY`(검색 테스트, 순위 근거 출력) — features.md A1 |
+| `evals/retrieval.yaml` · `evals/retrieval.py` | 검색 평가셋 30문항, Recall@5·MRR을 bm25/vector/hybrid로 나눠 잰다 |
+
+- **재인덱싱 시점:** "PR 머지 때 CI에서 재인덱싱" 대신 **컨테이너 시작 시 `index_knowledge --if-possible`**로 바꿨다. CI가 운영 DB에 접근하지 않아도 되고, 바뀐 청크만 임베딩하므로 매 배포마다 돌려도 비용이 거의 없다. 임베딩 API가 실패해도 서버는 뜨고 이전 색인을 쓴다.
+- **검수 규칙:** 운영 색인은 `reviewed: true` 문서만 넣는다. 평가와 로컬 실험은 `--include-unreviewed`로 초안까지 넣어 잰다.
+- **Retriever 노드 연결은 M3** (agents.md 11장 4단계). 노드에서 `get_searcher().search(search_query, categories=…, saju_docs=saju_doc_ids(…))`를 부르면 된다.
+
+**검색 평가 결과 (2026-12-13, 초안 31개 · 청크 186개 · 질문 30개, Router 재작성 없이 원문 질문)**
+
+| 임베딩 | 방식 | Recall@5 | MRR |
+|---|---|---|---|
+| hashing (기준선, 키 없음) | BM25만 | 1.000 | 0.961 |
+| | 벡터만 | 0.833 | 0.638 |
+| | **hybrid** | **0.967** | 0.919 |
+| text-embedding-3-small | hybrid | (OpenAI 키를 넣고 `--embedder openai`로 잴 차례) | |
+
+- 목표 Recall@5 ≥ 0.8은 키 없는 기준선에서도 넘는다. CI(`tests/test_rag.py`)가 hashing 기준선의 hybrid ≥ 0.8을 강제한다.
+- **한계:** 질문을 문서보다 먼저 썼지만 같은 사람이 둘 다 썼다. 문서 `tags`가 사용자 말투를 넓게 담아 BM25가 유리하다. 검수 뒤 **다른 사람이 쓴 질문 20개**를 더해 50문항(9장 목표)으로 다시 잰다. 그때 벡터가 의미 질문("압박감이 심해" → 편관)에서 얼마나 보태는지가 비교 실험 2의 핵심이다.
+
 ---
 
 ## 6. 기술 스택
