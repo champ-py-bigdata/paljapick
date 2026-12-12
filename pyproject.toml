@@ -18,8 +18,8 @@ dependencies = [
 
   # LLM (llm/gateway.py — LangChain init_chat_model, with_retry, with_fallbacks)
   "langchain>=1.0,<2",
-  "langchain-openai>=1.0,<2",
-  "openai>=1.40,<2",
+  "langchain-openai>=1.1.14,<2",  # PYSEC-2026-76 수정 버전 이상
+  "openai>=2.26,<3",  # 게이트웨이는 예외 클래스만 직접 쓴다. 호출은 langchain-openai가 한다
 
   # 에이전트 그래프 (docs/agents.md)
   "langgraph>=1.0,<2",

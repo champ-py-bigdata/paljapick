@@ -95,7 +95,47 @@ def test_real_500s_are_retried_then_fallback_answers():
     assert reply == gateway.Reply("대체 모델 답", "gpt-4.1-mini-2025-04-14")
     assert len(primary.requests) == 3 and len(fallback.requests) == 1  # 1회 + 재시도 2회 → 대체 1회
     assert [a["ok"] for a in b.calls[0].attempts] == [False, False, False, True]
-    assert b.calls[0].attempts[0]["error"] == "InternalServerError"
+    # langchain-openai가 OpenAI 예외를 공급자 공통 예외(ModelAPIError)로 감싸 던진다
+    assert b.calls[0].attempts[0]["error"] == "OpenAIAPIError"
+
+
+@pytest.mark.parametrize(
+    "status, payload, retried",
+    [
+        (429, {"error": {"message": "slow down", "type": "rate_limit", "code": "rate_limit_exceeded"}}, True),
+        (
+            429,
+            {"error": {"message": "no money", "type": "insufficient_quota", "code": "insufficient_quota"}},
+            False,
+        ),
+        (400, {"error": {"message": "bad", "type": "invalid_request_error"}}, False),
+        (401, {"error": {"message": "key", "type": "invalid_api_key"}}, False),
+    ],
+)
+def test_real_error_responses_retry_only_transient(status, payload, retried):
+    """실제 SDK가 만든 예외로 재시도 여부를 판정한다 (공급자 공통 예외로 감싸진 상태)."""
+    primary = FakeOpenAI(*[(status, payload)] * 3)
+    fallback = FakeOpenAI(completion("대체"))
+    with override_models(main=chat(primary), fallback=chat(fallback, "gpt-4.1-mini")):
+        assert gateway.complete("s", "u").text == "대체"
+    assert len(primary.requests) == (3 if retried else 1)
+
+
+def test_real_timeout_skips_retry_and_fallback():
+    def hang(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    model = init_chat_model(
+        "openai:gpt-4o-mini",
+        api_key="sk-test",
+        max_retries=0,
+        timeout=1,
+        http_client=httpx.Client(transport=httpx.MockTransport(hang)),
+    )
+    fallback = FakeOpenAI(completion("대체"))
+    with override_models(main=model, fallback=chat(fallback)), pytest.raises(gateway.LLMTimeout):
+        gateway.complete("s", "u")
+    assert fallback.requests == []
 
 
 def test_openai_embedder_goes_through_gateway(monkeypatch):

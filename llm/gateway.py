@@ -37,7 +37,14 @@ from uuid import UUID
 import openai
 from django.conf import settings
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.exceptions import OutputParserException
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelConnectionError,
+    ModelError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+    OutputParserException,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.outputs import LLMResult
@@ -255,13 +262,19 @@ class _Recorder(BaseCallbackHandler):
 # ── 재시도·대체 모델 ────────────────────────────────────────────────────
 def is_retryable(exc: BaseException) -> bool:
     """일시 오류만 재시도한다: 429(한도 소진 제외)·5xx·연결 오류. 시간 초과·잘못된 요청·인증 오류는 아니다.
-    일시 오류라도 메시지의 남은 시간이 모자라면 다시 부르지 않는다."""
-    if isinstance(exc, openai.RateLimitError):
-        transient = getattr(exc, "code", None) != "insufficient_quota"
-    elif isinstance(exc, openai.APITimeoutError):
+    일시 오류라도 메시지의 남은 시간이 모자라면 다시 부르지 않는다.
+
+    LangChain의 공급자 공통 예외(`ModelRateLimitError` 등)로 먼저 판단한다. langchain-openai는 OpenAI 예외를
+    이것과 openai 예외를 함께 상속한 클래스로 바꿔 던진다. 다른 공급자로 바꿔도 같은 규칙이 적용된다.
+    openai 예외 판정은 공통 예외로 감싸지 않는 경로(임베딩 등)를 위해 남긴다."""
+    if isinstance(exc, (ModelTimeoutError, openai.APITimeoutError)):
         transient = False
+    elif isinstance(exc, (ModelRateLimitError, openai.RateLimitError)):
+        transient = getattr(exc, "code", None) != "insufficient_quota"
     else:
-        transient = isinstance(exc, (openai.InternalServerError, openai.APIConnectionError))
+        transient = isinstance(
+            exc, (ModelAPIError, ModelConnectionError, openai.InternalServerError, openai.APIConnectionError)
+        )
     budget = _budget.get()
     return transient and (budget is None or budget.remaining() >= MIN_SECONDS_TO_START)
 
@@ -272,14 +285,14 @@ def _no_timeout_escape(runnable: Runnable) -> Runnable:
     def call(inp: Any, config: RunnableConfig) -> Any:
         try:
             return runnable.invoke(inp, config)
-        except openai.APITimeoutError as e:
+        except (ModelTimeoutError, openai.APITimeoutError) as e:
             raise LLMTimeout(str(e)) from e
 
     return RunnableLambda(call, name=getattr(runnable, "name", None) or "llm")
 
 
 # 대체 모델로 넘길 실패: 공급자 오류 전부(시간 초과 제외, 위에서 바뀜)와 구조화 출력 해석 실패
-_FALLBACK_ON = (openai.APIError, OutputParserException, ValidationError, ValueError)
+_FALLBACK_ON = (ModelError, openai.APIError, OutputParserException, ValidationError, ValueError)
 
 
 def _chain(
