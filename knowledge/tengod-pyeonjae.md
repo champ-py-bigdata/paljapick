@@ -5,7 +5,7 @@ type: ten_god
 categories: [MONEY, CAREER, LOVE]
 tags: [재물, 사업, 투자, 부업, 유동자산, 아버지, 활동성]
 aliases: [편재성, 재성]
-related: []
+related: [tengod-jeongjae, tengod-geopjae, guide-money]
 sources: []
 reviewed: false
 updated: 2026-12-12

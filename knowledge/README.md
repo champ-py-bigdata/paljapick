@@ -48,14 +48,16 @@ CI도 같은 검사를 돌린다. 형식이 틀린 문서가 있으면 PR이 통
 
 ## 쓸 문서 목록 (M2까지 핵심 31개)
 
-하루 1~2개씩. 다 쓰면 `[x]`로 바꾼다. 순서는 위에서부터 권장한다 (상담에 가장 자주 쓰이는 것부터).
+**31개 모두 LLM 초안이 있다 (2026-12-13, `reviewed: false`).** 직접 읽고 고친 뒤 머리말을 `reviewed: true`로 바꾸고 여기서 `[x]`로 표시한다. 검수한 문서만 운영 검색에 들어간다. 순서는 위에서부터 권장한다 (상담에 가장 자주 쓰이는 것부터).
+
+검수할 때 볼 것: 명리 내용이 맞는지(합·충 짝, 오행 대응, 팔자픽 신강·신약 기준), 단정·겁주는 말이 없는지, 내 말투로 읽히는지. `tags`는 사용자가 실제로 쓸 말로 고치되, `evals/retrieval.yaml` 질문에 맞추려고 고치지 않는다.
 
 **십성 10** (`type: ten_god`)
 - [ ] `tengod-bigyeon` 비견(比肩)
 - [ ] `tengod-geopjae` 겁재(劫財)
 - [ ] `tengod-siksin` 식신(食神)
 - [ ] `tengod-sanggwan` 상관(傷官)
-- [ ] `tengod-pyeonjae` 편재(偏財) — 초안 있음 (검수 전)
+- [ ] `tengod-pyeonjae` 편재(偏財)
 - [ ] `tengod-jeongjae` 정재(正財)
 - [ ] `tengod-pyeongwan` 편관(偏官)
 - [ ] `tengod-jeonggwan` 정관(正官)

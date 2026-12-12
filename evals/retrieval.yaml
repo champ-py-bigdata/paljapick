@@ -1,0 +1,135 @@
+# 검색 평가셋 (design.md 9장 Retriever, M2 완료 기준 Recall@5 ≥ 0.8)
+#
+# - question: 사용자가 실제로 쓸 법한 말 그대로. Router의 검색어 재작성(M3) 없이 원문으로 잰다 (더 어려운 조건).
+# - answer: 이 질문에 꼭 나와야 하는 문서 하나.
+# - also_ok: 나와도 정답으로 치는 문서 (질문이 두 문서에 걸칠 때만).
+# - category: 그 질문을 한 상담 화면의 카테고리. 검색 가산점에 쓴다.
+#
+# 질문은 지식 문서를 쓰기 전에 먼저 적었다 (문서 문장을 보고 질문을 맞추지 않도록).
+# 문서 tags를 이 질문에 맞춰 고치지 않는다. 고칠 때는 질문을 추가해 평가셋을 넓힌다.
+
+- id: q01
+  question: 월급 말고 부업이나 투자로 버는 돈은 사주에서 뭘 보고 알아?
+  category: MONEY
+  answer: tengod-pyeonjae
+- id: q02
+  question: 꼬박꼬박 모으는 저축형 재물운은 어떤 글자랑 관련 있어?
+  category: MONEY
+  answer: tengod-jeongjae
+- id: q03
+  question: 내 사주에는 재성이 하나도 없대. 돈을 못 모으는 팔자야?
+  category: MONEY
+  answer: tengod-pyeonjae
+  also_ok: [tengod-jeongjae, guide-money]
+- id: q04
+  question: 고집이 세고 남한테 지기 싫어하는데 이게 비견 기운이야?
+  category: SELF
+  answer: tengod-bigyeon
+- id: q05
+  question: 친구한테 돈 빌려줬다가 자꾸 떼여. 겁재가 많으면 그래?
+  category: MONEY
+  answer: tengod-geopjae
+- id: q06
+  question: 먹는 걸 좋아하고 여유롭게 사는 게 좋은 성격은 사주로 뭐야?
+  category: SELF
+  answer: tengod-siksin
+- id: q07
+  question: 말을 직설적으로 해서 윗사람이랑 자주 부딪혀
+  category: CAREER
+  answer: tengod-sanggwan
+- id: q08
+  question: 회사에서 압박감이 너무 심하고 늘 긴장 상태야
+  category: CAREER
+  answer: tengod-pyeongwan
+- id: q09
+  question: 규칙 잘 지키고 책임감 강한 사람은 정관이 있어서 그래?
+  category: CAREER
+  answer: tengod-jeonggwan
+- id: q10
+  question: 남들이 안 하는 특이한 분야에 끌리고 직감이 잘 맞아
+  category: SELF
+  answer: tengod-pyeonin
+- id: q11
+  question: 공부운이랑 자격증 시험 운은 사주에서 뭘 봐?
+  category: CAREER
+  answer: tengod-jeongin
+  also_ok: [guide-career]
+- id: q12
+  question: 나무 기운이 강한 사람은 어떤 성격이야?
+  category: SELF
+  answer: element-mok
+- id: q13
+  question: 불 기운이 너무 많아서 성격이 급하대
+  category: SELF
+  answer: element-hwa
+- id: q14
+  question: 사주에 흙이 많으면 어떻게 돼?
+  category: READING
+  answer: element-to
+- id: q15
+  question: 금 기운이 부족하면 결단력이 약해?
+  category: SELF
+  answer: element-geum
+- id: q16
+  question: 물 기운이 없는 사주는 뭘 조심해야 해?
+  category: HEALTH
+  answer: element-su
+- id: q17
+  question: 내 사주가 신약이래. 약하다는 게 무슨 뜻이야?
+  category: READING
+  answer: strength-overview
+- id: q18
+  question: 내년에 좋은 일이 생길까?
+  category: FUTURE
+  answer: guide-future
+  also_ok: [luck-seun]
+- id: q19
+  question: 갑기합처럼 천간끼리 합하면 무슨 의미야?
+  category: READING
+  answer: relation-cheongan-hap
+- id: q20
+  question: 삼합이랑 육합 차이가 뭐야?
+  category: READING
+  answer: relation-jiji-hap
+- id: q21
+  question: 천간이 서로 부딪히는 충은 어떻게 해석해?
+  category: READING
+  answer: relation-cheongan-chung
+- id: q22
+  question: 올해 내 일지랑 충이 든대. 이사나 이별수가 있는 거야?
+  category: FUTURE
+  answer: relation-jiji-chung
+  also_ok: [luck-seun]
+- id: q23
+  question: 10년마다 바뀌는 운의 흐름은 어떻게 읽어?
+  category: FUTURE
+  answer: luck-daeun
+- id: q24
+  question: 올해 운세는 사주에서 어떻게 봐?
+  category: FUTURE
+  answer: luck-seun
+- id: q25
+  question: 썸 타는 사람이랑 잘 될지 사주로 볼 수 있어?
+  category: LOVE
+  answer: guide-love
+  also_ok: [compat-overview]
+- id: q26
+  question: 요즘 잠을 못 자고 피곤한데 사주로 건강을 봐도 돼?
+  category: HEALTH
+  answer: guide-health
+- id: q27
+  question: 불안하고 우울한 마음이 자꾸 들어
+  category: MIND
+  answer: guide-mind
+- id: q28
+  question: 이직 제안 두 개 중에 하나를 골라야 해
+  category: DECIDE
+  answer: guide-decide
+- id: q29
+  question: 나는 내가 어떤 사람인지 잘 모르겠어
+  category: SELF
+  answer: guide-self
+- id: q30
+  question: 남자친구랑 사주 궁합 좀 봐줘
+  category: LOVE
+  answer: compat-overview

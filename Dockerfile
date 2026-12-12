@@ -31,5 +31,5 @@ ENV DJANGO_SETTINGS_MODULE=paljapick.settings.prod \
     PORT=8000
 EXPOSE 8000
 
-# 마이그레이션 후 ASGI 서버 실행. Railway는 PORT 환경 변수를 넣어 준다.
-CMD ["sh", "-c", "python manage.py migrate --noinput && uvicorn paljapick.asgi:application --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]
+# 마이그레이션 → 지식 색인(바뀐 청크만, 실패해도 서버는 뜬다) → ASGI 서버. Railway는 PORT 환경 변수를 넣어 준다.
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py index_knowledge --if-possible && uvicorn paljapick.asgi:application --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

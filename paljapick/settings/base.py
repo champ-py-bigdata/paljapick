@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "core",
     "web",
     "consult",
+    "rag",
 ]
 
 MIDDLEWARE = [

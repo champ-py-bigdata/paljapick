@@ -241,7 +241,7 @@ class ConsultState(TypedDict):
 |---|---|---|
 | Router | 키워드 규칙 (자해 표현, 잡담, "~가 뭐야?" 개념 질문) | M3: 소형 LLM 구조화 출력. 자해 규칙은 계속 함께 쓴다 |
 | SajuAnalyst | `SajuReading` 저장값 + "시주 미상" + 적용 기준 한 줄. 본인 사주만 읽는다 | M1 끝: `saju_engine` |
-| Retriever | 빈 근거 | M3: M2 하이브리드 검색 |
+| Retriever | 빈 근거 | M3: M2 하이브리드 검색 (`rag.search.get_searcher`, 2026-12-13 구현됨) |
 | Counselor | 기존 프롬프트 + `chat_complete` | M3 초: 카테고리별 YAML 프롬프트 + 문장 버퍼 |
 | Smalltalk | 고정 답변 | M3: 소형 LLM |
 | Verifier | 항상 통과 (재작성 루프 연결은 테스트로 확인) | M3 끝: 문장 규칙 검사 |
