@@ -19,6 +19,9 @@ dependencies = [
   # LLM
   "openai>=1.40,<2",
 
+  # 에이전트 그래프 (docs/agents.md)
+  "langgraph>=1.0,<2",
+
   # 사주
   "korean-lunar-calendar>=0.3",
   "tzdata",

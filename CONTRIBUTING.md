@@ -1,7 +1,7 @@
 # 기여 가이드
 
 ## 금지사항
-- **main 직접 push 금지** (브랜치  PR  리뷰/승인  Squash merge)
+- **main 직접 push 금지** (브랜치 → PR → 확인 → merge commit으로 머지)
 - **`.env` 커밋 금지** (`.env.example`만 사용)
 
 ## 브랜치/커밋 컨벤션
@@ -24,7 +24,13 @@
 |---|---|
 | `M0` ~ `M5` | 로드맵 단계 (docs/design.md 10장) |
 
-- 커밋 메시지는 위 접두어 규칙을 그대로 쓴다. Squash merge하면 PR 제목이 커밋 제목이 되므로, 머지할 때 커밋 제목 앞에 접두어를 붙여 준다.
+- 커밋 메시지는 위 접두어 규칙을 그대로 쓴다.
+
+## 머지와 브랜치 기록 (2026-12-12)
+- **merge commit으로 머지한다** (Squash 하지 않음). 브랜치의 커밋이 main 이력에 그대로 남아 어떤 순서로 작업했는지 볼 수 있다.
+- 머지 커밋 제목: `Merge pull request #N from <브랜치>` (GitHub 기본값) 그대로 둔다.
+- **머지한 브랜치는 지우지 않는다.** 브랜치 이름이 작업 단위의 기록이다.
+- #4~#6은 Squash로 머지됐다. 그 브랜치들은 원래 커밋으로 되살려 두었고, PR 화면에서 커밋 목록을 볼 수 있다.
 
 ## 작업 흐름
 ```powershell
@@ -34,9 +40,7 @@ git add -A
 git commit -m "feat: 기능 한 줄 설명"
 git push -u origin HEAD
 
-# GitHub에서 PR 생성  1명 이상 승인  Squash merge
+# GitHub에서 PR 생성 → CI 통과 확인 → merge commit으로 머지 (브랜치는 지우지 않는다)
 git switch main
 git pull
-git branch -D feat/<기능>
-git push origin --delete feat/<기능>
 ```          # 코드블록 닫기(백틱 3개)

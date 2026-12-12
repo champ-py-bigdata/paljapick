@@ -1,0 +1,117 @@
+"""대화 그래프의 공유 상태 (docs/agents.md 4장이 기준 문서).
+
+에이전트끼리 직접 주고받지 않고, 모두 이 상태를 읽고 자기 칸만 쓴다.
+노드는 바뀐 칸만 dict로 돌려준다.
+"""
+
+from __future__ import annotations
+
+import operator
+from typing import Annotated, Literal, TypedDict
+
+from pydantic import BaseModel, Field
+
+Category = Literal["LOVE", "MONEY", "CAREER", "HEALTH", "SELF", "MIND", "FUTURE", "DECIDE", "READING"]
+Intent = Literal["saju_question", "concept_question", "followup", "smalltalk", "out_of_scope"]
+RiskFlag = Literal["medical", "legal", "investment", "self_harm"]
+
+
+class ChatMessage(TypedDict):
+    role: Literal["user", "assistant", "system"]
+    content: str
+
+
+class TimeRef(BaseModel):
+    """질문 속 시기 표현. "올해" → 실제 연도로 바꾼 값."""
+
+    text: str
+    year: int | None = None
+    month: int | None = None
+
+
+class RouteDecision(BaseModel):
+    """① Router 출력."""
+
+    intent: Intent
+    categories: list[Category] = Field(default_factory=list, max_length=3)
+    time_ref: TimeRef | None = None
+    search_query: str | None = None
+    needs_memory: bool = False
+    risk_flags: list[RiskFlag] = Field(default_factory=list)
+
+
+class SajuFacts(BaseModel):
+    """② SajuAnalyst 출력. M1 엔진이 붙으면 기둥·오행·십성 칸이 채워진다."""
+
+    reading_id: int
+    name: str = ""
+    birth_date: str | None = None
+    birth_time: str | None = None
+    calendar_type: str = "SOLAR"
+    is_leap_month: bool = False
+    gender: str = ""
+    elements: dict[str, float] | None = None
+    ten_gods: dict[str, float] | None = None
+    summary: str = ""
+    config_line: str = ""  # "30분 보정 · 자시부터 다음 날" — Counselor가 설정 차이를 설명할 때 쓴다
+    is_stub: bool = True  # 엔진 전 예시 값인지
+
+
+class LuckPeriod(BaseModel):
+    """질문 시기의 대운·세운·월운. M1 엔진에서 채운다."""
+
+    year: int | None = None
+    daeun: str | None = None
+    seun: str | None = None
+    wolun: str | None = None
+
+
+class Evidence(BaseModel):
+    """③ 지식 근거 한 조각 (F4 근거 카드)."""
+
+    doc_id: str
+    title: str
+    text: str
+    score: float = 0.0
+
+
+class MemorySnippet(BaseModel):
+    text: str
+    score: float = 0.0
+
+
+class Fix(BaseModel):
+    """⑤ 문장 단위 교정·삭제 기록."""
+
+    kind: Literal["fact", "safety", "citation"]
+    before: str
+    after: str | None = None  # None이면 삭제
+
+
+class Verdict(BaseModel):
+    passed: bool
+    reasons: list[str] = Field(default_factory=list)
+
+
+class ConsultState(TypedDict, total=False):
+    # 입력
+    session_id: str
+    user_id: int
+    reading_id: int | None
+    session_category: Category
+    user_message: str
+    history: list[ChatMessage]
+    streaming: bool  # True: v2 SSE 경로, False: 기존 /messages 경로
+
+    # 각 에이전트가 쓰는 칸
+    route: RouteDecision | None  # ①
+    saju: SajuFacts | None  # ②
+    luck: LuckPeriod | None  # ②
+    caveats: list[str]  # ② 시주 미상 등
+    evidence: list[Evidence]  # ③
+    memories: list[MemorySnippet]  # ③
+    answer: str | None  # ④ / ④s / Guardrail
+    answer_model: str | None  # 답변을 만든 모델 이름 (ConversationMessage.model에 저장)
+    fixes: Annotated[list[Fix], operator.add]  # ⑤ 문장마다 쌓인다
+    verdict: Verdict | None  # ⑤
+    rewrites: int  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)

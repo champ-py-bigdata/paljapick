@@ -232,6 +232,23 @@ class ConsultState(TypedDict):
 - `fixes`에 `operator.add`를 붙인 이유: 문장마다 교정 기록이 생기므로 덮어쓰지 않고 목록으로 쌓는다. (LangGraph 리듀서)
 - M5 팬아웃 실험에서는 `drafts: Annotated[list[Draft], operator.add]` 칸을 추가해 동시 실행한 Counselor 초안을 모은다.
 - 노드는 바뀐 칸만 반환한다. → 어떤 에이전트가 무엇을 바꿨는지 추적이 쉽다.
+- **구현에서 더한 칸 (2026-12-12):** `answer_model` — 답변을 만든 모델 이름. `ConversationMessage.model`에 저장해 평가·비용 추적에 쓴다. (Guardrail·Smalltalk 규칙 답변은 `guardrail`/`rule`)
+
+### 골격 구현 상태 (M1 1단계, 2026-12-12)
+`agents/` 패키지로 그래프를 조립하고 기존 `/messages`가 이 그래프를 거치게 했다. 서비스 동작이 바뀌지 않도록 Counselor는 당분간 기존 상담 프롬프트와 `chat_complete`를 그대로 부른다.
+
+| 노드 | 지금 | 바꿔 끼울 때 |
+|---|---|---|
+| Router | 키워드 규칙 (자해 표현, 잡담, "~가 뭐야?" 개념 질문) | M3: 소형 LLM 구조화 출력. 자해 규칙은 계속 함께 쓴다 |
+| SajuAnalyst | `SajuReading` 저장값 + "시주 미상" + 적용 기준 한 줄. 본인 사주만 읽는다 | M1 끝: `saju_engine` |
+| Retriever | 빈 근거 | M3: M2 하이브리드 검색 |
+| Counselor | 기존 프롬프트 + `chat_complete` | M3 초: 카테고리별 YAML 프롬프트 + 문장 버퍼 |
+| Smalltalk | 고정 답변 | M3: 소형 LLM |
+| Verifier | 항상 통과 (재작성 루프 연결은 테스트로 확인) | M3 끝: 문장 규칙 검사 |
+| Guardrail | **실제 구현.** 자해 표현에는 109·1577-0199·112/119 안내 | — |
+
+- 진행 단계 이벤트(`stage`)는 `get_stream_writer()`로 이미 발행한다. `stream_mode="custom"`으로 받으면 M4 SSE에 바로 쓸 수 있다.
+- 주의: `stream_mode="custom"`은 노드를 별도 스레드에서 실행한다. 노드 안에서 Django ORM을 쓰면 스레드별 DB 연결이 생기므로, M4 SSE에서는 async 뷰 + `sync_to_async` 또는 상태에 미리 읽어 두는 방식을 정한다.
 
 ---
 
@@ -407,7 +424,7 @@ agents/
 
 | 순서 | 작업 | 시점 | 이 단계가 끝나면 |
 |---|---|---|---|
-| 1 | `state.py` 확정 + **모든 노드를 가짜 구현(고정값 반환)으로 연결** + 그래프 경로 테스트 | M1 첫 주 | 질문 → 고정 답변이 기존 `/messages`로 나감 |
+| 1 | `state.py` 확정 + **모든 노드를 가짜 구현(고정값 반환)으로 연결** + 그래프 경로 테스트 | M1 첫 주 **(완료 2026-12-12)** | 질문 → 고정 답변이 기존 `/messages`로 나감 |
 | 2 | SajuAnalyst를 진짜 엔진으로 교체 | M1 끝 | 답변에 실제 사주 값이 들어감 |
 | 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 | 기존 서비스 수준 + 실제 사주 |
 | 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 | 근거 인용이 붙음 |
