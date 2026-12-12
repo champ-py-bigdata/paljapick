@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}팔자픽 계산 기준 — 팔자픽{% endblock %}
+
+{% block content %}
+<article class="rules">
+  <header class="register__head">
+    <h1>팔자픽 계산 기준</h1>
+    <p class="field__help">만세력마다 기준이 조금씩 달라요. 팔자픽은 아래 기준으로 계산하고, 그대로 공개해요. (엔진 {{ engine_version }})</p>
+  </header>
+
+  <section class="panel">
+    <h2 class="panel__title">시간과 날짜</h2>
+    <ul>
+      <li><strong>30분 보정 (기본):</strong> 한국 표준시(동경 135°)와 서울 경도(약 127°)의 차이만큼 30분을 빼서 봐요. 1950년대처럼 표준시가 UTC+8:30이던 때와 서머타임은 자동으로 반영해요.</li>
+      <li><strong>시태양시 (선택):</strong> 서울 경도로 보정한 뒤 균시차(계절에 따라 −14분~+16분)를 더해 실제 해의 위치로 시간을 봐요.</li>
+      <li><strong>연주·월주:</strong> 입춘에 해가 바뀌고, 각 달의 절입 시각에 달이 바뀌어요. 절기 시각은 천문 계산으로 구하고 한국천문연구원 발표값과 1분 안에서 맞춰 봤어요.</li>
+      <li><strong>자시:</strong> 기본은 밤 11시부터 다음 날이에요. 야자시/조자시를 켜면 자정 전(야자시)은 그날 일주로, 시주는 다음 날 자시로 봐요.</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel__title">신강·신약</h2>
+    <p>일간을 돕는 글자(비겁·인성)가 있는 자리의 점수를 더해요.</p>
+    <ul>
+      <li><strong>득령 (월지) {{ points.month_branch }}점:</strong> 절입 뒤 지난 날수로 그 달을 맡은 천간(사령)을 정하고, 그 천간이 일간을 돕는지 봐요.</li>
+      <li><strong>득지 (일지) {{ points.day_branch }}점</strong></li>
+      <li><strong>득세 (나머지):</strong> 연간·월간·시간 각 {{ points.year_stem }}점, 연지 {{ points.year_branch }}점, 시지 {{ points.hour_branch }}점</li>
+      <li>{{ strong_at }}점 이상 신강, {{ weak_at }}점 이하 신약, 그 사이는 중화예요. 시간을 모르면 75점 만점을 100점으로 바꿔 계산해요.</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel__title">오행 해석 보정 (선택)</h2>
+    <p>두 보정 모두 여덟 글자는 바꾸지 않고 오행 비율만 바꿔요.</p>
+    <h3>합에 따른 오행 변화</h3>
+    <ul>
+      <li>붙어 있는 기둥끼리의 천간합(甲己→토, 乙庚→금, 丙辛→수, 丁壬→목, 戊癸→화)과 지지 육합(子丑→토, 寅亥→목, 卯戌→화, 辰酉→금, 巳申→수, 午未→화)만 봐요.</li>
+      <li>태어난 달의 지지(월지) 오행이 바뀔 오행과 같거나 그 오행을 생해야 해요.</li>
+      <li>두 글자 중 하나라도 충을 받으면 합이 풀린 것으로 봐요.</li>
+      <li>일간은 바뀌지 않아요.</li>
+    </ul>
+    <h3>조후·궁성</h3>
+    <ul>
+      <li><strong>궁성:</strong> 계절을 쥔 자리인 월지를 {{ month_weight|floatformat:"-1" }}배로 세요.</li>
+      <li><strong>조후:</strong> 여름(巳午未월)에 태어나면 화를, 겨울(亥子丑월)에 태어나면 수를 {{ johu_points|floatformat:"-1" }}만큼 더해 더위·추위를 반영해요. 봄·가을은 보정하지 않아요.</li>
+    </ul>
+  </section>
+</article>
+{% endblock %}

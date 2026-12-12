@@ -14,8 +14,16 @@ from .models import SajuReading
 MODEL_VERSION = f"engine-{ENGINE_VERSION}"
 
 
+SETTING_FIELDS = ["yajasi_split", "true_solar", "hap_transform", "johu_gungseong"]
+
+
 def config_for(reading: SajuReading) -> SajuConfig:
-    return SajuConfig(day_boundary="yajasi_split" if reading.yajasi_split else "jasi_23")
+    return SajuConfig(
+        time_correction="true_solar" if reading.true_solar else "kr_30min",
+        day_boundary="yajasi_split" if reading.yajasi_split else "jasi_23",
+        hap_transform=reading.hap_transform,
+        johu_gungseong=reading.johu_gungseong,
+    )
 
 
 def birth_for(reading: SajuReading) -> BirthInput:
