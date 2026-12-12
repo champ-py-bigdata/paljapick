@@ -46,7 +46,7 @@ def test_create_session_accepts_legacy_key(auth_client, reading):
 def test_send_message_uses_mock_llm(auth_client, session):
     resp = post_json(auth_client, f"/api/session/{session.id}/messages", {"message": "요즘 연애운 어때?"})
     assert resp.status_code == 200
-    assert resp.json()["model"] == "mock"
+    assert resp.json()["model"].startswith("mock counselor/_base@v")  # 모델 + 프롬프트 버전
     assert list(session.messages.values_list("role", flat=True)) == ["user", "assistant"]
 
 

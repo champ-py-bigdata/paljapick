@@ -25,6 +25,16 @@ def current_luck(raw: dict, today: date) -> LuckPeriod:
     )
 
 
+POSITION_KO = {"year": "연", "month": "월", "day": "일", "hour": "시"}
+
+
+def _relation_text(r: dict) -> str:
+    """엔진의 합·충 기록을 한 줄로. 예: 천간합 연-월 甲己(토)"""
+    a, b = (POSITION_KO.get(r.get(k), r.get(k)) for k in ("a", "b"))
+    element = f"({r['element']})" if r.get("element") else ""
+    return f"{r['kind']} {a}-{b} {r['chars']}{element}"
+
+
 def saju_analyst(state: ConsultState) -> dict:
     emit_stage("saju")
     reading_id = state.get("reading_id")
@@ -46,6 +56,11 @@ def saju_analyst(state: ConsultState) -> dict:
         calendar_type=reading.calendar_type,
         is_leap_month=reading.is_leap_month,
         gender=reading.gender,
+        day_master=raw.get("day_master"),
+        pillars={k: (raw[k] or {}).get("text") if raw.get(k) else None for k in POSITION_KO},
+        pillar_ten_gods=raw.get("pillar_ten_gods"),
+        strength=raw.get("strength"),
+        relations=[_relation_text(r) for r in raw.get("relations") or []],
         elements=raw["elements"],
         ten_gods=raw["ten_gods"],
         summary=reading.summary_text,
