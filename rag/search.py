@@ -106,8 +106,10 @@ class HybridSearcher:
         return [key for key, _ in self.store.search(vec, k) if key in self.by_key]
 
     def bm25_ranking(self, query: str, k: int = CANDIDATES) -> list[str]:
+        if not self.bm25:
+            return []
         tokens = tokenize(query)
-        if not self.bm25 or not tokens:
+        if not tokens:
             return []
         scores = self.bm25.get_scores(tokens)
         # 점수가 아니라 "겹치는 낱말이 있는가"로 거른다. 거의 모든 청크에 나오는 낱말은 IDF가 음수가 될 수 있다.

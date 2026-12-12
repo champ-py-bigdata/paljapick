@@ -241,8 +241,8 @@ class ConsultState(TypedDict):
 |---|---|---|
 | Router | 키워드 규칙 (자해 표현, 잡담, "~가 뭐야?" 개념 질문) | M3: 소형 LLM 구조화 출력. 자해 규칙은 계속 함께 쓴다 |
 | SajuAnalyst | `SajuReading` 저장값 + "시주 미상" + 적용 기준 한 줄. 본인 사주만 읽는다 | M1 끝: `saju_engine` |
-| Retriever | 빈 근거 | M3: M2 하이브리드 검색 (`rag.search.get_searcher`, 2026-12-13 구현됨) |
-| Counselor | 기존 프롬프트 + `chat_complete` | M3 초: 카테고리별 YAML 프롬프트 + 문장 버퍼 |
+| Retriever | **실제 구현 (M3 1단계, 2026-12-13).** M2 하이브리드 검색, `search_query`(없으면 원문)·카테고리·사주 가산점, top 5. 실패하면 빈 근거 | M4: 메모리 검색 |
+| Counselor | **실제 구현 (M3 1단계, 2026-12-13).** `agents/prompts/counselor/` 공통 + 카테고리 9개(YAML + Jinja2), 복합 질문은 관점 이어 붙이기, `[n]` 인용(근거에 없는 번호는 지움), 추천 질문 구분자 파싱. 사주 사실은 해석 값만 보내고 이름·생년월일·성별은 보내지 않는다. `answer_model`에 `모델 + 프롬프트@버전`을 남긴다 | M4: 문장 버퍼 |
 | Smalltalk | 고정 답변 | M3: 소형 LLM |
 | Verifier | 항상 통과 (재작성 루프 연결은 테스트로 확인) | M3 끝: 문장 규칙 검사 |
 | Guardrail | **실제 구현.** 자해 표현에는 109·1577-0199·112/119 안내 | — |
@@ -426,8 +426,8 @@ agents/
 |---|---|---|---|
 | 1 | `state.py` 확정 + **모든 노드를 가짜 구현(고정값 반환)으로 연결** + 그래프 경로 테스트 | M1 첫 주 **(완료 2026-12-12)** | 질문 → 고정 답변이 기존 `/messages`로 나감 |
 | 2 | SajuAnalyst를 진짜 엔진으로 교체 | M1 끝 | 답변에 실제 사주 값이 들어감 |
-| 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 | 기존 서비스 수준 + 실제 사주 |
-| 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 | 근거 인용이 붙음 |
+| 3 | Counselor를 진짜 LLM으로 교체 (기존 `TEMPLATES` 이식) | M3 초 **(완료 2026-12-13)** | 기존 서비스 수준 + 실제 사주 |
+| 4 | Retriever 교체 (M2 결과 연결) + F4 근거 카드 | M3 **(검색 연결·API `evidence` 완료 2026-12-13, 카드 화면은 상담 화면 개편 때)** | 근거 인용이 붙음 |
 | 5 | Router 교체 + Guardrail + Smalltalk | M3 | 질문 유형별 경로 분기 |
 | 6 | Verifier 규칙 + 문장 버퍼 + F9 피드백 | M3 끝 | 사실 일치율 측정 가능 |
 | 7 | SSE 스트리밍 + 진행 단계 UI | M4 | 실시간 응답 |

@@ -152,16 +152,23 @@ def messages(request, sid):
         user_message=user_text,
         history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
     )
+    evidence, suggestions = [], []
     try:
         result = run_consult(state)
         ai_text = (result.get("answer") or "").strip() or FALLBACK_REPLY
-        model = result.get("answer_model") or ""
+        model = (result.get("answer_model") or "")[:50]
+        # F4 근거 카드: 답변의 [n]이 이 목록의 n번째를 가리킨다
+        evidence = [
+            {"n": i, "doc_id": e.doc_id, "title": e.title, "heading": e.heading}
+            for i, e in enumerate(result.get("evidence") or [], 1)
+        ]
+        suggestions = list(result.get("suggestions") or [])
     except Exception:
         logger.exception("consult graph failed")
         ai_text, model = FALLBACK_REPLY, "fallback"
 
     ConversationMessage.objects.create(session=session, role="assistant", content=ai_text, model=model)
-    return j({"reply": ai_text, "model": model})
+    return j({"reply": ai_text, "model": model, "evidence": evidence, "suggestions": suggestions})
 
 
 # ── 세션 종료 ────────────────────────────────────────────────────────

@@ -41,7 +41,7 @@ class RouteDecision(BaseModel):
 
 
 class SajuFacts(BaseModel):
-    """② SajuAnalyst 출력. M1 엔진이 붙으면 기둥·오행·십성 칸이 채워진다."""
+    """② SajuAnalyst 출력. 엔진 결과에서 Counselor·Verifier가 쓰는 값만 옮긴다."""
 
     reading_id: int
     name: str = ""
@@ -50,6 +50,11 @@ class SajuFacts(BaseModel):
     calendar_type: str = "SOLAR"
     is_leap_month: bool = False
     gender: str = ""
+    day_master: str | None = None  # 일간 (예: "甲")
+    pillars: dict[str, str | None] | None = None  # {"year": "甲子", …, "hour": None(시주 미상)}
+    pillar_ten_gods: dict[str, dict[str, str]] | None = None  # 기둥별 {"stem": 십성, "branch": 십성}
+    strength: str | None = None  # 신강 | 신약 | 중화 (팔자픽 기준)
+    relations: list[str] = Field(default_factory=list)  # "천간합 연-월 甲己(토)"
     elements: dict[str, float] | None = None
     ten_gods: dict[str, float] | None = None
     summary: str = ""
@@ -71,6 +76,7 @@ class Evidence(BaseModel):
 
     doc_id: str
     title: str
+    heading: str = ""
     text: str
     score: float = 0.0
 
@@ -112,6 +118,7 @@ class ConsultState(TypedDict, total=False):
     memories: list[MemorySnippet]  # ③
     answer: str | None  # ④ / ④s / Guardrail
     answer_model: str | None  # 답변을 만든 모델 이름 (ConversationMessage.model에 저장)
+    suggestions: list[str]  # ④ 추천 후속 질문 (답변 끝 구분자 뒤)
     fixes: Annotated[list[Fix], operator.add]  # ⑤ 문장마다 쌓인다
     verdict: Verdict | None  # ⑤
     rewrites: int  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)

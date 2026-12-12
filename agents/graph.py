@@ -80,6 +80,7 @@ def initial_state(
         "memories": [],
         "answer": None,
         "answer_model": None,
+        "suggestions": [],
         "fixes": [],
         "verdict": None,
         "rewrites": 0,
