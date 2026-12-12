@@ -27,7 +27,7 @@ def test_signup_rejects_weak_password(client):
 def test_signup_creates_user_and_reading(client):
     pw = "Tiger-river-42"
     resp = client.post("/signup", {**SIGNUP, "password": pw, "password2": pw})
-    assert resp.status_code == 302
+    assert resp.status_code == 302  # 예전 가입 폼처럼 생년월일을 같이 보내면 사주도 만든다
     reading = SajuReading.objects.get(user__username="newbie")
     assert str(reading.birth_date_input) == "1995-03-01"
     assert reading.model_version == "stub"
