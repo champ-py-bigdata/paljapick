@@ -1,0 +1,8 @@
+{% extends "allauth/layouts/base.html" %}
+{% load allauth %}
+{% block head_title %}로그인을 취소했어요{% endblock head_title %}
+{% block content %}
+  {% element h1 %}로그인을 취소했어요{% endelement %}
+  {% url 'web:login' as login_url %}
+  {% element p %}잘못 누르셨다면 <a href="{{ login_url }}">로그인 화면</a>에서 다시 시도해 주세요.{% endelement %}
+{% endblock content %}

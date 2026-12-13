@@ -1,0 +1,7 @@
+{% load allauth %}
+<form class="auth-form" method="{{ attrs.method }}"{% if attrs.action %} action="{{ attrs.action }}"{% endif %}{% if attrs.id %} id="{{ attrs.id }}"{% endif %} novalidate>
+  {% slot body %}{% endslot %}
+  {% if slots.actions %}
+    <div class="auth-form__actions">{% slot actions %}{% endslot %}</div>
+  {% endif %}
+</form>

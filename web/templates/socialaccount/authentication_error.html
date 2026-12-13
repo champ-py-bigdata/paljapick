@@ -1,0 +1,8 @@
+{% extends "allauth/layouts/base.html" %}
+{% load allauth %}
+{% block head_title %}로그인하지 못했어요{% endblock head_title %}
+{% block content %}
+  {% element h1 %}로그인하지 못했어요{% endelement %}
+  {% url 'web:login' as login_url %}
+  {% element p %}카카오·구글에서 로그인 정보를 받지 못했어요. 잠시 뒤 <a href="{{ login_url }}">다시 시도</a>하거나 아이디로 로그인해 주세요.{% endelement %}
+{% endblock content %}

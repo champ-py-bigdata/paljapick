@@ -40,6 +40,8 @@ X_FRAME_OPTIONS = "DENY"
 SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 
 AXES_IPWARE_PROXY_COUNT = int(os.getenv("AXES_PROXY_COUNT", "1"))
+# 인증·비밀번호 재설정 메일 속 링크와 소셜 로그인 리디렉트 주소를 https로 만든다
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
 
 # ── 오류 추적 (Sentry). 개인정보는 보내지 않는다 ────────────────────
 _sentry_dsn = os.getenv("SENTRY_DSN")

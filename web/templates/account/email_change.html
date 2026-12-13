@@ -1,0 +1,42 @@
+{% extends "allauth/layouts/base.html" %}
+{% load allauth %}
+{# ACCOUNT_CHANGE_EMAIL 모드: 계정마다 이메일 하나. 새 주소는 확인한 뒤에 바뀐다 #}
+{% block head_title %}이메일{% endblock head_title %}
+{% block content %}
+  {% element h1 %}이메일{% endelement %}
+  {% if current_emailaddress %}
+    <dl class="def-list">
+      <dt>지금 이메일</dt>
+      <dd>{{ current_emailaddress.email }}
+        {% if current_emailaddress.verified %}<span class="badge badge--open">확인됨</span>{% else %}<span class="badge badge--warn">확인 전</span>{% endif %}
+      </dd>
+    </dl>
+  {% else %}
+    {% element p %}아직 등록한 이메일이 없어요. 등록하면 비밀번호를 잊었을 때 다시 정할 수 있고, 상담 요약을 메일로 받을 수 있어요.{% endelement %}
+  {% endif %}
+
+  {% if new_emailaddress %}
+    <div class="note">
+      <p class="note__text"><strong>{{ new_emailaddress.email }}</strong>{% if current_emailaddress %}(으)로 바꾸는 중이에요{% endif %}. 메일의 링크를 열어 확인해 주세요.</p>
+      <form method="post" action="{% url 'account_email' %}" class="btn-row note__actions">
+        {% csrf_token %}
+        <input type="hidden" name="email" value="{{ new_emailaddress.email }}">
+        <button class="btn btn--secondary" type="submit" name="action_send">확인 메일 다시 보내기</button>
+        {% if current_emailaddress %}<button class="btn btn--link" type="submit" name="action_remove">바꾸지 않기</button>{% endif %}
+      </form>
+    </div>
+  {% endif %}
+
+  <form class="auth-form" method="post" action="{% url 'account_email' %}" novalidate>
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ form.email.auto_id }}">{% if current_emailaddress or new_emailaddress %}새 이메일{% else %}이메일{% endif %}</label>
+      <input class="input" id="{{ form.email.auto_id }}" name="email" type="email" autocomplete="email"
+             value="{{ form.email.value|default:'' }}"{% if form.email.errors %} aria-invalid="true" aria-describedby="{{ form.email.auto_id }}-errors"{% endif %}>
+      {% if form.email.errors %}<p id="{{ form.email.auto_id }}-errors" class="field__error">{{ form.email.errors|join:" " }}</p>{% endif %}
+    </div>
+    <div class="auth-form__actions">
+      <button class="btn btn--primary btn--block" type="submit" name="action_add">{% if current_emailaddress %}이메일 바꾸기{% else %}이메일 등록{% endif %}</button>
+    </div>
+  </form>
+{% endblock content %}

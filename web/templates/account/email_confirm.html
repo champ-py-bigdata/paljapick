@@ -1,0 +1,23 @@
+{% extends "allauth/layouts/base.html" %}
+{% load allauth %}
+{% block head_title %}이메일 확인{% endblock head_title %}
+{% block content %}
+  {% element h1 %}이메일 확인{% endelement %}
+  {% if confirmation %}
+    {% if can_confirm %}
+      {% element p %}<strong>{{ confirmation.email_address.email }}</strong>이(가) 내 이메일이 맞나요?{% endelement %}
+      {% url 'account_confirm_email' confirmation.key as action_url %}
+      {% element form method="post" action=action_url %}
+        {% slot actions %}
+          {% csrf_token %}
+          {{ redirect_field }}
+          {% element button type="submit" %}네, 확인했어요{% endelement %}
+        {% endslot %}
+      {% endelement %}
+    {% else %}
+      {% element p %}이 이메일은 다른 계정에서 이미 확인했어요.{% endelement %}
+    {% endif %}
+  {% else %}
+    {% element p %}이미 썼거나 기간(3일)이 지난 링크예요. 내 정보 화면에서 확인 메일을 다시 받아 주세요.{% endelement %}
+  {% endif %}
+{% endblock content %}

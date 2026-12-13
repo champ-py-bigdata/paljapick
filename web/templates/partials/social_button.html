@@ -1,0 +1,7 @@
+{% load socialaccount %}
+<form method="post" action="{% provider_login_url provider.id process='login' next=next %}">
+  {% csrf_token %}
+  <button class="btn btn--block social-btn social-btn--{{ provider.id }}" type="submit">
+    {% if provider.id == "kakao" %}카카오로 계속하기{% elif provider.id == "google" %}구글로 계속하기{% else %}{{ provider.name }}로 계속하기{% endif %}
+  </button>
+</form>

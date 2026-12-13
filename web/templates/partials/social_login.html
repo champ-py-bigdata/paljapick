@@ -1,0 +1,12 @@
+{% load socialaccount %}
+{# 소셜 로그인 버튼 (platform.md 3장). 키를 넣은 공급자만 보인다. POST 폼이라 중간 확인 화면 없이 공급자로 간다 #}
+{% get_providers as providers %}
+{% if providers %}
+  <div class="social-login">
+    {# 카카오를 먼저 (국내 사용자가 더 많이 쓴다) #}
+    {% for provider in providers %}{% if provider.id == "kakao" %}{% include "partials/social_button.html" %}{% endif %}{% endfor %}
+    {% for provider in providers %}{% if provider.id != "kakao" %}{% include "partials/social_button.html" %}{% endif %}{% endfor %}
+    <p class="social-login__note">이름·프로필 사진은 받지 않아요. 처음이면 바로 가입돼요.</p>
+  </div>
+  <p class="divider"><span>또는 {{ divider_label|default:"아이디로" }}</span></p>
+{% endif %}

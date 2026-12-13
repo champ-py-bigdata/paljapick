@@ -31,6 +31,12 @@ INSTALLED_APPS = [
     "whitenoise.runserver_nostatic",
     "django.contrib.staticfiles",
     "axes",
+    # 소셜 로그인·비밀번호 재설정·이메일 인증 (platform.md 3장). 로그인·가입 화면은 우리 뷰(web/views.py)를 쓴다
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
+    "allauth.socialaccount.providers.kakao",
     "core",
     "web",
     "consult",
@@ -46,13 +52,15 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     # 로그인 실패 제한. 반드시 마지막에 둔다.
     "axes.middleware.AxesMiddleware",
 ]
 
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+    # 아이디 또는 이메일로 로그인 (ACCOUNT_LOGIN_METHODS). 소셜 로그인도 이 백엔드로 들어온다
+    "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
 ROOT_URLCONF = "paljapick.urls"
@@ -97,6 +105,52 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# ── django-allauth (platform.md 3장) ────────────────────────────────
+# 로그인·가입은 우리 화면(/login, /signup)을 쓰고, allauth에서는 소셜 로그인·비밀번호 재설정·이메일 인증만 쓴다.
+ACCOUNT_ADAPTER = "core.accounts.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "core.accounts.SocialAccountAdapter"
+ACCOUNT_LOGIN_METHODS = {"username", "email"}
+ACCOUNT_SIGNUP_FIELDS = ["username*", "email", "password1*", "password2*"]  # 이메일은 선택
+ACCOUNT_UNIQUE_EMAIL = True
+ACCOUNT_CHANGE_EMAIL = True  # 계정마다 이메일 하나. 새 주소는 확인한 뒤에 바뀐다
+# 이메일 인증은 선택: 인증하지 않아도 로그인·상담은 된다. 상담 요약 메일은 인증된 이메일로만 보낸다
+ACCOUNT_EMAIL_VERIFICATION = "optional"
+ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[팔자픽] "
+ACCOUNT_PREVENT_ENUMERATION = True  # 비밀번호 재설정에서 가입 여부를 드러내지 않는다
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = os.getenv("ACCOUNT_DEFAULT_HTTP_PROTOCOL", "http")
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_EMAIL_REQUIRED = False  # 카카오는 비즈 앱이 아니면 이메일을 못 받는다 (platform.md 3장)
+# 이메일이 같다고 기존 계정에 자동으로 붙이지 않는다 (공급자의 이메일 인증을 믿을 수 없는 경우가 있다)
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_STORE_TOKENS = False  # 로그인 뒤에 공급자 API를 부르지 않으므로 토큰을 저장하지 않는다
+SOCIALACCOUNT_LOGIN_ON_GET = False  # 소셜 로그인 버튼은 POST 폼이다 (CSRF)
+
+
+def _social_providers() -> dict:
+    """키가 있는 공급자만 켠다. 이름·사진은 받지 않는다 (실명을 받지 않음, platform.md 4장)."""
+    providers = {}
+    if os.getenv("GOOGLE_CLIENT_ID"):
+        providers["google"] = {
+            "APPS": [
+                {"client_id": os.getenv("GOOGLE_CLIENT_ID"), "secret": os.getenv("GOOGLE_CLIENT_SECRET", "")}
+            ],
+            "SCOPE": ["email"],
+            "AUTH_PARAMS": {"prompt": "select_account"},
+        }
+    if os.getenv("KAKAO_CLIENT_ID"):
+        # 카카오 동의 항목: 비즈 앱이 아니면 이메일(account_email)을 요청할 수 없다. 받을 수 있으면 KAKAO_SCOPE=account_email
+        providers["kakao"] = {
+            "APPS": [
+                {"client_id": os.getenv("KAKAO_CLIENT_ID"), "secret": os.getenv("KAKAO_CLIENT_SECRET", "")}
+            ],
+            "SCOPE": env_list("KAKAO_SCOPE"),
+        }
+    return providers
+
+
+SOCIALACCOUNT_PROVIDERS = _social_providers()
 
 # 로그인 실패 제한 (django-axes): 아이디 + IP 조합으로 5회 실패 시 30분 잠금
 AXES_FAILURE_LIMIT = 5

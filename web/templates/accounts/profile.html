@@ -9,9 +9,38 @@
   <dl class="def-list">
     <dt>아이디</dt>
     <dd>{{ user.get_username }}</dd>
+    {% if social %}
+      <dt>로그인 방법</dt>
+      <dd>{{ social|join:", " }} 계정으로 로그인{% if has_password %} · 비밀번호{% endif %}</dd>
+    {% endif %}
     <dt>이메일</dt>
-    <dd>{{ user.email|default:"등록되지 않음" }}</dd>
+    <dd>
+      {% if email.email %}
+        {{ email.email }}
+        {% if email.verified %}<span class="badge badge--open">확인됨</span>
+        {% else %}<span class="badge badge--warn">확인 전</span>{% endif %}
+      {% else %}
+        등록되지 않음
+      {% endif %}
+    </dd>
   </dl>
+
+  {% if email.email and not email.verified %}
+    <p class="note">이메일을 확인하면 비밀번호를 잊었을 때 다시 정할 수 있고, 상담 요약을 메일로 받을 수 있어요.</p>
+    <form method="post" action="{% url 'web:resend_verification' %}">
+      {% csrf_token %}
+      <button class="btn btn--secondary" type="submit">확인 메일 보내기</button>
+    </form>
+  {% endif %}
+
+  {% if not trial %}
+    <p class="profile-links">
+      <a href="{% url 'account_email' %}">{% if email.email %}이메일 바꾸기{% else %}이메일 등록{% endif %}</a>
+      ·
+      {% if has_password %}<a href="{% url 'account_change_password' %}">비밀번호 바꾸기</a>
+      {% else %}<a href="{% url 'account_set_password' %}">비밀번호 만들기</a>{% endif %}
+    </p>
+  {% endif %}
 </div>
 
 <div class="btn-row mt-5">

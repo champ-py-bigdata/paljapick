@@ -94,9 +94,19 @@ def test_export_own_session(auth_client, session):
     assert auth_client.get(f"/api/session/{session.id}/export.exe").status_code == 404
 
 
-def test_end_session(auth_client, session):
+def test_end_session_without_verified_email_queues_nothing(auth_client, session):
+    resp = post_json(auth_client, f"/api/session/{session.id}/end", {"email_opt_in": True})
+    assert resp.json() == {"status": "ENDED", "email_queued": False, "email_unverified": True}
+    assert not session.emails.exists()
+
+
+def test_end_session(auth_client, user, session):
+    from allauth.account.models import EmailAddress
+
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
     resp = post_json(auth_client, f"/api/session/{session.id}/end", {"email_opt_in": True})
     assert resp.json() == {"status": "ENDED", "email_queued": True}
+    assert session.emails.get().to_email == user.email
     session.refresh_from_db()
     assert session.status == "ENDED"
 

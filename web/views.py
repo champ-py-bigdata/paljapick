@@ -11,6 +11,7 @@ import logging
 import uuid
 from datetime import date, time
 
+from allauth.account.models import EmailAddress
 from axes.helpers import get_client_ip_address
 from django.conf import settings
 from django.contrib import messages
@@ -18,6 +19,7 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
 from django.http import JsonResponse
@@ -33,6 +35,7 @@ from agents import memory_writer
 from agents.cards import stem_label
 from agents.nodes.saju_analyst import current_luck
 from agents.oneliner import get_oneliner
+from core.accounts import LOGIN_BACKEND, email_in_use, email_status
 from core.categories import CATEGORY_GLYPHS, CATEGORY_QUESTIONS, home_topics, normalize_category_key
 from core.limits import remaining_today
 from core.models import (
@@ -176,7 +179,7 @@ def login_view(request):
             password=request.POST.get("password") or "",
         )
         if user:
-            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            login(request, user, backend=LOGIN_BACKEND)
             return redirect(_safe_next(request))
         messages.error(request, "아이디 또는 비밀번호가 올바르지 않습니다.")
     return _no_store(render(request, "accounts/login.html"))
@@ -210,6 +213,15 @@ def signup_view(request):
         return fail("비밀번호가 일치하지 않습니다.")
     if User.objects.filter(username=username).exists():
         return fail("이미 존재하는 아이디입니다.")
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            return fail("이메일 주소 형식이 올바르지 않습니다.")
+        if email_in_use(email):
+            return fail(
+                "이미 가입에 쓰인 이메일입니다. 비밀번호를 잊었다면 로그인 화면에서 재설정할 수 있어요."
+            )
     try:
         validate_password(password, user=User(username=username, email=email))
     except ValidationError as e:
@@ -219,6 +231,12 @@ def signup_view(request):
 
     with transaction.atomic():
         user = User.objects.create_user(username=username, email=email, password=password)
+        # allauth 이메일 목록에 올린다 (인증 전). 인증 메일은 트랜잭션이 끝난 뒤 보낸다
+        address = (
+            EmailAddress.objects.create(user=user, email=email, primary=True, verified=False)
+            if email
+            else None
+        )
         if birth_date and not birth_error:
             reading = SajuReading.objects.create(
                 user=user,
@@ -233,7 +251,9 @@ def signup_view(request):
                 reading.delete()
                 birth_error = "없는 날짜"
 
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    login(request, user, backend=LOGIN_BACKEND)
+    if address:
+        _send_confirmation(request, address, signup=True)
     if birth_date and not birth_error:
         return redirect("web:reading_mine")
     messages.success(request, "가입했어요. 이제 내 사주를 등록해 주세요.")
@@ -255,7 +275,7 @@ def trial_view(request):
         except TrialUnavailable as e:
             messages.error(request, str(e))
         else:
-            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            login(request, user, backend=LOGIN_BACKEND)
             messages.success(request, "체험 계정을 만들었어요. 주제를 고르고 바로 물어보세요.")
             return redirect("web:home")
     return _no_store(
@@ -271,9 +291,53 @@ def trial_view(request):
     )
 
 
+def _send_confirmation(request, address, *, signup=False) -> bool:
+    try:
+        address.send_confirmation(request, signup=signup)
+    except Exception:  # 메일 서버 오류가 가입·화면을 막지 않게
+        logger.exception("email confirmation send failed (user=%s)", address.user_id)
+        return False
+    return True
+
+
 @login_required
 def profile_view(request):
-    return render(request, "accounts/profile.html")
+    from allauth.socialaccount.models import SocialAccount
+
+    providers = {"google": "구글", "kakao": "카카오"}
+    social = [
+        providers.get(p, p)
+        for p in SocialAccount.objects.filter(user=request.user).values_list("provider", flat=True)
+    ]
+    return render(
+        request,
+        "accounts/profile.html",
+        {
+            "email": email_status(request.user),
+            "social": social,
+            "has_password": request.user.has_usable_password(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def resend_verification(request):
+    """내 정보 화면의 "확인 메일 다시 보내기". allauth 도입 전에 가입했으면 이메일 목록 행을 먼저 만든다."""
+    user = request.user
+    if not user.email:
+        messages.error(request, "등록된 이메일이 없어요.")
+        return redirect("web:profile")
+    address = EmailAddress.objects.filter(user=user, email__iexact=user.email).first()
+    if address is None:
+        address = EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=False)
+    if address.verified:
+        messages.info(request, "이미 확인한 이메일이에요.")
+    elif _send_confirmation(request, address):
+        messages.success(request, f"{address.email}(으)로 확인 메일을 보냈어요. 메일의 링크를 열어 주세요.")
+    else:
+        messages.error(request, "메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+    return redirect("web:profile")
 
 
 @require_http_methods(["GET", "POST"])
@@ -288,9 +352,13 @@ def logout_view(request):
 def delete_account(request):
     """회원 탈퇴 (S5). 비밀번호를 다시 확인한 뒤 계정과 관련 데이터를 모두 지운다."""
     trial = is_trial(request.user)  # 체험 계정은 비밀번호가 없으므로 확인 없이 끝낸다
+    # 소셜 로그인만 쓰는 사람도 비밀번호가 없다: 대신 "모두 지워진다"는 확인 체크를 받는다
+    has_password = request.user.has_usable_password()
     if request.method == "POST":
-        if not trial and not request.user.check_password(request.POST.get("password") or ""):
+        if not trial and has_password and not request.user.check_password(request.POST.get("password") or ""):
             messages.error(request, "비밀번호가 올바르지 않습니다.")
+        elif not trial and not has_password and request.POST.get("confirm") != "1":
+            messages.error(request, "탈퇴하려면 확인란에 체크해 주세요.")
         else:
             user = request.user
             logout(request)
@@ -302,7 +370,7 @@ def delete_account(request):
                 else "탈퇴가 완료되었습니다. 모든 데이터를 삭제했어요.",
             )
             return redirect("/")
-    return render(request, "accounts/delete_account.html", {"is_trial": trial})
+    return render(request, "accounts/delete_account.html", {"is_trial": trial, "has_password": has_password})
 
 
 # ── 카테고리 → 상담 세션 ─────────────────────────────────────────────

@@ -1381,3 +1381,42 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 }
 
 .memory-clear__body p { margin: 0 0 var(--space-3); font-size: var(--text-sm); }
+
+/* ── 소셜 로그인·allauth 화면 (M4) ─────────────────────── */
+.social-login { display: grid; gap: var(--space-2); }
+.social-login form { margin: 0; }
+.social-btn { min-height: 48px; font-weight: var(--weight-bold); }
+.social-btn--kakao { background: var(--color-kakao); border-color: var(--color-kakao); color: var(--color-kakao-text); }
+.social-btn--kakao:hover { filter: brightness(0.96); }
+.social-btn--google { background: var(--color-google); border: 1px solid var(--color-google-border); color: var(--color-google-text); }
+.social-btn--google:hover { background: var(--color-surface-muted); }
+.social-login__note { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); text-align: center; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.divider::before,
+.divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
+
+.auth-card__title { margin: 0 0 var(--space-4); font-size: var(--text-xl); text-align: center; }
+.auth-card__subtitle { margin: var(--space-5) 0 var(--space-3); font-size: var(--text-lg); }
+.auth-card__text { margin: 0 0 var(--space-4); color: var(--color-text-secondary); }
+.auth-card__aside { margin: var(--space-4) 0 0; font-size: var(--text-sm); text-align: center; }
+.auth-form { margin: 0 0 var(--space-4); }
+.auth-form__actions { display: grid; gap: var(--space-2); }
+.auth-panel + .auth-panel { margin-top: var(--space-5); }
+
+.field__error { margin: var(--space-1) 0 0; color: var(--color-danger); font-size: var(--text-sm); }
+.input[aria-invalid="true"] { border-color: var(--color-danger); }
+
+.profile-links { margin: var(--space-4) 0 0; font-size: var(--text-sm); }
+.note__text { margin: 0; }
+.note__actions { margin-top: var(--space-3); }
+.field__help ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+.field__help li + li { margin-top: 2px; }

@@ -1,0 +1,3 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}{% autoescape off %}{{ email }} 주소로 가입하려고 하셨지만, 이 주소로 가입한 계정이 이미 있어요.
+비밀번호가 기억나지 않으면 여기서 다시 정할 수 있어요: {{ password_reset_url }}{% endautoescape %}{% endblock content %}

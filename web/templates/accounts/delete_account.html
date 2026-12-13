@@ -16,11 +16,17 @@
 
   <form method="post">
     {% csrf_token %}
-    {% if not is_trial %}
+    {% if is_trial %}
+    {% elif has_password %}
       <div class="field">
         <label for="id_password">비밀번호 확인</label>
         <input class="input" id="id_password" type="password" name="password" autocomplete="current-password" required>
       </div>
+    {% else %}
+      <label class="check">
+        <input type="checkbox" name="confirm" value="1" required>
+        <span>계정과 사주·상담 기록이 모두 지워지고 되돌릴 수 없다는 것을 확인했어요.</span>
+      </label>
     {% endif %}
     <div class="btn-row">
       <button class="btn btn--danger" type="submit">{% if is_trial %}끝내고 지우기{% else %}탈퇴하기{% endif %}</button>
