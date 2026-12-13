@@ -8,7 +8,7 @@
 <section class="ask" aria-labelledby="ask-title">
   <p class="ask__eyebrow" aria-hidden="true"><span>四柱八字</span></p>
   <h1 id="ask-title" class="ask__title">
-    {% if user.is_authenticated %}{{ user.get_username }} 님, {% endif %}무엇이 고민인가요?
+    {% if user.is_authenticated and not trial %}{{ user.get_username }} 님, {% endif %}무엇이 고민인가요?
   </h1>
   <p class="ask__lead">주제를 고르고 질문을 적으면, 사주를 근거로 답해 드려요.</p>
 
@@ -49,9 +49,10 @@
       <div class="ask__gate">
         <div class="ask__gate-text">
           <p class="ask__gate-title">상담하려면 로그인이 필요해요</p>
-          <p class="ask__gate-desc">가입하고 사주를 등록하면, 적어 둔 질문으로 바로 상담을 시작할 수 있어요.</p>
+          <p class="ask__gate-desc">가입하고 사주를 등록하면, 적어 둔 질문으로 바로 상담을 시작할 수 있어요. 가입 없이 예시 사주로 체험해 볼 수도 있어요.</p>
         </div>
         <div class="btn-row">
+          <a class="btn btn--secondary" href="{% url 'web:trial' %}">체험해 보기</a>
           <a class="btn btn--secondary" href="{% url 'web:login' %}?next={% url 'web:home' %}">로그인</a>
           <a class="btn btn--primary" href="{% url 'web:signup' %}">회원가입</a>
         </div>

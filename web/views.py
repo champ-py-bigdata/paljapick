@@ -11,6 +11,8 @@ import logging
 import uuid
 from datetime import date, time
 
+from axes.helpers import get_client_ip_address
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
@@ -38,6 +40,7 @@ from core.models import (
     SajuReading,
 )
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
+from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
 from saju_engine import SajuConfig, seun
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
 
@@ -231,6 +234,37 @@ def signup_view(request):
     return redirect("web:reading_new")
 
 
+@never_cache
+@require_http_methods(["GET", "POST"])
+def trial_view(request):
+    """체험 계정 (platform.md 3장): 예시 사주를 고르면 임시 계정으로 바로 로그인한다.
+
+    홈에서 적어 둔 질문(PENDING_CONSULT_KEY)은 로그인 뒤에도 세션에 남아 홈에 다시 채워진다.
+    """
+    if request.user.is_authenticated:
+        return redirect("web:home")
+    if request.method == "POST":
+        try:
+            user = create_trial(request.POST.get("sample") or "", get_client_ip_address(request))
+        except TrialUnavailable as e:
+            messages.error(request, str(e))
+        else:
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(request, "체험 계정을 만들었어요. 주제를 고르고 바로 물어보세요.")
+            return redirect("web:home")
+    return _no_store(
+        render(
+            request,
+            "accounts/trial.html",
+            {
+                "samples": SAMPLES,
+                "trial_days": settings.TRIAL_DAYS,
+                "trial_limit": settings.TRIAL_DAILY_MESSAGE_LIMIT,
+            },
+        )
+    )
+
+
 @login_required
 def profile_view(request):
     return render(request, "accounts/profile.html")
@@ -247,16 +281,22 @@ def logout_view(request):
 @require_http_methods(["GET", "POST"])
 def delete_account(request):
     """회원 탈퇴 (S5). 비밀번호를 다시 확인한 뒤 계정과 관련 데이터를 모두 지운다."""
+    trial = is_trial(request.user)  # 체험 계정은 비밀번호가 없으므로 확인 없이 끝낸다
     if request.method == "POST":
-        if not request.user.check_password(request.POST.get("password") or ""):
+        if not trial and not request.user.check_password(request.POST.get("password") or ""):
             messages.error(request, "비밀번호가 올바르지 않습니다.")
         else:
             user = request.user
             logout(request)
             user.delete()  # 사주·세션·메시지·메일 대기열은 CASCADE로 함께 삭제
-            messages.success(request, "탈퇴가 완료되었습니다. 모든 데이터를 삭제했어요.")
+            messages.success(
+                request,
+                "체험을 끝냈어요. 모든 기록을 지웠어요."
+                if trial
+                else "탈퇴가 완료되었습니다. 모든 데이터를 삭제했어요.",
+            )
             return redirect("/")
-    return render(request, "accounts/delete_account.html")
+    return render(request, "accounts/delete_account.html", {"is_trial": trial})
 
 
 # ── 카테고리 → 상담 세션 ─────────────────────────────────────────────
@@ -376,6 +416,10 @@ def my_sessions_page(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def reading_new(request):
+    if is_trial(request.user):
+        # 체험 계정에는 실제 출생 정보를 받지 않는다 (platform.md 3장 "개인정보 입력 없음")
+        messages.info(request, "체험 계정은 예시 사주로만 상담해요. 내 사주로 보려면 회원가입해 주세요.")
+        return redirect("web:reading_mine")
     target_type = (request.POST.get("target_type") or request.GET.get("target") or "SELF").upper()
     if target_type not in ("SELF", "OTHER"):
         target_type = "SELF"

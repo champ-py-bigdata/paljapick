@@ -47,12 +47,14 @@
         {% else %}
           <p class="plus-menu__empty">아직 등록한 사람이 없어요.</p>
         {% endif %}
+        {% if not trial %}
         <a class="plus-menu__item plus-menu__item--add" role="menuitem" href="{% url 'web:reading_new' %}?target=other">
           <span class="plus-menu__avatar plus-menu__avatar--add" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </span>
           새 사람 등록하기
         </a>
+        {% endif %}
       </div>
 
       <div class="composer__box">
