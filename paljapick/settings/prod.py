@@ -45,6 +45,7 @@ ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
 
 # ── 오류 추적 (Sentry). 개인정보는 보내지 않는다 ────────────────────
 _sentry_dsn = os.getenv("SENTRY_DSN")
+SENTRY_ENABLED = bool(_sentry_dsn)  # 개인정보처리방침에 위탁처로 보여 줄지
 if _sentry_dsn:
     import sentry_sdk
 

@@ -47,6 +47,7 @@ from core.models import (
     SajuReading,
     UserMemory,
 )
+from core.privacy import forget_login_records, policy_context
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
 from saju_engine import SajuConfig, seun
@@ -362,7 +363,8 @@ def delete_account(request):
         else:
             user = request.user
             logout(request)
-            user.delete()  # 사주·세션·메시지·메일 대기열은 CASCADE로 함께 삭제
+            forget_login_records(user.get_username())
+            user.delete()  # 사주·세션·메시지·기억·메일 대기열·소셜 연결·이메일은 CASCADE로 함께 삭제
             messages.success(
                 request,
                 "체험을 끝냈어요. 모든 기록을 지웠어요."
@@ -601,6 +603,7 @@ def reading_detail(request, rid: int):
     ctx = {
         "reading": reading,
         "people": people,
+        "session_count": reading.sessions.count() if reading.target_type == "OTHER" else 0,
         "facts": raw,
         "elements": [
             {"name": name, "hanja": hanja, "css": css, "value": ratio.get(name, 0)}
@@ -616,6 +619,23 @@ def reading_detail(request, rid: int):
         # F2 한 줄 풀이: 저장된 것이 없으면 화면을 먼저 보여 주고 스크립트가 따로 만들어 온다 (LLM 기다림 없이)
         ctx["oneliner"] = get_oneliner(reading, generate=False)
     return render(request, "saju/reading_detail.html", ctx)
+
+
+@login_required
+@require_POST
+def reading_delete(request, rid: int):
+    """함께 볼 사람의 사주를 지운다 (개인정보처리방침). 그 사람으로 나눈 상담도 함께 지워진다 (CASCADE).
+
+    내 사주는 지우지 않는다: 상담의 기준이라서, 지우려면 탈퇴한다. F8(M5)의 "제3자 삭제"를 앞당긴 최소 기능.
+    """
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user, target_type="OTHER")
+    if request.POST.get("confirm") != "1":
+        messages.error(request, "지우려면 확인란에 체크해 주세요.")
+        return redirect("web:reading_detail", rid=reading.id)
+    who = f"{reading.name}님의" if reading.name else "함께 볼 사람의"
+    reading.delete()
+    messages.success(request, f"{who} 출생 정보와 그 사주로 나눈 상담을 지웠어요.")
+    return redirect("web:reading_mine")
 
 
 @login_required
@@ -664,6 +684,11 @@ def reading_settings(request, rid: int):
         else:
             messages.success(request, "계산 설정을 바꿨어요.")
     return redirect(reverse("web:reading_detail", args=[reading.id]))
+
+
+def privacy(request):
+    """개인정보처리방침 (platform.md 4장 고지). 위탁처·보관 기간은 설정에서 읽어 실제 동작과 맞춘다."""
+    return render(request, "privacy.html", policy_context())
 
 
 def calc_rules(request):

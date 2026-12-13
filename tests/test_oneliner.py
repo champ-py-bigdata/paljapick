@@ -63,7 +63,7 @@ def test_llm_once_then_cached(auth_client, spring):
     assert "무토(戊土)" in main.user_text(0) and "당신은" in main.system_text(0)
     assert GOOD in html and "AI 한 줄 풀이" in html and "data-oneliner-url" not in html
     saved = SajuReading.objects.get(id=spring.id).calc_json["oneliner"]
-    assert saved["text"] == GOOD and "counselor/oneliner@v1" in saved["model"]
+    assert saved["text"] == GOOD and "counselor/oneliner@v2" in saved["model"]
     assert saved["key"].startswith(spring.raw_result["engine_version"])
     assert DailyLlmUsage.objects.get(day=today()).calls == 1  # 서비스 하루 기록에 더한다
 
@@ -112,7 +112,7 @@ def test_service_cap_skips_llm(auth_client, spring, settings):
     assert data["source"] == "rule" and main.calls == 0
 
 
-def test_other_person_uses_name(auth_client, user, spring):
+def test_other_person_name_shown_but_not_sent_to_llm(auth_client, user, spring):
     other = SajuReading.objects.create(
         user=user,
         target_type="OTHER",
@@ -123,10 +123,18 @@ def test_other_person_uses_name(auth_client, user, spring):
         birth_time_input=time(8, 20),
     )
     apply_analysis(other)
-    main = FakeChat(responses=["민지님은 듬직한 기질이 강한 무토 일간이에요."])
+    main = FakeChat(responses=["이분은 듬직한 기질이 강한 무토 일간이에요."])
     with override_models(main=main):
         data = _post(auth_client, other).json()
-    assert "민지님은" in main.system_text(0) and data["text"].startswith("민지님은")
+    sent = "".join(m.content for m in main.seen[0])
+    assert "민지" not in sent and "이분은" in sent  # 이름은 OpenAI로 보내지 않는다
+    assert data["text"].startswith("민지님은")
+    other.refresh_from_db()
+    assert other.calc_json["oneliner"]["text"].startswith("이분은")  # 저장도 이름 없이
+
+    other.name = "지민"  # 이름을 바꿔도 저장된 풀이를 그대로 쓴다
+    other.save(update_fields=["name"])
+    assert _post(auth_client, other).json()["text"].startswith("지민님은") and main.calls == 1
 
 
 def test_only_own_reading(client, make_user, spring):

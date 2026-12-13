@@ -118,6 +118,7 @@ def test_kakao_first_login_creates_account_without_names(client, social, monkeyp
     assert user.username.startswith("kakao_") and "홍길동" not in user.username
     assert (user.first_name, user.last_name, user.email) == ("", "", "")
     assert not user.has_usable_password()
+    assert account.extra_data == {"id": 4242}  # 공급자 응답에서 사용자 번호만 남긴다 (닉네임 버림)
     assert client.get("/reading/new").status_code == 200
 
     # 두 번째 로그인: 같은 계정, 사주가 없으면 계속 등록 화면으로
@@ -125,6 +126,8 @@ def test_kakao_first_login_creates_account_without_names(client, social, monkeyp
     resp = _kakao_login(client, monkeypatch, profile)
     assert resp["Location"] == "/reading/new"
     assert SocialAccount.objects.filter(provider="kakao").count() == 1
+    account.refresh_from_db()
+    assert account.extra_data == {"id": 4242}  # 다시 로그인해 allauth가 응답으로 덮어써도 번호만
 
 
 def test_kakao_login_with_reading_goes_home(client, social, monkeypatch, make_user):

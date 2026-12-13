@@ -63,8 +63,19 @@ def cache_key(raw: dict) -> str:
 def cached(reading: SajuReading, raw: dict | None) -> OneLiner | None:
     entry = (reading.calc_json or {}).get("oneliner") or {}
     if raw and entry.get("key") == cache_key(raw) and entry.get("text"):
-        return OneLiner(entry["text"], "llm")
+        return OneLiner(personalize(reading, entry["text"]), "llm")
     return None
+
+
+# 함께 볼 사람의 이름은 LLM에 보내지 않는다 (개인정보처리방침: 상담·풀이에 이름·생년월일을 보내지 않음).
+# 프롬프트에는 "이분은"으로 쓰게 하고, 화면에 보여 줄 때 이름으로 바꾼다. 저장도 "이분은"으로 해서 이름을 바꿔도 맞다.
+LLM_SUBJECT_OTHER = "이분은"
+
+
+def personalize(reading: SajuReading, text: str) -> str:
+    if reading.target_type == "SELF" or not reading.name:
+        return text
+    return text.replace("이분은", f"{reading.name}님은", 1).replace("이분", f"{reading.name}님", 1)
 
 
 def _subject(reading: SajuReading) -> str:
@@ -103,7 +114,7 @@ def _context(reading: SajuReading, raw: dict) -> dict:
     gods = sorted(((v, k) for k, v in (raw.get("ten_gods") or {}).items() if v > 0), reverse=True)[:3]
     dm = raw["day_master"]
     return {
-        "subject": _subject(reading),
+        "subject": "당신은" if reading.target_type == "SELF" else LLM_SUBJECT_OTHER,
         "day_master_ko": day_master_ko(dm),
         "strength": raw.get("strength") or "알 수 없음",
         "elements": ", ".join(f"{e} {elements.get(e, 0):g}%" for e in ELEMENTS),
@@ -181,4 +192,4 @@ def get_oneliner(reading: SajuReading, *, generate: bool = True) -> OneLiner | N
     if not text:
         return rule_line(reading, raw)
     _save(reading, raw, text, f"{reply.model} {prompt.tag}")
-    return OneLiner(text, "llm")
+    return OneLiner(personalize(reading, text), "llm")

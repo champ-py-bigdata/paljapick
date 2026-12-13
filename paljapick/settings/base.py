@@ -158,6 +158,15 @@ AXES_COOLOFF_TIME = 0.5  # 시간 단위
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "accounts/locked.html"
+# 개인정보처리방침: 성공한 로그인은 기록하지 않고, 실패 기록은 하루 뒤 지운다 (core/privacy.py, purge_trials cron)
+AXES_DISABLE_ACCESS_LOG = True
+LOGIN_FAILURE_RETENTION_HOURS = 24
+# 개인정보 보호 문의처. 비우면 /privacy에 프로젝트 저장소의 이슈 주소를 보여 준다
+PRIVACY_CONTACT_EMAIL = os.getenv("PRIVACY_CONTACT_EMAIL", "")
+PRIVACY_CONTACT_URL = os.getenv("PRIVACY_CONTACT_URL", "https://github.com/champ-py-bigdata/paljapick/issues")
+# 처리방침의 위탁처. 서버·DB를 두는 곳(나라 포함)과 메일 발송 서비스. 메일 발송을 켜면 반드시 채운다
+PRIVACY_HOSTING = os.getenv("PRIVACY_HOSTING", "Railway (미국)")
+PRIVACY_EMAIL_SERVICE = os.getenv("PRIVACY_EMAIL_SERVICE", "")
 # Railway 등 프록시 뒤에서 실제 클라이언트 IP를 쓰기 위한 설정
 AXES_IPWARE_PROXY_COUNT = int(os.getenv("AXES_PROXY_COUNT", "0"))
 AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]

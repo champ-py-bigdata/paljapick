@@ -6,7 +6,7 @@
     {# 카카오를 먼저 (국내 사용자가 더 많이 쓴다) #}
     {% for provider in providers %}{% if provider.id == "kakao" %}{% include "partials/social_button.html" %}{% endif %}{% endfor %}
     {% for provider in providers %}{% if provider.id != "kakao" %}{% include "partials/social_button.html" %}{% endif %}{% endfor %}
-    <p class="social-login__note">이름·프로필 사진은 받지 않아요. 처음이면 바로 가입돼요.</p>
+    <p class="social-login__note">이름·프로필 사진은 받지 않아요. 처음이면 바로 가입돼요 (만 14세 이상, <a href="{% url 'web:privacy' %}" target="_blank" rel="noopener">개인정보처리방침</a>).</p>
   </div>
   <p class="divider"><span>또는 {{ divider_label|default:"아이디로" }}</span></p>
 {% endif %}
