@@ -1,13 +1,12 @@
-"""상담 요약·단발 상담 API와 결과 화면."""
+"""상담 요약·단발 상담 API. (요약 화면은 web/views.py의 상담 기록)"""
 
 import json
 import logging
 
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.mail import EmailMessage
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from consult.services.prompts_consult import build_prompt
@@ -39,9 +38,9 @@ def _complete_recorded(system: str, user: str, *, label: str) -> gateway.Reply:
             record_usage(budget.usage())
 
 
-@login_required
 def category(request):
-    return redirect("web:categories")
+    """옛 카테고리 주소. 주제는 홈에서 고른다 (design v6)."""
+    return redirect("web:home")
 
 
 @require_GET
@@ -90,7 +89,11 @@ def api_consult(request):
         except Exception:
             logger.exception("summary: LLM failed")
             return j(LLM_DOWN, status=503)
-        return j({"summary": out.text, "model": out.model})
+        # 상담 기록 화면에서 다시 볼 수 있게 저장한다 (F6)
+        session.summary = out.text.strip()
+        session.summary_updated_at = timezone.now()
+        session.save(update_fields=["summary", "summary_updated_at"])
+        return j({"summary": session.summary, "model": out.model})
 
     question = (data.get("question") or data.get("message") or "").strip()
     if not question:
@@ -124,29 +127,6 @@ def api_consult(request):
     return j({"assistant": out.text, "model": out.model})
 
 
-@login_required
 def consult_result(request):
-    return render(request, "core/consult_result.html")
-
-
-@login_required
-@require_POST
-def send_summary_email(request):
-    summary = (request.POST.get("summary") or "").strip()[:5000]
-    if not summary:
-        messages.error(request, "보낼 요약이 없습니다.")
-        return redirect("consult:consult_result")
-
-    user_email = (request.user.email or "").strip()
-    if not user_email:
-        messages.error(request, "계정에 이메일이 등록되어 있지 않습니다.")
-        return redirect("consult:consult_result")
-
-    try:
-        EmailMessage("[팔자픽] 상담 요약", summary, to=[user_email]).send()
-    except Exception:
-        logger.exception("summary email failed")
-        messages.error(request, "이메일 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.")
-    else:
-        messages.success(request, "상담 요약을 이메일로 보냈습니다.")
-    return redirect("consult:consult_result")
+    """옛 상담 요약 주소. 요약은 상담 기록에서 상담마다 본다 (features.md F3)."""
+    return redirect("web:my_sessions")

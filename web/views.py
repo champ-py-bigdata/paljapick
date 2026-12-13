@@ -9,7 +9,7 @@
 
 import logging
 import uuid
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from allauth.account.models import EmailAddress
 from axes.helpers import get_client_ip_address
@@ -19,6 +19,7 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMessage
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
@@ -35,9 +36,10 @@ from agents import memory_writer
 from agents.cards import stem_label
 from agents.nodes.saju_analyst import current_luck
 from agents.oneliner import get_oneliner
-from core.accounts import LOGIN_BACKEND, email_in_use, email_status
+from core.accounts import LOGIN_BACKEND, email_in_use, email_status, verified_email
 from core.categories import CATEGORY_GLYPHS, CATEGORY_QUESTIONS, home_topics, normalize_category_key
 from core.limits import remaining_today
+from core.markdown import render as render_markdown
 from core.models import (
     GENDER_CHOICES,
     RELATION_CHOICES,
@@ -116,6 +118,12 @@ MAX_QUESTION_LENGTH = 2000  # 메시지 API와 같은 상한
 
 def home_page(request):
     pending = request.session.get(PENDING_CONSULT_KEY) or {}
+    # 로그인 뒤에는 "내 사주(乙木 · 己未 대운)를 근거로 답해 드려요" (design v6 홈)
+    basis = ""
+    if request.user.is_authenticated:
+        reading = self_reading(request.user)
+        if reading:
+            basis = " · ".join(p.removesuffix(" 일간") for p in _basis_parts(reading))
     return render(
         request,
         "core/home.html",
@@ -124,6 +132,7 @@ def home_page(request):
             "pending_category": pending.get("category", ""),
             "pending_question": pending.get("question", ""),
             "max_question_length": MAX_QUESTION_LENGTH,
+            "basis": basis,
         },
     )
 
@@ -375,46 +384,28 @@ def delete_account(request):
     return render(request, "accounts/delete_account.html", {"is_trial": trial, "has_password": has_password})
 
 
-# ── 카테고리 → 상담 세션 ─────────────────────────────────────────────
-@login_required
+# ── 옛 카테고리 화면 ─────────────────────────────────────────────────
 def categories_page(request):
-    return render(request, "core/categories.html")
+    """옛 카테고리 화면 주소. 주제는 홈에서 고른다 (design v6 "상담하기" = 홈)."""
+    return redirect("web:home")
 
 
-@login_required
-@require_GET
-def choose_category(request, cat: str):
-    """카테고리를 고르면 최신 사주로 상담 세션을 만들고 채팅 화면으로 보낸다."""
-    key = normalize_category_key(cat)
-    category = Category.objects.filter(key=key, is_active=True).first() if key else None
-    if not category:
-        messages.error(request, "유효하지 않은 카테고리입니다.")
-        return redirect("web:categories")
-
-    reading = self_reading(request.user)  # 다른 사람 사주로 상담이 열리지 않게 본인 사주만
-    if not reading:
-        messages.info(request, "상담 전에 사주 정보를 먼저 등록해 주세요.")
-        return redirect("web:reading_new")
-
-    sess = ConversationSession.objects.create(
-        id=str(uuid.uuid4()), user=request.user, category=category, reading=reading
-    )
-    memory_writer.on_new_session(request.user.id, sess.id)  # 이전 상담을 기억으로 (F5)
-    request.session["consult_session_id"] = sess.id
-    request.session["consult_category"] = category.key
-    return redirect("web:chat_sid", sid=sess.id)
+def _basis_parts(reading: SajuReading) -> list[str]:
+    """상담 근거 한 줄에 쓰는 ["庚金 일간", "甲子 대운"]. 계산 결과가 없으면 빈 목록."""
+    raw = ensure_analysis(reading)
+    if not (raw and raw.get("day_master")):
+        return []
+    parts = [f"{stem_label(raw['day_master'])} 일간"]
+    daeun = current_luck(raw, timezone.localdate(), with_month=False).daeun
+    if daeun:
+        parts.append(f"{daeun} 대운")
+    return parts
 
 
 def _chat_subtitle(reading: SajuReading) -> str:
     """상담 화면 제목 아래 한 줄: "내 사주 · 庚金 일간 · 甲子 대운" (design v6)."""
-    parts = ["내 사주" if reading.target_type == "SELF" else (reading.name or "함께 볼 사람")]
-    raw = ensure_analysis(reading)
-    if raw and raw.get("day_master"):
-        parts.append(f"{stem_label(raw['day_master'])} 일간")
-        daeun = current_luck(raw, timezone.localdate(), with_month=False).daeun
-        if daeun:
-            parts.append(f"{daeun} 대운")
-    return " · ".join(parts)
+    who = "내 사주" if reading.target_type == "SELF" else (reading.name or "함께 볼 사람")
+    return " · ".join([who, *_basis_parts(reading)])
 
 
 def _partners(user) -> list[dict]:
@@ -487,6 +478,80 @@ def my_sessions_page(request):
         .order_by("-started_at")[:50]
     )
     return render(request, "core/my_sessions.html", {"sessions": sessions})
+
+
+SUMMARY_EMAIL_INTERVAL = timedelta(minutes=10)  # 같은 요약 메일을 연달아 보내지 않게
+
+
+def _own_session_or_404(request, sid) -> ConversationSession:
+    return get_object_or_404(
+        ConversationSession.objects.select_related("category", "reading"), id=sid, user=request.user
+    )
+
+
+@login_required
+@require_GET
+def session_summary(request, sid):
+    """상담 요약 (F6, features.md F3 "요약은 상담 기록 화면에서 본다").
+
+    요약은 화면의 버튼이 /api/consult(summarize)로 만들어 세션에 저장하고, 여기서는 저장된 것을 보여 준다.
+    """
+    session = _own_session_or_404(request, sid)
+    message_count = session.messages.filter(is_deleted=False).count()
+    ctx = {
+        "session": session,
+        "title": f"{session.category.label} 상담",
+        "glyph": CATEGORY_GLYPHS.get(session.category.key, "八"),
+        "message_count": message_count,
+        "summary_html": render_markdown(session.summary, citations=False),
+        "stale": bool(
+            session.summary
+            and session.summary_updated_at
+            and session.messages.filter(is_deleted=False, created_at__gt=session.summary_updated_at).exists()
+        ),
+        "email": verified_email(request.user),
+        "is_trial": is_trial(request.user),
+    }
+    return render(request, "core/session_summary.html", ctx)
+
+
+@login_required
+@require_POST
+def session_summary_email(request, sid):
+    """저장된 요약을 인증된 이메일로 보낸다 (platform.md 3장 "이메일 인증").
+
+    화면이 보낸 글이 아니라 서버에 저장된 요약만 보낸다.
+    """
+    session = _own_session_or_404(request, sid)
+    back = redirect("web:session_summary", sid=sid)
+    if not session.summary:
+        messages.error(request, "먼저 요약을 만들어 주세요.")
+        return back
+    to_email = verified_email(request.user)
+    if not to_email:
+        messages.error(
+            request, "확인된 이메일이 있어야 요약을 받을 수 있어요. 내 정보에서 이메일을 확인해 주세요."
+        )
+        return back
+    now = timezone.now()
+    if session.email_sent_at and now - session.email_sent_at < SUMMARY_EMAIL_INTERVAL:
+        messages.info(request, "방금 요약을 보냈어요. 메일함을 확인해 주세요.")
+        return back
+    body = (
+        f"{session.category.label} 상담 ({timezone.localtime(session.started_at):%Y-%m-%d %H:%M})\n\n"
+        f"{session.summary}\n\n"
+        "사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.\n— 팔자픽"
+    )
+    try:
+        EmailMessage("[팔자픽] 상담 요약", body, to=[to_email]).send()
+    except Exception:
+        logger.exception("summary email failed")
+        messages.error(request, "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")
+        return back
+    session.email_sent_at = now
+    session.save(update_fields=["email_sent_at"])
+    messages.success(request, f"{to_email}(으)로 요약을 보냈어요.")
+    return back
 
 
 # ── 사주 입력·조회 ───────────────────────────────────────────────────

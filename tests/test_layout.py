@@ -94,7 +94,7 @@ def test_favicon_is_a_real_icon_and_root_path_redirects(client):
     assert resp["Location"].endswith("img/favicon.ico")
 
 
-def test_template_comments_do_not_leak_into_pages(auth_client):
-    for url in ("/", "/categories", "/consult/result/", "/my-sessions"):
+def test_template_comments_do_not_leak_into_pages(auth_client, session):
+    for url in ("/", "/my-sessions", f"/my-sessions/{session.id}/summary", f"/chat/{session.id}/"):
         html = auth_client.get(url).content.decode()
         assert "{#" not in html, url

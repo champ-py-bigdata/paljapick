@@ -299,7 +299,7 @@ def test_session_end_and_new_session_queue_memory_work(auth_client, user, me, se
     first = _session(user, me)
     _talk(first, ("질문", "답"))
 
-    resp = auth_client.get("/categories/career/go")
+    resp = auth_client.post("/consult/start", {"category": "career", "question": "새 질문"})  # 홈에서 새 상담
     assert resp.status_code == 302
     first.refresh_from_db()
     assert first.memory_status == "pending"
