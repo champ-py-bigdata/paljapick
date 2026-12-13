@@ -1,4 +1,5 @@
 """만료된 체험 계정을 사주·상담 기록과 함께 지운다 (platform.md 4장 "체험 계정 7일 뒤 자동 삭제").
+하루가 지난 로그인 실패 기록도 지운다 (개인정보처리방침, `core/privacy.py`).
 
     python manage.py purge_trials
 
@@ -8,6 +9,7 @@
 
 from django.core.management.base import BaseCommand
 
+from core.privacy import purge_login_records
 from core.trial import purge_expired
 
 
@@ -16,3 +18,4 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         self.stdout.write(f"만료된 체험 계정 {purge_expired()}개를 지웠습니다.")
+        self.stdout.write(f"지난 로그인 기록 {purge_login_records()}개를 지웠습니다.")

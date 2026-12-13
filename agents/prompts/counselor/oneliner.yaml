@@ -1,5 +1,5 @@
 # F2 AI 한 줄 풀이: 명식표 위에 올리는 한 문장 (features.md F2-5). 사람·설정마다 한 번 만들어 캐시한다.
-version: 1
+version: 2
 model_tier: main
 temperature: 0.6
 max_tokens: 120

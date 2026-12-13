@@ -5,6 +5,7 @@
 - 소셜 로그인 직후 내 사주가 없으면 출생 정보 입력(F1)으로 보낸다.
 - 실명을 받지 않는다: 공급자가 이름을 줘도 저장하지 않고, 아이디는 이메일 앞부분이나 임의 값으로 만든다.
 - 상담 요약 메일은 **인증된 이메일**로만 보낸다 (`verified_email`).
+- 소셜 계정에는 공급자의 사용자 번호만 남긴다 (`keep_only_provider_id`).
 """
 
 from __future__ import annotations
@@ -14,7 +15,10 @@ import secrets
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
+from django.db.models.signals import pre_save
+from django.dispatch import receiver
 from django.urls import reverse
 
 from .saju import self_reading
@@ -82,3 +86,17 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         if not clean["email"]:
             user.username = f"{sociallogin.account.provider}_{secrets.token_hex(4)}"
         return user
+
+
+# 공급자 응답에서 남길 키. 구글은 "id"(옛 방식)나 "sub"(OpenID), 카카오는 "id"
+PROVIDER_ID_KEYS = ("id", "sub")
+
+
+@receiver(pre_save, sender=SocialAccount)
+def keep_only_provider_id(sender, instance, **kwargs):
+    """allauth가 공급자 응답 전체(닉네임·프로필 사진·이름 등)를 extra_data에 저장하기 직전에 사용자 번호만 남긴다.
+
+    처음 가입할 때와 다시 로그인할 때(allauth가 extra_data를 새 응답으로 덮어써 저장) 모두 여기를 지난다.
+    """
+    data = instance.extra_data or {}
+    instance.extra_data = {k: data[k] for k in PROVIDER_ID_KEYS if k in data}

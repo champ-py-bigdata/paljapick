@@ -1,0 +1,146 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}개인정보처리방침 — 팔자픽{% endblock %}
+
+{% block content %}
+{# platform.md 4장 "짧은 개인정보처리방침". 위탁처·보관 기간은 core/privacy.py가 설정에서 읽는다 #}
+<article class="rules privacy">
+  <header class="register__head">
+    <h1>개인정보처리방침</h1>
+    <p class="field__help">팔자픽은 팀 프로젝트를 고도화한 포트폴리오 데모예요. 상담에 필요한 만큼만 받고, 언제든 지울 수 있게 만들었어요. 시행일 {{ effective_date }}.</p>
+  </header>
+
+  <section class="panel privacy__summary" aria-labelledby="pv-summary">
+    <h2 id="pv-summary" class="panel__title">한눈에 보기</h2>
+    <ul>
+      <li><strong>실명을 받지 않아요.</strong> 아이디와 출생 정보면 충분해요. 소셜 로그인으로 들어와도 이름·닉네임·사진은 저장하지 않아요.</li>
+      <li><strong>상담 내용은 AI 답변을 만들려고 {% for p in ai_providers %}{{ p.name }}{% if not forloop.last %}·{% endif %}{% endfor %}(으)로 보내요.</strong> 이름·생년월일·아이디·이메일은 보내지 않아요.</li>
+      <li><strong>광고·판매에 쓰지 않아요.</strong> 받은 정보를 다른 회사에 팔거나 광고에 쓰지 않아요.</li>
+      <li><strong>탈퇴하면 바로 모두 지워요.</strong> 사주·상담 기록·기억까지 함께요.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-collect">
+    <h2 id="pv-collect" class="panel__title">1. 받는 정보</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">언제</th><th scope="col">무엇을</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">가입할 때</th><td>아이디, 비밀번호(되돌릴 수 없게 바꿔서 저장), 이메일(선택)</td></tr>
+          {% if social %}<tr><th scope="row">{{ social|join:"·" }} 로그인</th><td>그 회사의 사용자 번호, 이메일(그 회사 화면에서 동의한 경우)</td></tr>{% endif %}
+          <tr><th scope="row">내 사주 등록</th><td>생년월일(양력·음력, 윤달), 태어난 시각(모르면 비워 둬요), 성별·이름 또는 닉네임(선택), 계산 설정</td></tr>
+          <tr><th scope="row">함께 볼 사람 등록</th><td>그 사람의 위와 같은 출생 정보, 나와의 관계, 그 사람의 동의를 받았다고 확인한 시각</td></tr>
+          <tr><th scope="row">상담할 때</th><td>보낸 메시지와 답변, 답변 평가(도움이 됐는지), 상담 요약, 요약 메일을 받을지</td></tr>
+          <tr><th scope="row">기억을 켠 경우</th><td>지난 상담에서 뽑은 짧은 메모 (켜기 전에는 만들지 않아요)</td></tr>
+          <tr><th scope="row">자동으로</th><td>로그인 유지·보안 쿠키, 로그인에 실패했을 때 그 아이디·IP 주소·브라우저 정보, 체험 계정을 만들 때 IP 주소를 되돌릴 수 없게 바꾼 값</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-use">
+    <h2 id="pv-use" class="panel__title">2. 어디에 쓰나요</h2>
+    <ul>
+      <li>사주를 계산하고, 상담 답변·한 줄 풀이·상담 요약을 만들어요.</li>
+      <li>기억을 켜면 다음 상담에서 지난 이야기를 이어 가요.</li>
+      <li>로그인, 비밀번호 재설정, 이메일 확인, (원하면) 상담 요약 메일에 이메일을 써요.</li>
+      <li>남용을 막아요: 로그인 실패가 이어지면 잠시 잠그고, 체험 계정 수와 하루 메시지 수를 제한해요.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-share">
+    <h2 id="pv-share" class="panel__title">3. 맡기는 곳 (처리 위탁·국외 이전)</h2>
+    <p>서비스를 돌리려고 아래 회사에 정보를 맡겨요. 모두 인터넷으로, 필요할 때마다 보내요.</p>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">받는 곳 (나라)</th><th scope="col">보내는 정보</th><th scope="col">이유</th></tr></thead>
+        <tbody>
+          {% for p in ai_providers %}
+            <tr>
+              <th scope="row">{% if p.url %}<a href="{{ p.url }}" rel="noopener" target="_blank">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.country %} ({{ p.country }}){% endif %}</th>
+              <td>상담 메시지와 최근 대화 몇 개, 사주 계산 결과(여덟 글자·오행 비율 등), 기억 메모. <strong>이름·생년월일·성별·아이디·이메일은 보내지 않아요.</strong> 여덟 글자는 생년월일시에서 계산한 값이에요.</td>
+              <td>AI 답변·한 줄 풀이·요약·기억 만들기, 기억 검색. 받은 회사의 보관은 그 회사 API 정책을 따라요.</td>
+            </tr>
+          {% endfor %}
+          {% if hosting %}<tr><th scope="row">{{ hosting }}</th><td>위의 모든 정보</td><td>서버와 데이터베이스 운영</td></tr>{% endif %}
+          {% if email_service %}<tr><th scope="row">{{ email_service }}</th><td>이메일 주소, 메일 내용(확인·재설정 링크, 상담 요약)</td><td>메일 보내기</td></tr>{% endif %}
+          {% if sentry %}<tr><th scope="row"><a href="https://sentry.io/privacy/" rel="noopener" target="_blank">Sentry</a> (미국)</th><td>오류 내용과 요청 주소. IP 주소·쿠키·입력한 내용은 빼고 보내요</td><td>오류 찾기</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>AI로 보내는 것이 싫다면 AI 상담과 한 줄 풀이를 쓰지 않으면 돼요. 사주 계산과 명식 화면은 AI 없이 동작해요.</li>
+      {% if social %}<li>{{ social|join:"·" }} 로그인을 누르면 그 회사 화면에서 로그인하고, 팔자픽은 사용자 번호와(동의한 경우) 이메일만 받아요.</li>{% endif %}
+      <li>화면 제목 글꼴을 Google Fonts에서 불러와요. 이때 브라우저가 Google 서버에 접속하므로 IP 주소와 브라우저 정보가 Google에 전달돼요.</li>
+      <li>법에서 요구하는 경우가 아니면 이 밖의 곳에 주지 않아요.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-keep">
+    <h2 id="pv-keep" class="panel__title">4. 얼마나 보관하나요</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <tbody>
+          <tr><th scope="row">계정·사주·상담 기록</th><td>탈퇴할 때까지. 탈퇴하면 바로 모두 지워요.</td></tr>
+          <tr><th scope="row">함께 볼 사람의 정보</th><td>지우거나 탈퇴할 때까지. 지우면 그 사람으로 나눈 상담도 함께 지워요.</td></tr>
+          <tr><th scope="row">기억</th><td>마지막 상담 뒤 {{ memory_days }}일이 지나면 자동으로 지워요. 그 전에도 언제든 지울 수 있어요.</td></tr>
+          <tr><th scope="row">체험 계정</th><td>만든 뒤 {{ trial_days }}일이 지나면 기록과 함께 지워요.</td></tr>
+          <tr><th scope="row">로그인 실패 기록</th><td>{{ login_failure_hours }}시간 뒤 지워요. 로그인에 성공한 기록은 남기지 않아요.</td></tr>
+          <tr><th scope="row">이메일 확인·비밀번호 재설정 링크</th><td>3일 뒤 쓸 수 없게 돼요.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="field__help">유료 결제가 없어서 법에 따라 따로 보관해야 하는 정보는 없어요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-rights">
+    <h2 id="pv-rights" class="panel__title">5. 직접 하실 수 있는 것</h2>
+    <ul>
+      <li><strong>보기:</strong> <a href="{% url 'web:profile' %}">내 정보</a>, <a href="{% url 'web:reading_mine' %}">내 사주</a>, <a href="{% url 'web:my_sessions' %}">상담 기록</a>, <a href="{% url 'web:memory' %}">AI가 기억하는 내용</a></li>
+      <li><strong>내려받기:</strong> 상담 기록에서 상담마다 TXT·CSV로 받을 수 있어요.</li>
+      <li><strong>고치기:</strong> 이메일·비밀번호는 내 정보에서, 계산 설정은 내 사주에서 바꿔요.</li>
+      <li><strong>멈추기:</strong> 기억은 언제든 끌 수 있고, 요약 메일은 상담을 끝낼 때 고를 수 있어요.</li>
+      <li><strong>지우기:</strong> 함께 볼 사람은 그 사람의 명식 화면에서, 기억은 하나씩 또는 전부, 계정은 <a href="{% url 'web:delete_account' %}">회원 탈퇴</a>에서 지워요. 상담 기록을 하나씩 지우는 기능은 아직 없어요. 필요하면 아래 문의처로 알려 주세요.</li>
+      <li>그 밖의 요청(열람·정정·삭제·처리 정지)은 아래 문의처로 보내 주세요. 받은 날부터 10일 안에 처리하거나 그럴 수 없는 이유를 알려 드려요.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-others">
+    <h2 id="pv-others" class="panel__title">6. 함께 볼 사람의 정보</h2>
+    <p>다른 사람의 출생 정보는 그 사람의 개인정보예요. 등록하기 전에 그 사람에게 알리고 동의를 받아 주세요. 팔자픽은 그 정보를 등록한 분과의 상담 근거로만 쓰고, 그 사람에게 따로 연락하지 않아요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-kids">
+    <h2 id="pv-kids" class="panel__title">7. 만 14세 미만</h2>
+    <p>만 14세 미만은 가입할 수 없어요. 만 14세 미만의 정보가 등록된 것을 알게 되면 지워요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-safe">
+    <h2 id="pv-safe" class="panel__title">8. 지키는 방법</h2>
+    <ul>
+      <li>비밀번호는 되돌릴 수 없는 방식(해시)으로만 저장해요.</li>
+      <li>모든 연결은 HTTPS로 암호화해요.</li>
+      <li>로그인에 여러 번 실패하면 잠시 잠가요.</li>
+      <li>관리 화면은 운영자만 들어갈 수 있고, 오류 기록에는 개인정보를 넣지 않아요.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-cookie">
+    <h2 id="pv-cookie" class="panel__title">9. 쿠키</h2>
+    <p>로그인을 유지하는 쿠키, 다른 사이트가 내 대신 요청을 보내지 못하게 막는 보안 쿠키, 화면 알림을 잠깐 담는 쿠키만 써요. 광고·분석 쿠키는 없어요. 브라우저에서 쿠키를 막으면 로그인할 수 없어요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-contact">
+    <h2 id="pv-contact" class="panel__title">10. 문의처</h2>
+    <p>개인정보 보호책임자: 팔자픽 운영자 ·
+      {% if contact_email %}<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% else %}<a href="{{ contact_url }}" rel="noopener" target="_blank">프로젝트 문의 게시판</a> (공개 게시판이라 개인정보는 적지 말아 주세요){% endif %}
+    </p>
+    <p class="field__help">해결이 어려우면 개인정보침해 신고센터(국번 없이 118, privacy.kisa.or.kr)나 개인정보 분쟁조정위원회(1833-6972, kopico.go.kr)에 도움을 청할 수 있어요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pv-change">
+    <h2 id="pv-change" class="panel__title">11. 바뀔 때</h2>
+    <p>이 방침이 바뀌면 이 화면에 시행일과 함께 알려요. 받는 정보나 맡기는 곳이 늘어나는 변경은 시행 7일 전에 알려요.</p>
+  </section>
+</article>
+{% endblock %}

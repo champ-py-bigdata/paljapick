@@ -24,7 +24,7 @@
   <div class="chat">
     {% include "partials/messages.html" %}
     <p class="chat__day" role="separator"><span>{{ started|date:"n월 j일" }} · {{ title }}</span></p>
-    <p class="chat__notice">상담 내용은 답변을 만들기 위해 OpenAI로 전송돼요. 이름과 생년월일은 보내지 않아요.</p>
+    <p class="chat__notice">상담 내용은 답변을 만들기 위해 OpenAI로 전송돼요. 이름과 생년월일은 보내지 않아요. <a href="{% url 'web:privacy' %}" target="_blank" rel="noopener">자세히</a></p>
     <ol class="chat__log" data-log aria-live="polite" aria-relevant="additions" aria-label="대화"></ol>
   </div>
 

@@ -1420,3 +1420,11 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .note__actions { margin-top: var(--space-3); }
 .field__help ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .field__help li + li { margin-top: 2px; }
+.delete-form { display: grid; gap: var(--space-3); justify-items: start; margin-top: var(--space-3); }
+.auth-form__legal { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); text-align: center; }
+.privacy .table th[scope="row"] { white-space: nowrap; vertical-align: top; }
+.privacy .table td { color: var(--color-text-secondary); white-space: normal; line-height: 1.6; }
+.privacy .table th[scope="col"] { white-space: nowrap; }
+.privacy p { color: var(--color-text-secondary); }
+.privacy .table th[scope="row"] { color: var(--color-text); }
+@media (max-width: 640px) { .privacy .table th[scope="row"] { white-space: normal; min-width: 6.5em; } }

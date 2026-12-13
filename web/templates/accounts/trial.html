@@ -35,7 +35,7 @@
     <ul class="trial__rules">
       <li>체험 기록은 <strong>{{ trial_days }}일 뒤 모두 지워져요.</strong> 로그아웃하면 다시 들어올 수 없어요.</li>
       <li>하루 {{ trial_limit }}번까지 물어볼 수 있어요. 예시 사주로만 상담하고, 출생 정보는 받지 않아요.</li>
-      <li>질문은 답변을 만들기 위해 OpenAI로 전송돼요. 예시 인물은 지어낸 사람이에요.</li>
+      <li>질문은 답변을 만들기 위해 OpenAI로 전송돼요. 예시 인물은 지어낸 사람이에요. <a href="{% url 'web:privacy' %}" target="_blank" rel="noopener">개인정보처리방침</a></li>
     </ul>
 
     <button class="btn btn--primary btn--block" type="submit">이 사주로 시작하기</button>
