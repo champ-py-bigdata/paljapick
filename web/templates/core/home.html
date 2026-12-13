@@ -10,7 +10,11 @@
   <h1 id="ask-title" class="ask__title">
     {% if user.is_authenticated and not trial %}{{ user.get_username }} 님, {% endif %}무엇이 고민인가요?
   </h1>
-  <p class="ask__lead">주제를 고르고 질문을 적으면, 사주를 근거로 답해 드려요.</p>
+  {% if basis %}
+    <p class="ask__lead">내 사주({{ basis }})를 근거로 답해 드려요.</p>
+  {% else %}
+    <p class="ask__lead">주제를 고르고 질문을 적으면, 사주를 근거로 답해 드려요.</p>
+  {% endif %}
 
   <form class="ask__form" method="post" action="{% url 'web:start_consult' %}" data-ask-form>
     {% csrf_token %}

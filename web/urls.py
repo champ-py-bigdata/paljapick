@@ -16,11 +16,12 @@ urlpatterns = [
     path("account/delete", views.delete_account, name="delete_account"),
     # 카테고리·상담
     path("categories", views.categories_page, name="categories"),
-    path("categories/<slug:cat>/go", views.choose_category, name="choose_category"),
     path("consult/start", views.start_consult, name="start_consult"),
     path("chat/", views.chatbot, name="chat_root"),
     path("chat/<str:sid>/", views.chatbot, name="chat_sid"),
     path("my-sessions", views.my_sessions_page, name="my_sessions"),
+    path("my-sessions/<str:sid>/summary", views.session_summary, name="session_summary"),
+    path("my-sessions/<str:sid>/summary/email", views.session_summary_email, name="session_summary_email"),
     # F5 상담 메모리
     path("memory", views_memory.memory_page, name="memory"),
     path("memory/toggle", views_memory.memory_toggle, name="memory_toggle"),

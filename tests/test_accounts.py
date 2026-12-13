@@ -40,8 +40,8 @@ def test_login_ignores_external_next(client, user):
 
 
 def test_login_keeps_internal_next(client, user):
-    resp = client.post("/login?next=/categories", {"username": "alice", "password": "S3cure-pass!"})
-    assert resp["Location"] == "/categories"
+    resp = client.post("/login?next=/my-sessions", {"username": "alice", "password": "S3cure-pass!"})
+    assert resp["Location"] == "/my-sessions"
 
 
 def test_login_lockout_after_failures(client, user):
@@ -69,16 +69,13 @@ def test_delete_account_requires_password(auth_client, user):
     assert User.objects.filter(pk=user.pk).exists()
 
 
-def test_choose_category_without_reading_redirects(auth_client):
-    resp = auth_client.get("/categories/love/go")
-    assert resp["Location"] == "/reading/new"
-
-
-def test_choose_category_creates_session(auth_client, reading):
-    resp = auth_client.get("/categories/career/go")
-    sess = ConversationSession.objects.get()
-    assert resp["Location"] == f"/chat/{sess.id}/"
-    assert sess.category.key == "CAREER"
+def test_old_category_and_result_pages_redirect(auth_client):
+    """옛 두루마리 화면 주소: 주제는 홈에서 고르고(design v6), 요약은 상담 기록에서 본다 (F3)."""
+    assert auth_client.get("/categories")["Location"] == "/"
+    assert auth_client.get("/consult/")["Location"] == "/"
+    assert auth_client.get("/consult/result/")["Location"] == "/my-sessions"
+    assert auth_client.get("/categories/love/go").status_code == 404
+    assert not ConversationSession.objects.exists()
 
 
 def test_reading_new_validates_year(auth_client):
@@ -97,7 +94,7 @@ def test_public_pages_render(client, path):
 
 
 @pytest.mark.parametrize(
-    "path", ["/categories", "/profile", "/my-sessions", "/reading/new", "/account/delete", "/consult/result/"]
+    "path", ["/", "/profile", "/my-sessions", "/reading/new", "/account/delete", "/memory"]
 )
 def test_logged_in_pages_render(auth_client, reading, path):
     assert auth_client.get(path).status_code == 200

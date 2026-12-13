@@ -1,6 +1,6 @@
 /*
- * 새 공통 레이아웃 스타일 (layouts/app.html 전용)
- * 값은 tokens.css의 변수만 쓴다. 기존 화면(base.html + style.css)과 섞이지 않도록 이 파일은 새 레이아웃에서만 불러온다.
+ * 공통 레이아웃 스타일 (layouts/app.html)
+ * 값은 tokens.css의 변수만 쓴다. 모든 화면이 layouts/app.html 한 레이아웃을 쓴다.
  */
 
 /* ── 기본 ─────────────────────────────────────────────── */
@@ -918,6 +918,7 @@ fieldset.panel > legend + * { clear: both; }
 
 .section-head__title { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
 .section-head__desc { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.section-head > .btn { flex-shrink: 0; white-space: nowrap; }  /* 좁은 화면에서도 버튼 글자는 한 줄 */
 
 /* ── 고르는 입력: 세그먼트·칩·스위치·체크 ─────────────── */
 .segmented {
@@ -1428,3 +1429,49 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .privacy p { color: var(--color-text-secondary); }
 .privacy .table th[scope="row"] { color: var(--color-text); }
 @media (max-width: 640px) { .privacy .table th[scope="row"] { white-space: normal; min-width: 6.5em; } }
+
+/* ── 마크다운 글 (답변·지식 문서·상담 요약). 서버가 core/markdown.py로 렌더링한 HTML ── */
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose p { margin: 0 0 var(--space-4); }
+.prose ul,
+.prose ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); }
+.prose li + li { margin-top: var(--space-1); }
+.prose h1,
+.prose h2,
+.prose h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-md); }
+.prose blockquote { margin: 0 0 var(--space-4); padding-left: var(--space-3); border-left: 3px solid var(--color-border); color: var(--color-text-secondary); }
+.prose code { font-family: var(--font-mono); font-size: 0.9em; }
+
+/* ── 상담 요약 (F6): 상담 기록 → 상담마다 ─────────────── */
+.back-link { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+.back-link a { color: var(--color-text-secondary); text-decoration: none; }
+.back-link a:hover { color: var(--color-primary-text); }
+
+.summary-head { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-5); }
+.summary-head .seal {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-seal);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.summary-head__title { margin: 0; font-size: var(--text-2xl); }
+.summary-head__meta { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+.summary__text { line-height: var(--leading-normal); }
+.summary__empty { margin: 0 0 var(--space-4); color: var(--color-text-secondary); }
+.summary__fine { margin: var(--space-4) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.summary__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.summary__actions form { margin: 0; }
+.summary__links { margin: 0; }
+.summary[aria-busy="true"] { opacity: 0.6; }
