@@ -11,6 +11,8 @@
   한도 소진(`insufficient_quota`)도 다시 불러 봐야 소용없으므로 재시도하지 않는다.
 - **메시지 하나의 예산** (`message_budget`): LLM 호출 4회, 20초 하드 상한. 넘으면 `LLMBudgetExceeded`.
   호출마다 남은 시간을 타임아웃으로 쓰므로, 응답을 기다리다 20초를 넘기지 않는다.
+- **스트리밍** (`stream` → `TextStream`, M4): 같은 재시도·대체 모델 규칙을 첫 조각을 받기 전까지만 적용한다. 첫 조각
+  뒤의 실패·시간 초과와 20초 상한은 예외 대신 멈추고 `cut`으로 남긴다 (이미 화면에 나간 문장은 되돌릴 수 없다).
 - 호출 기록(모델·토큰·걸린 시간·재시도·대체 모델 사용)은 콜백으로 모아 답변의 실행 기록(trace)에 남긴다.
   나중에 Langfuse를 붙일 때도 같은 콜백 자리에 붙인다.
 
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -348,6 +351,131 @@ def complete(
     message, record = _run(label, tier, chain, _messages(system, user))
     text = message.content if isinstance(message.content, str) else str(message.content)
     return Reply(text.strip(), record.model or "?")
+
+
+class TextStream:
+    """글 답변을 조각으로 받는다 (스트리밍 경로의 Counselor, agents.md 6장). `for piece in stream:`으로 읽고, 다 읽은
+    뒤 `model`(실제로 답한 모델)과 `cut`(중간에 끊겼는지)을 본다.
+
+    실패 처리는 `complete`와 같은 규칙을 **첫 조각을 받기 전까지만** 적용한다: 일시 오류는 재시도 → 그래도 실패하면
+    대체 모델 → 그래도 실패하면 예외. 시간 초과는 재시도·대체 모델 없이 `LLMTimeout`.
+    첫 조각을 받은 뒤의 실패·시간 초과, 그리고 메시지 시간 예산(20초 하드 상한)이 다 된 경우는 예외 대신 **멈추고
+    `cut=True`** 로 남긴다. 이미 화면에 나간 문장은 되돌릴 수 없으므로, 지금까지 나온 글로 마무리한다 (agents.md 7장).
+    (`with_retry`는 `stream`을 지원하지 않아 — 전체 응답을 한 번에 돌려준다 — 같은 규칙을 여기서 직접 구현한다.)
+    """
+
+    def __init__(
+        self, system: str, user: str, *, tier: Tier, temperature: float, max_tokens: int, label: str
+    ) -> None:
+        self._messages = _messages(system, user)
+        self._tier = tier
+        self._temperature = temperature
+        self._max_tokens = max_tokens
+        self.label = label
+        self.model: str | None = None
+        self.cut = False
+        self.cut_reason: str | None = None
+        self._started = False
+
+    def __iter__(self) -> Iterator[str]:
+        if self._started:
+            raise RuntimeError("TextStream은 한 번만 읽을 수 있다")
+        self._started = True
+        if not llm_enabled():
+            self.model = "mock"
+            yield MOCK_REPLY
+            return
+        timeout = _reserve(self._tier)
+        primary = _model(self._tier, model_name(self._tier), self._temperature, self._max_tokens, timeout)
+        if primary is None:
+            raise LLMUnavailable(f"{self._tier} 모델이 없다")
+        fallback_name = settings.LLM_FALLBACK_MODEL
+        fallback = None
+        if _overrides or (fallback_name and fallback_name != model_name(self._tier)):
+            fallback = _model("fallback", fallback_name, self._temperature, self._max_tokens, timeout)
+
+        record = CallRecord(label=self.label, tier=self._tier)
+        budget = _budget.get()
+        if budget is not None:
+            budget.calls.append(record)
+        config: RunnableConfig = {"callbacks": [_Recorder(record)], "run_name": self.label}
+
+        plan = [primary] * (1 + settings.LLM_RETRIES)
+        retry_no = 0
+        while True:
+            model = plan[retry_no] if retry_no < len(plan) else fallback
+            assert model is not None
+            got_any, cut = False, None
+            pieces = model.stream(self._messages, config)
+            try:
+                for chunk in pieces:
+                    text = chunk.content if isinstance(chunk.content, str) else ""
+                    if text:
+                        got_any = True
+                        yield text
+                    if budget is not None and budget.remaining() <= 0:
+                        cut = "deadline"
+                        break
+            except Exception as exc:
+                if got_any:
+                    logger.warning(
+                        "llm stream cut after first chunk (%s): %s", self.label, type(exc).__name__
+                    )
+                    cut = type(exc).__name__
+                elif isinstance(exc, (ModelTimeoutError, openai.APITimeoutError)):
+                    raise LLMTimeout(str(exc)) from exc
+                else:
+                    on_primary = retry_no < len(plan)
+                    if on_primary and retry_no + 1 < len(plan) and is_retryable(exc):
+                        _sleep_before_retry(retry_no + 1)
+                        retry_no += 1
+                        continue
+                    if on_primary and fallback is not None and isinstance(exc, _FALLBACK_ON):
+                        retry_no = len(plan)
+                        continue
+                    raise
+            finally:
+                close = getattr(pieces, "close", None)
+                if close is not None:
+                    close()  # 멈췄거나 읽는 쪽이 그만 읽으면 HTTP 스트림을 닫는다
+            if cut:
+                self._stop(record, cut)
+            else:
+                self.model = record.model or "?"
+            return
+
+    def _stop(self, record: CallRecord, reason: str) -> None:
+        """끊긴 시도를 기록에 남긴다. 받은 조각은 답변으로 쓰였으므로 답한 모델은 그 시도의 모델이다.
+        (끊긴 스트림은 끝에 오는 토큰 사용량을 받지 못한다)"""
+        self.cut = True
+        self.cut_reason = reason
+        if record.attempts:
+            record.attempts[-1]["cut"] = reason
+            record.attempts[-1]["ok"] = True
+        self.model = record.model or "?"
+
+
+def _sleep_before_retry(attempt: int) -> None:
+    """`with_retry`와 같은 지수 백오프 + 지터 (최대 4초). 메시지의 남은 시간을 넘겨 기다리지 않는다."""
+    wait = min(settings.LLM_RETRY_WAIT * 2 ** (attempt - 1) + random.uniform(0, settings.LLM_RETRY_WAIT), 4.0)  # noqa: S311
+    budget = _budget.get()
+    if budget is not None:
+        wait = min(wait, max(0.0, budget.remaining() - MIN_SECONDS_TO_START))
+    if wait > 0:
+        time.sleep(wait)
+
+
+def stream(
+    system: str,
+    user: str,
+    *,
+    tier: Tier = "main",
+    temperature: float = 0.7,
+    max_tokens: int = 900,
+    label: str = "stream",
+) -> TextStream:
+    """글 답변을 조각으로 (`TextStream`). CONSULT_MOCK=1이면 고정 답변 한 조각(model="mock")."""
+    return TextStream(system, user, tier=tier, temperature=temperature, max_tokens=max_tokens, label=label)
 
 
 def structured(

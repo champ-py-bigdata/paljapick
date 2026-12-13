@@ -7,16 +7,24 @@
 - Verifier가 재작성을 요청하면(rewrites > 0) 지적 사항을 붙여 다시 쓴다.
   재작성 호출이 실패하면(일시 오류·예산 소진) 첫 답변을 그대로 두고, Verifier가 엔진 값으로 고친다.
 - LLM 호출은 llm.gateway를 거친다 (재시도·대체 모델·메시지 예산).
+- 스트리밍 경로(state["streaming"], v2 SSE)는 `_counsel_streaming`: 토큰을 문장 버퍼에 모아 문장마다 Verifier
+  규칙으로 고친 뒤 내보낸다. 재작성은 없다.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import time
+
+from langgraph.config import get_stream_writer
 
 from agents.nodes._stage import emit_stage
+from agents.nodes.verifier import EMPTY_AFTER_FIX
 from agents.prompts import load_prompt
-from agents.state import ConsultState
+from agents.sentences import MarkerSplitter, SentenceBuffer
+from agents.state import ConsultState, Fix
+from agents.verify_rules import verify_sentence
 from llm import gateway
 
 logger = logging.getLogger(__name__)
@@ -27,7 +35,7 @@ NO_READING_REPLY = (
 )
 SUGGESTION_MARKER = "<<추천 질문>>"
 MAX_SUGGESTIONS = 3
-CITATION = re.compile(r"\[(\d{1,2})\]")
+CITATION = re.compile(r"[ \t]?\[(\d{1,2})\]")  # 앞 공백 한 칸까지: 번호를 지울 때 "있어요 ."처럼 남지 않게
 # LLM에 보내는 사주 값. 이름·생년월일·성별 같은 개인 정보는 보내지 않는다 (해석에 필요 없음)
 SAJU_FIELDS_FOR_LLM = {
     "day_master", "pillars", "pillar_ten_gods", "strength", "relations", "elements", "ten_gods", "config_line",
@@ -83,6 +91,8 @@ def counselor(state: ConsultState) -> dict:
     emit_stage("counsel")
     if state.get("route") and state["route"].intent != "concept_question" and state.get("saju") is None:
         return {"answer": NO_READING_REPLY, "answer_model": "rule", "suggestions": []}
+    if state.get("streaming"):
+        return _counsel_streaming(state)
 
     system, user, tag = build_messages(state)
     base = load_prompt("counselor", "_base")
@@ -109,3 +119,105 @@ def counselor(state: ConsultState) -> dict:
         "answer_model": f"{reply.model} {tag}".strip(),
         "suggestions": suggestions,
     }
+
+
+def _counsel_streaming(state: ConsultState) -> dict:
+    """스트리밍 경로 (v2 SSE, agents.md 6장): 토큰 → 구분자 분리 → 문장 버퍼 → 문장마다 Verifier 규칙 → 화면.
+
+    - 검사를 통과했거나 엔진 값으로 고친 문장만 `{"type": "sentence"}`로 내보낸다. 고친·뺀 기록은 `{"type": "fix"}`
+      (관리자·개발 화면용)와 상태의 `fixes`에 남긴다. LLM 재작성은 없다 (이미 보낸 문장을 되돌릴 수 없다).
+    - 메시지 시간 상한(20초)에 닿거나 첫 조각 뒤에 연결이 끊기면, 지금까지 나온 문장으로 마무리한다.
+    - 첫 조각 전에 실패하면(재시도·대체 모델 뒤에도) 안내 문구 하나를 문장으로 보낸다.
+    """
+    write = _writer()
+    system, user, tag = build_messages(state)
+    base = load_prompt("counselor", "_base")
+    saju, luck, caveats = state.get("saju"), state.get("luck"), state.get("caveats") or []
+    n_evidence = len(state.get("evidence") or [])
+
+    splitter, buffer = MarkerSplitter(SUGGESTION_MARKER), SentenceBuffer()
+    out: list[str] = []
+    fixes: list[Fix] = []
+    started = time.monotonic()
+    first_ms: int | None = None
+
+    def emit(piece: str) -> None:
+        nonlocal first_ms
+        line_start = not out or out[-1].endswith("\n")
+        fixed, violations = verify_sentence(
+            drop_bad_citations(piece, n_evidence), saju, luck, caveats, line_start=line_start
+        )
+        for v in violations:
+            fix = Fix(kind=v.kind, before=v.sentence, after=v.after)
+            fixes.append(fix)
+            write({"type": "fix", "fix": fix.model_dump()})
+        if fixed.strip() or (fixed and out):  # 맨 앞의 빈 줄은 내보내지 않는다
+            out.append(fixed)
+            if first_ms is None and fixed.strip():
+                first_ms = int((time.monotonic() - started) * 1000)
+            write({"type": "sentence", "text": fixed})
+
+    text_stream = gateway.stream(
+        system,
+        user,
+        tier=base.model_tier,
+        temperature=base.temperature,
+        max_tokens=base.max_tokens,
+        label=tag,
+    )
+    cut = None
+    try:
+        for chunk in text_stream:
+            for sentence in buffer.feed(splitter.feed(chunk)):
+                emit(sentence)
+    except Exception:
+        if not out:
+            logger.exception("counselor(stream): LLM failed before the first sentence")
+            write({"type": "sentence", "text": FALLBACK_REPLY})
+            return {
+                "answer": FALLBACK_REPLY,
+                "answer_model": "fallback",
+                "suggestions": [],
+                "fixes": fixes,
+                "stream": _stats(0, None, "error"),
+            }
+        logger.exception("counselor(stream): failed mid-answer → 지금까지 나온 문장으로 마무리")
+        cut = "error"
+    cut = cut or text_stream.cut_reason
+    # 끝까지 받았거나 본문이 이미 끝났으면(구분자를 봤으면) 남은 글을 마저 내보낸다. 중간에 끊겼으면 끝나지 않은
+    # 문장 조각("…이에요. 뒷")은 버린다 — "지금까지 나온 문장으로 마무리" (agents.md 7장)
+    if not cut or (splitter.found and cut != "error"):
+        for sentence in buffer.feed(splitter.flush()):
+            emit(sentence)
+        if rest := buffer.flush():
+            emit(rest)
+
+    answer = "".join(out).strip()
+    if cut:
+        logger.warning("counselor(stream): cut (%s) after %d pieces", cut, len(out))
+    if not answer:  # 모든 문장이 빠졌거나 빈 답변
+        answer = EMPTY_AFTER_FIX
+        write({"type": "sentence", "text": answer})
+    # 끊긴 답변의 추천 질문은 잘렸을 수 있으므로 쓰지 않는다
+    suggestions = (
+        split_suggestions(SUGGESTION_MARKER + splitter.tail)[1] if splitter.found and not cut else []
+    )
+    return {
+        "answer": answer,
+        "answer_model": f"{text_stream.model or 'fallback'} {tag}".strip(),
+        "suggestions": suggestions,
+        "fixes": fixes,
+        "stream": _stats(len(out), first_ms, cut),
+    }
+
+
+def _stats(pieces: int, first_ms: int | None, cut: str | None) -> dict:
+    """실행 기록용: Counselor가 시작해서 첫 문장을 내보내기까지 걸린 시간, 내보낸 조각 수, 끊긴 이유."""
+    return {"pieces": pieces, "counsel_first_ms": first_ms, "cut": cut}
+
+
+def _writer():
+    try:
+        return get_stream_writer()
+    except RuntimeError:  # 그래프 밖에서 노드를 직접 부를 때 (단위 테스트)
+        return lambda _event: None

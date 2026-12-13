@@ -300,6 +300,40 @@ def apply_fixes(text: str, violations: list[Violation]) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
+def verify_sentence(
+    piece: str,
+    saju: SajuFacts | None,
+    luck: LuckPeriod | None,
+    caveats: list[str] | None = None,
+    *,
+    line_start: bool = False,
+) -> tuple[str, list[Violation]]:
+    """스트리밍 경로: 문장 버퍼가 내준 조각 하나를 검사하고, 고친 조각과 위반 목록을 돌려준다 (agents.md 6장).
+
+    비스트리밍 경로와 같은 규칙(`check_facts`, `check_safety`)을 쓴다. 고칠 수 있으면 엔진 값·완화 문구로 바꾸고,
+    없으면 문장을 뺀다. 조각 앞뒤의 공백·줄바꿈은 그대로 둔다 (이어 붙였을 때 마크다운 줄 구조가 유지되게). 문장을 뺄
+    때도 줄바꿈은 남긴다 — 문단 끝 문장을 빼면서 문단 나눔까지 지우면 두 문단이 붙어 버린다. 다만 줄 하나가 통째로
+    그 문장이었고(`line_start`) 줄바꿈이 하나뿐이면(목록 항목) 줄째 뺀다 — 빈 줄이 남으면 목록이 끊긴다.
+    """
+    core = piece.strip()
+    if not core:
+        return piece, []
+    violations = check_facts(core, saju, luck, caveats) + check_safety(core)
+    if not violations:
+        return piece, []
+    lead = piece[: len(piece) - len(piece.lstrip())]
+    trail = piece[len(piece.rstrip()) :]
+    fixed = core
+    for v in violations:
+        fixed = fixed.replace(v.sentence, v.after or "", 1)
+    fixed = re.sub(r"[ \t]{2,}", " ", fixed).strip()
+    if not fixed:
+        if line_start and trail.count("\n") == 1:
+            return "", violations
+        return (trail if "\n" in trail else ""), violations
+    return lead + fixed + trail, violations
+
+
 __all__ = [
     "STEMS",
     "Violation",
@@ -308,4 +342,5 @@ __all__ = [
     "check_safety",
     "missing_citation",
     "split_sentences",
+    "verify_sentence",
 ]

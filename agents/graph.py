@@ -8,8 +8,13 @@ START → router ─┬─ saju_question/followup → saju_analyst → retriever
 
 from __future__ import annotations
 
-from functools import lru_cache
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import lru_cache, wraps
 
+from django.db import connections
 from langgraph.graph import END, START, StateGraph
 
 from agents.nodes.counselor import counselor
@@ -22,12 +27,45 @@ from agents.nodes.verifier import mark_rewrite, next_after_verifier, verifier
 from agents.state import ChatMessage, ConsultState
 from llm.gateway import message_budget
 
+_caller_thread: ContextVar[int | None] = ContextVar("graph_caller_thread", default=None)
+
+
+@contextmanager
+def _caller_scope() -> Iterator[None]:
+    token = _caller_thread.set(threading.get_ident())
+    try:
+        yield
+    finally:
+        _caller_thread.reset(token)
+
+
+def _closes_db(node):
+    """노드가 그래프를 부른 스레드가 아닌 곳에서 돌았다면, 끝날 때 그 스레드의 DB 연결을 닫는다.
+
+    `stream(stream_mode="custom")`은 실행마다 새 스레드에서 노드를 돌린다 (`invoke`는 부른 스레드에서 돈다).
+    Django는 요청 스레드의 연결만 요청이 끝날 때 정리하므로, 노드 스레드(SajuAnalyst·Retriever의 ORM)에서 연 연결은
+    스레드가 끝난 뒤에도 닫히지 않고 남는다 (`conn_max_age=60`이라 "오래된 연결 닫기"로도 닫히지 않는다).
+    트랜잭션 안의 연결은 닫지 않는다 — 닫으면 그 트랜잭션이 깨진다."""
+
+    @wraps(node)
+    def run(state):
+        try:
+            return node(state)
+        finally:
+            caller = _caller_thread.get()
+            if caller is not None and caller != threading.get_ident():
+                for conn in connections.all(initialized_only=True):
+                    if not conn.in_atomic_block:
+                        conn.close()
+
+    return run
+
 
 def build_graph():
     g = StateGraph(ConsultState)
     g.add_node("router", router)
-    g.add_node("saju_analyst", saju_analyst)
-    g.add_node("retriever", retriever)
+    g.add_node("saju_analyst", _closes_db(saju_analyst))
+    g.add_node("retriever", _closes_db(retriever))
     g.add_node("counselor", counselor)
     g.add_node("verifier", verifier)
     g.add_node("mark_rewrite", mark_rewrite)
@@ -86,6 +124,7 @@ def initial_state(
         "verdict": None,
         "rewrites": 0,
         "llm_usage": None,
+        "stream": None,
     }
 
 
@@ -94,7 +133,7 @@ def run_consult(state: ConsultState) -> ConsultState:
 
     메시지 하나를 LLM 예산(호출 4회·20초, agents.md 7장) 안에서 처리하고, 호출 기록을 `llm_usage`에 담는다.
     """
-    with message_budget() as budget:
+    with message_budget() as budget, _caller_scope():
         try:
             result = get_graph().invoke(state)
         except Exception as exc:
@@ -102,6 +141,27 @@ def run_consult(state: ConsultState) -> ConsultState:
             exc.llm_usage = budget.usage()  # type: ignore[attr-defined]
             raise
     return {**result, "llm_usage": budget.usage()}
+
+
+def stream_consult(state: ConsultState) -> Iterator[tuple[str, dict]]:
+    """스트리밍 경로 (v2 SSE). 노드가 보낸 이벤트(`stage`·`sentence`·`fix`)를 ("event", 값)으로 하나씩 내주고,
+    마지막에 ("result", 최종 상태)를 내준다. 예산·호출 기록은 `run_consult`와 같다.
+
+    끝까지 읽어야 한다: 메시지 예산(ContextVar)을 이 제너레이터 안에서 열고 닫는다.
+    """
+    final: ConsultState | None = None
+    with message_budget() as budget, _caller_scope():
+        try:
+            for mode, chunk in get_graph().stream(state, stream_mode=["custom", "values"]):
+                if mode == "custom":
+                    yield "event", chunk
+                else:
+                    final = chunk
+        except Exception as exc:
+            exc.llm_usage = budget.usage()  # type: ignore[attr-defined]
+            raise
+    assert final is not None
+    yield "result", {**final, "llm_usage": budget.usage()}
 
 
 def mermaid() -> str:
@@ -126,4 +186,5 @@ def trace_of(result: ConsultState) -> dict:
         "fixes": [f.model_dump() for f in result.get("fixes") or []],
         "model": result.get("answer_model"),
         "llm": result.get("llm_usage"),
+        "stream": result.get("stream"),
     }
