@@ -5,8 +5,8 @@
 {% block title %}팔자픽 - 카테고리{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'blog/consult.css' %}?v=20250825-3">
-<link rel="stylesheet" href="{% static 'blog/categories.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'css/consult.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'css/categories.css' %}?v=20250825-3">
 <style>
   :root{
     /* 배경/레이아웃 공통 변수 */
@@ -95,7 +95,7 @@
 {% block content %}
 <div class="page-wrap">
   <a class="logo-link" href="{% url 'web:home' %}" aria-label="홈으로">
-    <img class="logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+    <img class="logo" src="{% static 'img/paljapick_logo.png' %}" alt="팔자픽 로고">
   </a>
 
   <div class="canvas">
@@ -134,7 +134,7 @@
           <img src="{% static 'img/categories/decide.png' %}" alt="결정도우미">
         </a>
         <a class="cat-link" href="{% url 'web:choose_category' 'reading' %}" aria-label="사주풀이">
-          <img src="{% static 'img/categories/reading_v1.png' %}" alt="사주풀이">
+          <img src="{% static 'img/categories/reading.png' %}" alt="사주풀이">
         </a>
       </div>
     </div>

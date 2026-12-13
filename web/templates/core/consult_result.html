@@ -4,8 +4,8 @@
 {% block title %}상담 요약{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'blog/consult.css' %}?v=20250825-3">
-<link rel="stylesheet" href="{% static 'blog/consult_result.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'css/consult.css' %}?v=20250825-3">
+<link rel="stylesheet" href="{% static 'css/consult_result.css' %}?v=20250825-3">
 <style>
   :root{
     --bg-img: url("{% static 'img/background_mainpage.png' %}") !important;
@@ -43,7 +43,7 @@
 {% block content %}
 <div class="page-wrap">
   <a class="logo-link" href="{% url 'web:home' %}" aria-label="홈으로">
-    <img class="logo" src="{% static 'img/paljapick_Logo.png' %}" alt="팔자픽 로고">
+    <img class="logo" src="{% static 'img/paljapick_logo.png' %}" alt="팔자픽 로고">
   </a>
 
   <div class="canvas">
