@@ -5,6 +5,7 @@ from .models import (
     Category,
     ConversationMessage,
     ConversationSession,
+    DailyLlmUsage,
     EmailQueue,
     MessageFeedback,
     SajuReading,
@@ -102,3 +103,18 @@ class EmailQueueAdmin(admin.ModelAdmin):
     search_fields = ("to_email", "session__id")
     ordering = ("-updated_at",)
     raw_id_fields = ("session",)
+
+
+@admin.register(DailyLlmUsage)
+class DailyLlmUsageAdmin(admin.ModelAdmin):
+    """서비스 하루 LLM 사용량 (읽기 전용). 자세한 메시지당 비용은 `manage.py llm_usage`."""
+
+    list_display = ("day", "requests", "calls", "input_tokens", "output_tokens", "cost_usd")
+    ordering = ("-day",)
+    readonly_fields = list_display + ("updated_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

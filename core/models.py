@@ -279,3 +279,29 @@ class EmailQueue(models.Model):
 
     def __str__(self):
         return f"EmailQueue#{self.id} {self.status} -> {self.to_email}"
+
+
+class DailyLlmUsage(models.Model):
+    """서비스 전체의 하루 LLM 사용량 (platform.md 4장 "서비스 전체 하루 상한", design.md 10장 비용 실측).
+
+    상담 메시지 하나(또는 요약 요청 하나)를 처리한 뒤 `core.usage.record_usage`가 F() 더하기로 올린다.
+    `calls`는 실제로 공급자에 보낸 요청 수(재시도·대체 모델 포함)라 비용과 같이 움직인다.
+    비용은 설정의 단가표(`LLM_PRICES`)로 계산한 추정값이다. 정확한 청구액은 공급자 대시보드에서 본다.
+    """
+
+    day = models.DateField(unique=True)
+    requests = models.IntegerField("처리한 요청(메시지) 수", default=0)
+    calls = models.IntegerField("LLM 요청 수(재시도 포함)", default=0)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cost_usd = models.DecimalField("추정 비용(USD)", max_digits=12, decimal_places=6, default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "daily_llm_usage"
+        ordering = ("-day",)
+        verbose_name = "하루 LLM 사용량"
+        verbose_name_plural = "하루 LLM 사용량"
+
+    def __str__(self):
+        return f"{self.day} calls={self.calls} ${self.cost_usd}"

@@ -1,5 +1,6 @@
 """공통 설정. 환경별 설정은 dev.py / prod.py / test.py에서 덮어쓴다."""
 
+import json
 import os
 from pathlib import Path
 
@@ -149,6 +150,19 @@ LLM_DEADLINE_SECONDS = float(os.getenv("LLM_DEADLINE_SECONDS", "20"))  # 메시�
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
 # 사용자별 하루 메시지 상한 (platform.md 4장)
 DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "50"))
+# 서비스 전체 하루 LLM 요청 상한 (재시도 포함, platform.md 4장). 예산을 정하기 전까지의 안전장치. 0이면 끈다.
+# 기본 1500 ≈ 메시지 500건(평균 3회). gpt-4o-mini 기준 하루 1달러 안팎 (core/usage.py, `manage.py llm_usage`로 실측)
+SERVICE_DAILY_LLM_CALLS = int(os.getenv("SERVICE_DAILY_LLM_CALLS", "1500"))
+# 추정 비용 계산용 단가: 모델 이름 접두어 → [입력, 출력] 100만 토큰당 USD. 공급자 가격표를 보고 고친다.
+# 환경 변수 LLM_PRICES_JSON(같은 모양의 JSON)으로 덮어쓸 수 있다. (2026-12 기준 OpenAI 공개 단가)
+LLM_PRICES = {
+    "gpt-4o-mini": [0.15, 0.60],
+    "gpt-4o": [2.50, 10.00],
+    "gpt-4.1-nano": [0.10, 0.40],
+    "gpt-4.1-mini": [0.40, 1.60],
+    "gpt-4.1": [2.00, 8.00],
+    **json.loads(os.getenv("LLM_PRICES_JSON") or "{}"),
+}
 
 # ── 로깅 ─────────────────────────────────────────────────────────────
 LOGGING = {

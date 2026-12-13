@@ -1,0 +1,121 @@
+"""LLM 사용량·비용 리포트 (design.md 10장 "메시지당 비용 실측 → 모델·예산 결정").
+
+    python manage.py llm_usage                    # 최근 7일
+    python manage.py llm_usage --days 30 --monthly-messages 3000
+
+두 가지를 보여 준다.
+1. 날짜별 합계 (`DailyLlmUsage`): 요청 수, LLM 요청 수(재시도 포함), 토큰, 추정 비용, 오늘 상한 대비 사용률
+2. 상담 답변 한 건당 실측 (`ConversationMessage.trace["llm"]`): 평균·95백분위 호출 수·토큰·비용, 경로(intent)별 평균,
+   그리고 월 예상 비용 = 메시지당 평균 비용 × 월 메시지 수
+
+비용은 `LLM_PRICES` 단가표로 계산한 추정값이다. 실제 청구액은 공급자 대시보드와 맞춰 본다.
+"""
+
+from __future__ import annotations
+
+import statistics
+from collections import defaultdict
+from datetime import timedelta
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.management.base import BaseCommand
+
+from core.models import ConversationMessage, DailyLlmUsage
+from core.usage import today, usage_cost
+
+
+def _p95(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(round(0.95 * (len(ordered) - 1))))]
+
+
+def _usd(value: float | Decimal) -> str:
+    return f"${float(value):.4f}"
+
+
+class Command(BaseCommand):
+    help = "LLM 사용량과 메시지당 추정 비용을 보여 준다."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--days", type=int, default=7, help="최근 며칠 (기본 7)")
+        parser.add_argument(
+            "--monthly-messages",
+            type=int,
+            default=3000,
+            help="월 예상 비용 계산에 쓸 월 메시지 수 (기본 3000)",
+        )
+
+    def handle(self, *args, days: int, monthly_messages: int, **opts):
+        since = today() - timedelta(days=max(days, 1) - 1)
+        out = self.stdout.write
+        cap = settings.SERVICE_DAILY_LLM_CALLS
+
+        out(f"■ 날짜별 합계 ({since} ~ {today()}, 서비스 하루 상한 {cap or '없음'}회)")
+        rows = list(DailyLlmUsage.objects.filter(day__gte=since).order_by("day"))
+        if not rows:
+            out("  기록 없음")
+        for r in rows:
+            share = f"{r.calls / cap:6.1%}" if cap else "   -  "
+            out(
+                f"  {r.day}  요청 {r.requests:5d}  LLM {r.calls:5d} ({share})  "
+                f"토큰 {r.input_tokens:>9,d}/{r.output_tokens:>8,d}  {_usd(r.cost_usd)}"
+            )
+
+        out("")
+        out("■ 상담 답변 한 건당 실측 (trace 기록)")
+        traces = (
+            ConversationMessage.objects.filter(role="assistant", created_at__date__gte=since)
+            .exclude(trace={})
+            .values_list("trace", flat=True)
+        )
+        samples, by_intent, unknown = [], defaultdict(list), set()
+        for trace in traces:
+            usage = (trace or {}).get("llm") or {}
+            if not usage.get("attempts"):
+                continue  # mock·규칙만으로 답한 건은 비용 표본에서 뺀다
+            cost, missing = usage_cost(usage)
+            unknown.update(missing)
+            sample = {
+                "calls": usage.get("calls") or 0,
+                "attempts": usage.get("attempts") or 0,
+                "input": usage.get("input_tokens") or 0,
+                "output": usage.get("output_tokens") or 0,
+                "cost": float(cost),
+            }
+            samples.append(sample)
+            intent = ((trace.get("route") or {}).get("intent")) or "?"
+            by_intent[intent].append(sample)
+
+        if not samples:
+            out("  LLM을 부른 답변이 없음 (CONSULT_MOCK=1이었거나 기록 전)")
+            return
+
+        def line(name: str, group: list[dict]) -> str:
+            mean = {
+                k: statistics.fmean(s[k] for s in group)
+                for k in ("calls", "attempts", "input", "output", "cost")
+            }
+            return (
+                f"  {name:<12} {len(group):5d}건  호출 {mean['calls']:.2f} (시도 {mean['attempts']:.2f})  "
+                f"토큰 {mean['input']:,.0f}/{mean['output']:,.0f}  평균 {_usd(mean['cost'])}"
+            )
+
+        out(line("전체", samples))
+        out(
+            f"  {'95백분위':<12}        호출 {_p95([s['calls'] for s in samples]):.0f}  "
+            f"입력 토큰 {_p95([s['input'] for s in samples]):,.0f}  비용 {_usd(_p95([s['cost'] for s in samples]))}"
+        )
+        for intent in sorted(by_intent):
+            out(line(f"· {intent}", by_intent[intent]))
+        mean_cost = statistics.fmean(s["cost"] for s in samples)
+        out("")
+        out(
+            f"■ 월 예상 비용: {_usd(mean_cost)} × {monthly_messages:,d}건 ≈ {_usd(mean_cost * monthly_messages)}"
+        )
+        if unknown:
+            self.stderr.write(
+                f"단가표에 없는 모델(0으로 계산): {', '.join(sorted(unknown))} → LLM_PRICES에 추가"
+            )

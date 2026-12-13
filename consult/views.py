@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from consult.services.prompts_consult import build_prompt
 from core.limits import daily_limit_reached
 from core.models import ConversationMessage, ConversationSession
+from core.usage import SERVICE_LIMIT_REPLY, record_usage, service_cap_reached
 from llm import gateway
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,15 @@ LLM_DOWN = {
 
 def j(data, status=200):
     return JsonResponse(data, status=status, json_dumps_params={"ensure_ascii": False})
+
+
+def _complete_recorded(system: str, user: str, *, label: str) -> gateway.Reply:
+    """LLM 호출 하나를 메시지 예산 안에서 하고, 성공·실패와 상관없이 사용량을 하루 기록에 더한다."""
+    with gateway.message_budget() as budget:
+        try:
+            return gateway.complete(system, user, label=label)
+        finally:
+            record_usage(budget.usage())
 
 
 @login_required
@@ -65,6 +75,8 @@ def api_consult(request):
         return j({"error": "not_found", "message": "상담 세션을 찾을 수 없습니다."}, status=404)
     if daily_limit_reached(request.user):
         return j({"error": "daily_limit", "message": "오늘 사용량을 모두 사용했어요."}, status=429)
+    if service_cap_reached():
+        return j({"error": "service_limit", "message": SERVICE_LIMIT_REPLY}, status=429)
 
     if data.get("summarize"):
         if not session:
@@ -74,7 +86,7 @@ def api_consult(request):
         if not convo:
             return j({"summary": ""})
         try:
-            out = gateway.complete(DEFAULT_SYSTEM, SUMMARY_PROMPT + convo[-12000:], label="consult/summary")
+            out = _complete_recorded(DEFAULT_SYSTEM, SUMMARY_PROMPT + convo[-12000:], label="consult/summary")
         except Exception:
             logger.exception("summary: LLM failed")
             return j(LLM_DOWN, status=503)
@@ -97,7 +109,7 @@ def api_consult(request):
         ConversationMessage.objects.create(session=session, role="user", content=question)
 
     try:
-        out = gateway.complete(
+        out = _complete_recorded(
             DEFAULT_SYSTEM,
             build_prompt(hist=history, category=category_key, user_msg=question, saju_summary=saju_summary),
             label="consult/single",
