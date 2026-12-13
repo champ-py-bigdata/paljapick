@@ -21,3 +21,8 @@ def messages_sent_today(user) -> int:
 
 def daily_limit_reached(user) -> bool:
     return messages_sent_today(user) >= settings.DAILY_MESSAGE_LIMIT
+
+
+def remaining_today(user) -> int:
+    """오늘 더 보낼 수 있는 질문 수 (상담 화면 입력창 아래에 보여 준다)."""
+    return max(0, settings.DAILY_MESSAGE_LIMIT - messages_sent_today(user))

@@ -17,6 +17,11 @@ MODEL_VERSION = f"engine-{ENGINE_VERSION}"
 SETTING_FIELDS = ["yajasi_split", "true_solar", "hap_transform", "johu_gungseong"]
 
 
+def self_reading(user) -> SajuReading | None:
+    """상담에 쓰는 "내 사주" (가장 최근에 등록한 본인 사주). 함께 볼 사람(OTHER)은 고르지 않는다."""
+    return SajuReading.objects.filter(user=user, target_type="SELF").order_by("-created_at").first()
+
+
 def config_for(reading: SajuReading) -> SajuConfig:
     return SajuConfig(
         time_correction="true_solar" if reading.true_solar else "kr_30min",

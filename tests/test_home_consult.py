@@ -14,9 +14,9 @@ URL = "/consult/start"
 
 def first_question(response) -> str:
     m = re.search(
-        r'<script id="first-question" type="application/json">(.*?)</script>', response.content.decode()
+        r'<script id="chat-first-question" type="application/json">(.*?)</script>', response.content.decode()
     )
-    assert m, "채팅 화면에 first-question 데이터가 없다"
+    assert m, "채팅 화면에 chat-first-question 데이터가 없다"
     return json.loads(m.group(1))
 
 

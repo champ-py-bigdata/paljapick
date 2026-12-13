@@ -4,6 +4,7 @@ from django.urls import include, path
 
 from consult import views as consult_views
 from core import views as core_views
+from rag import views as rag_views
 
 api_patterns = [
     path("ping", consult_views.ping, name="ping"),
@@ -13,6 +14,7 @@ api_patterns = [
     path("session/<str:sid>/messages", core_views.messages, name="messages"),
     path("session/<str:sid>/end", core_views.end_session, name="end_session"),
     path("message/<int:mid>/feedback", core_views.message_feedback, name="message_feedback"),
+    path("knowledge/<slug:doc_id>", rag_views.knowledge_doc, name="knowledge_doc"),
     path("session/<str:sid>/export.<str:fmt>", core_views.session_export, name="session_export"),
     path("sessions", core_views.list_sessions, name="sessions_list"),
     path("guard/status", core_views.guard_status, name="guard_status"),

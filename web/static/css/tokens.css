@@ -111,5 +111,7 @@
   /* ── 레이아웃 ───────────────────────────────────────── */
   --layout-max: 1120px;
   --layout-narrow: 560px;
+  --layout-chat: 720px;            /* 상담 대화 한 칸 (design v6) */
+  --layout-wide: 1040px;           /* 내 사주·상담 머리줄 */
   --header-height: 64px;
 }
