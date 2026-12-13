@@ -2,10 +2,11 @@
 
 from langgraph.config import get_stream_writer
 
+# 화면 문구는 features.md F3 "동작 순서" 표를 따른다
 STAGE_LABELS = {
-    "route": "질문을 살펴보는 중",
+    "route": "질문을 이해하는 중",
     "saju": "사주를 살펴보는 중",
-    "retrieve": "근거를 찾는 중",
+    "retrieve": "관련 해석을 찾는 중",
     "counsel": "답변을 쓰는 중",
     "verify": "답변을 확인하는 중",
 }

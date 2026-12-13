@@ -93,7 +93,8 @@ def test_split_suggestions():
 
 
 def test_drop_bad_citations():
-    assert drop_bad_citations("가 [1] 나 [2] 다 [0]", 1) == "가 [1] 나  다 "
+    assert drop_bad_citations("가 [1] 나 [2] 다 [0]", 1) == "가 [1] 나 다"
+    assert drop_bad_citations("좋아요 [4].", 1) == "좋아요."  # 앞 공백까지 지운다
 
 
 def test_counselor_calls_llm_with_system_and_parses():

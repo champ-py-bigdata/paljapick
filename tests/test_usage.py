@@ -111,3 +111,18 @@ def test_llm_usage_report(session):
     assert "LLM     2" in text
     assert "consult" in text
     assert "월 예상 비용: $0.0019 × 1,000건 ≈ $1.9200" in text
+
+
+def test_llm_usage_reports_streaming_times(session):
+    for first, total, cut in [(800, 5000, None), (2500, 9000, None), (4100, 20000, "deadline")]:
+        ConversationMessage.objects.create(
+            session=session,
+            role="assistant",
+            content="답",
+            trace={"timing": {"first_sentence_ms": first, "total_ms": total}, "stream": {"cut": cut}},
+        )
+    out = StringIO()
+    call_command("llm_usage", "--days", "1", stdout=out)
+    text = out.getvalue()
+    assert "3건  첫 문장 중앙값 2.50초" in text and "3초 이내 67%" in text
+    assert "끊긴 답변 1건" in text

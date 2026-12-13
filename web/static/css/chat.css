@@ -145,6 +145,33 @@
 .typing__dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes typing { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 
+/* ── 진행 단계 (M4 스트리밍) ─────────────────────────── */
+/* 지난 단계는 짧게(✓), 지금 단계는 점 애니메이션과 문구. 첫 문장이 오면 답변 말풍선으로 바뀐다. */
+.progress { padding-top: 6px; }
+.progress__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.progress__step { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
+.progress__step.is-done { color: var(--color-text-muted); }
+.progress__step.is-done svg { color: var(--color-success); }
+.progress__step.is-done + .progress__step::before {
+  content: "";
+  width: 12px;
+  height: 1px;
+  margin-right: 2px;
+  background: var(--color-border-strong);
+}
+.progress__step.is-current { color: var(--color-text-secondary); }
+.progress__step.is-current .typing__dots { color: var(--color-primary); }
+.msg__note { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+
 /* ── F4 근거 카드 ───────────────────────────────────── */
 .basis { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
 .basis__toggle {

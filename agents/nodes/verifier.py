@@ -1,5 +1,8 @@
 """⑤ Verifier (코드) — 답변 문장을 사주 사실·위험 표현 규칙으로 검사한다 (agents/verify_rules.py).
 
+스트리밍 경로(v2 SSE): Counselor가 문장마다 같은 규칙으로 이미 고쳤다 (agents/nodes/counselor.py). 이 노드는 재작성을
+요청하지 않고, 인용 누락만 로그로 남긴다. 진행 단계도 내보내지 않는다 (답변이 이미 화면에 다 나온 뒤라).
+
 비스트리밍 경로(/messages):
 1. 위반이 있으면 Counselor에 지적 사항을 주고 **한 번** 다시 쓰게 한다.
 2. 다시 쓴 답변에도 위반이 남으면 엔진 값으로 고치고, 고칠 수 없는 문장은 뺀 뒤 내보낸다. 이 기록이 `fixes`다.
@@ -20,8 +23,12 @@ EMPTY_AFTER_FIX = "이 질문은 지금 정확하게 답하기 어려워요. 조
 
 
 def verifier(state: ConsultState) -> dict:
-    emit_stage("verify")
     answer = state.get("answer") or ""
+    if state.get("streaming"):
+        if missing_citation(answer, len(state.get("evidence") or [])):
+            logger.info("verifier: 명리 용어가 있는데 근거 인용이 없음 (session=%s)", state.get("session_id"))
+        return {"verdict": Verdict(passed=True)}
+    emit_stage("verify")
     if not answer or (state.get("answer_model") or "") in UNCHECKED_MODELS:
         return {"verdict": Verdict(passed=True)}
 

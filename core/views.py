@@ -13,7 +13,6 @@ import json
 import logging
 import uuid
 
-from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.db import connection, transaction
@@ -23,11 +22,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from agents.cards import knowledge_cards, saju_basis
-from agents.graph import initial_state, run_consult, trace_of
+from agents.graph import run_consult
 
 from .categories import normalize_category_key
-from .limits import daily_limit_reached, remaining_today
 from .markdown import render as render_markdown
 from .models import (
     Category,
@@ -38,12 +35,9 @@ from .models import (
     SajuReading,
 )
 from .saju import self_reading
-from .usage import SERVICE_LIMIT_REPLY, record_usage, service_cap_reached
+from .turn import TurnError, finish_turn, read_message, start_turn
 
 logger = logging.getLogger(__name__)
-
-FALLBACK_REPLY = "지금은 답변을 생성할 수 없어요. 잠시 후 다시 시도해 주세요."
-LIMIT_REPLY = "오늘 보낼 수 있는 메시지를 모두 사용했어요. 내일 다시 이야기해요."
 
 
 def j(data, status=200):
@@ -126,76 +120,18 @@ def messages(request, sid):
         )
         return j({"messages": [_message_json(m) for m in rows[:limit]]})
 
-    body = _parse_json(request)
-    if body is None:
-        return err("invalid_json", "요청 형식이 올바르지 않습니다.")
-    user_text = (body.get("message") or body.get("content") or "").strip()
-    if not user_text:
-        return err("empty_message", "메시지를 입력해 주세요.")
-    if len(user_text) > 2000:
-        return err("too_long", "메시지는 2000자 이하로 보내 주세요.")
-
-    session = _own_session(request, sid, open_only=True)
-    if not session:
-        return err("invalid_session", "종료되었거나 없는 상담 세션입니다.")
-    if daily_limit_reached(request.user):
-        return err("daily_limit", LIMIT_REPLY, status=429)
-    if service_cap_reached():
-        return err("service_limit", SERVICE_LIMIT_REPLY, status=429)
-
-    ConversationMessage.objects.create(session=session, role="user", content=user_text)
-
-    history = list(
-        session.messages.filter(is_deleted=False)
-        .order_by("-created_at")
-        .values("role", "content")[: settings.CHAT_HISTORY_LIMIT]
-    )[::-1]
-
-    # 멀티 에이전트 그래프 (docs/agents.md). M1 골격 단계라 노드 대부분은 가짜 구현이다.
-    state = initial_state(
-        session_id=session.id,
-        user_id=request.user.id,
-        reading_id=session.reading_id,
-        session_category=session.category.key,
-        user_message=user_text,
-        history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
-    )
-    cards, trace = {}, {}
     try:
-        result = run_consult(state)
-        ai_text = (result.get("answer") or "").strip() or FALLBACK_REPLY
-        model = (result.get("answer_model") or "")[:50]
-        route = result.get("route")
-        # F4 근거 카드: 사주 근거는 엔진 값, 지식 근거는 답변이 [n]으로 인용한 조각 (번호 그대로)
-        cards = {
-            "saju": saju_basis(
-                result.get("saju"), result.get("luck"), ai_text, route.intent if route else None
-            ),
-            "knowledge": knowledge_cards(result.get("evidence") or [], ai_text),
-            "suggestions": list(result.get("suggestions") or []),
-        }
-        trace = trace_of(result)
-        record_usage(result.get("llm_usage"))
+        text = read_message(_parse_json(request))
+        session, state = start_turn(request.user, sid, text, streaming=False)
+    except TurnError as e:
+        return err(e.code, e.message, status=e.status, **e.extra)
+    try:
+        result, error = run_consult(state), None
     except Exception as exc:
         logger.exception("consult graph failed")
-        ai_text, model = FALLBACK_REPLY, "fallback"
-        record_usage(getattr(exc, "llm_usage", None))
-
-    reply = ConversationMessage.objects.create(
-        session=session, role="assistant", content=ai_text, model=model, trace=trace, cards=cards
-    )
-    return j(
-        {
-            "message_id": reply.id,
-            "reply": ai_text,
-            "html": render_markdown(ai_text),
-            "model": model,
-            "saju_basis": cards.get("saju", []),
-            "evidence": cards.get("knowledge", []),
-            "suggestions": cards.get("suggestions", []),
-            "remaining_today": remaining_today(request.user),
-        }
-    )
+        result, error = None, exc
+    _, payload = finish_turn(session, request.user, result, error)
+    return j(payload)
 
 
 def _message_json(m: dict) -> dict:

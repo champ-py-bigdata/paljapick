@@ -427,7 +427,7 @@ paljapick/                    # 새 레포
 | 기존 | 신규 | 설명 |
 |---|---|---|
 | `POST /api/session/<sid>/messages` | 유지 (내부에서 그래프 호출, 비스트리밍) | 기존 프론트 호환 |
-| — | `GET /api/v2/chat/<sid>/stream?q=` | SSE 이벤트: `stage`(진행 단계), `token`(검사를 통과한 문장), `evidence`(출처), `suggestions`, `fix`(관리자용), `done` — 상세는 agents.md 6장 |
+| — | `POST /api/v2/chat/<sid>/stream` (설계 때는 `GET …?q=`) | SSE 이벤트: `stage`(진행 단계), `token`(검사를 통과한 문장 + 지금까지의 답변 HTML), `evidence`(출처), `suggestions`, `fix`(관리자용), `done` — 상세는 agents.md 6장. **POST로 바꾼 이유 (M4, 2026-12-13):** 질문 저장·하루 한도를 쓰는 요청이라 CSRF 검사가 필요하고, 질문이 주소(접근 기록)에 남지 않게 |
 | — | `POST /api/v2/saju/compute` | 엔진 결과 JSON (명식표 화면용) |
 | `api/debug/*` | 지금은 관리자 전용 → **`DEBUG=True`일 때만** 등록 | P5 해결 |
 
@@ -474,6 +474,8 @@ paljapick/                    # 새 레포
 | **D 시안 적용** | 0.5~1주 | 디자인 토큰을 받으면 `tokens.css` 교체 + 화면별 다듬기 | 시안을 받는 시점에 끼워 넣는 독립 단계 |
 
 > **M3 진행 상태 (2026-12-13):** 그래프 노드 전부(Router·Analyst·Retriever·Counselor·Verifier·Guardrail·Smalltalk), LLM 게이트웨이, 상담 화면·F4 근거 카드·F9 피드백, 서비스 하루 상한·사용량/비용 기록(`manage.py llm_usage`), 체험 계정(`/trial`), F2 AI 한 줄 풀이(`agents/oneliner.py`) 완료. 시나리오 평가 도구·30문항(`evals/scenarios.py`). **남은 것:** OpenAI 키로 시나리오 평가 실행(`--judge`) → 사실 일치율 ≥ 95% 확인, 실제 트래픽으로 메시지당 비용 실측 → 모델·예산 결정(12장 3번), 체험 계정으로 데모 공개(배포 때 `purge_trials` cron 등록).
+
+> **M4 진행 상태 (2026-12-13):** 1단계 스트리밍 완료 — SSE 엔드포인트(`core/views_stream.py`), 문장 버퍼(`agents/sentences.py`)와 문장 단위 Verifier 규칙, 게이트웨이 스트리밍(첫 조각 전 재시도·대체 모델, 20초에 나온 문장으로 마무리), 진행 단계 화면, 응답 시간 기록(`manage.py llm_usage`). **남은 것:** 실제 모델로 첫 문장 ≤ 3초 측정, 사후 LLM 판정(위험 표현·톤), MemoryWriter·F5 메모리 화면, 소셜 로그인·비밀번호 재설정·이메일 인증, 로그인·회원가입 화면 개편, 개인정보처리방침.
 
 > **우선순위가 밀릴 때:** M4의 메모리(F5)와 소셜 로그인을 뒤로 미룬다. 그래도 "계산 근거 + 지식 근거 + 멀티 에이전트 + 스트리밍"은 보여줄 수 있다.
 

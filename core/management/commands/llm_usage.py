@@ -3,9 +3,11 @@
     python manage.py llm_usage                    # 최근 7일
     python manage.py llm_usage --days 30 --monthly-messages 3000
 
-두 가지를 보여 준다.
+세 가지를 보여 준다.
 1. 날짜별 합계 (`DailyLlmUsage`): 요청 수, LLM 요청 수(재시도 포함), 토큰, 추정 비용, 오늘 상한 대비 사용률
-2. 상담 답변 한 건당 실측 (`ConversationMessage.trace["llm"]`): 평균·95백분위 호출 수·토큰·비용, 경로(intent)별 평균,
+2. 스트리밍 응답 시간 (`trace["timing"]`, M4): 첫 문장·전체 시간의 중앙값·95백분위, 첫 문장 3초 이내 비율
+   (M4 완료 기준), 시간 상한·연결 오류로 끊긴 답변 수
+3. 상담 답변 한 건당 실측 (`ConversationMessage.trace["llm"]`): 평균·95백분위 호출 수·토큰·비용, 경로(intent)별 평균,
    그리고 월 예상 비용 = 메시지당 평균 비용 × 월 메시지 수
 
 비용은 `LLM_PRICES` 단가표로 계산한 추정값이다. 실제 청구액은 공급자 대시보드와 맞춰 본다.
@@ -30,6 +32,9 @@ def _p95(values: list[float]) -> float:
         return 0.0
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, int(round(0.95 * (len(ordered) - 1))))]
+
+
+FIRST_SENTENCE_GOAL_MS = 3000  # design.md 1장 목표 4, M4 완료 기준 "첫 문장 ≤ 3초"
 
 
 def _usd(value: float | Decimal) -> str:
@@ -64,13 +69,16 @@ class Command(BaseCommand):
                 f"토큰 {r.input_tokens:>9,d}/{r.output_tokens:>8,d}  {_usd(r.cost_usd)}"
             )
 
-        out("")
-        out("■ 상담 답변 한 건당 실측 (trace 기록)")
-        traces = (
+        traces = list(
             ConversationMessage.objects.filter(role="assistant", created_at__date__gte=since)
             .exclude(trace={})
             .values_list("trace", flat=True)
         )
+        out("")
+        self._timing(traces)
+
+        out("")
+        out("■ 상담 답변 한 건당 실측 (trace 기록)")
         samples, by_intent, unknown = [], defaultdict(list), set()
         for trace in traces:
             usage = (trace or {}).get("llm") or {}
@@ -119,3 +127,23 @@ class Command(BaseCommand):
             self.stderr.write(
                 f"단가표에 없는 모델(0으로 계산): {', '.join(sorted(unknown))} → LLM_PRICES에 추가"
             )
+
+    def _timing(self, traces: list[dict]) -> None:
+        out = self.stdout.write
+        out(f"■ 스트리밍 응답 시간 (목표: 첫 문장 {FIRST_SENTENCE_GOAL_MS / 1000:.0f}초 이내)")
+        timings = [(t or {}).get("timing") or {} for t in traces]
+        first = [t["first_sentence_ms"] for t in timings if t.get("first_sentence_ms") is not None]
+        total = [t["total_ms"] for t in timings if t.get("total_ms") is not None]
+        if not first:
+            out("  스트리밍 답변 없음")
+            return
+        within = sum(ms <= FIRST_SENTENCE_GOAL_MS for ms in first) / len(first)
+        cuts = sum(1 for t in traces if ((t or {}).get("stream") or {}).get("cut"))
+        out(
+            f"  {len(first)}건  첫 문장 중앙값 {statistics.median(first) / 1000:.2f}초 · 95백분위 {_p95(first) / 1000:.2f}초  "
+            f"→ {FIRST_SENTENCE_GOAL_MS / 1000:.0f}초 이내 {within:.0%}"
+        )
+        out(
+            f"  전체 중앙값 {statistics.median(total) / 1000:.2f}초 · 95백분위 {_p95(total) / 1000:.2f}초  "
+            f"끊긴 답변 {cuts}건"
+        )

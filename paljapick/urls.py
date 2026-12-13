@@ -4,6 +4,7 @@ from django.urls import include, path
 
 from consult import views as consult_views
 from core import views as core_views
+from core import views_stream
 from rag import views as rag_views
 
 api_patterns = [
@@ -18,6 +19,7 @@ api_patterns = [
     path("session/<str:sid>/export.<str:fmt>", core_views.session_export, name="session_export"),
     path("sessions", core_views.list_sessions, name="sessions_list"),
     path("guard/status", core_views.guard_status, name="guard_status"),
+    path("v2/chat/<str:sid>/stream", views_stream.chat_stream, name="chat_stream"),
 ]
 
 # 원본 프런트가 끝에 /를 붙여 호출하는 경우가 있어 둘 다 받는다.

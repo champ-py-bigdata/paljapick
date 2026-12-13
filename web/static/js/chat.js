@@ -3,6 +3,10 @@
  *
  * 안전: 사용자 글·세션 제목은 textContent로만 넣는다. innerHTML로 넣는 것은 서버가 원시 HTML을 끄고
  * 렌더링한 답변·지식 문서 HTML(`html` 필드, core/markdown.py)뿐이다.
+ *
+ * 답변은 스트리밍(M4, POST /api/v2/chat/<sid>/stream, SSE)으로 받는다: 진행 단계(stage)를 보여 주다가, 검사를 통과한
+ * 문장(token)이 오면 말풍선에 채운다. token에는 서버가 렌더링한 "지금까지의 답변 HTML"이 함께 온다.
+ * 브라우저가 응답 본문 스트림을 읽지 못하면 예전 경로(POST …/messages)로 보낸다.
  */
 (() => {
   "use strict";
@@ -76,8 +80,8 @@
     return s;
   }
 
-  function scrollToEnd(node) {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function scrollToEnd(node, { instant = false } = {}) {
+    const reduce = instant || matchMedia("(prefers-reduced-motion: reduce)").matches;
     (node || log.lastElementChild)?.scrollIntoView({ block: "end", behavior: reduce ? "auto" : "smooth" });
   }
 
@@ -249,6 +253,35 @@
     );
   }
 
+  // 진행 단계 (features.md F3 "동작 순서"): 지금 단계는 점 애니메이션과 서버가 보낸 문구("사주를 살펴보는 중"),
+  // 끝난 단계는 ✓와 짧은 이름으로 줄인다.
+  const STEP_DONE = { send: "질문 보냄", route: "질문 이해", saju: "사주 확인", retrieve: "해석 찾기", counsel: "답변 쓰기", verify: "답변 확인" };
+
+  function progressMessage() {
+    const steps = el("ol", { class: "progress__steps" });
+    const status = el("p", { class: "visually-hidden", role: "status" });
+    const box = el("div", { class: "progress", "aria-label": "답변 준비 단계" }, steps, status);
+    const li = botShell(box);
+    li.classList.add("msg--pending");
+    li.stage = (step, label) => {
+      steps.querySelectorAll(".is-current").forEach((s) => {
+        s.classList.replace("is-current", "is-done");
+        s.replaceChildren(svg("M5 12l5 5L20 7", 14), el("span", { text: STEP_DONE[s.dataset.step] || s.textContent }));
+      });
+      steps.append(
+        el(
+          "li",
+          { class: "progress__step is-current", "data-step": step },
+          el("span", { class: "typing__dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
+          el("span", { text: label }),
+        ),
+      );
+      status.textContent = `${label}…`;
+    };
+    li.stage("send", "질문을 보내는 중");
+    return li;
+  }
+
   function noticeMessage(text, { error = false } = {}) {
     const li = botShell(el("div", { class: "msg__text", text }));
     if (error) li.classList.add("msg--error");
@@ -266,6 +299,8 @@
     input.toggleAttribute("aria-busy", on);
   }
 
+  const CAN_STREAM = typeof ReadableStream === "function" && typeof TextDecoderStream === "function" && "body" in Response.prototype;
+
   async function send(text) {
     text = (text ?? input.value).trim();
     if (!text || busy || !OPEN) return;
@@ -273,19 +308,24 @@
     log.append(userMessage(text));
     input.value = "";
     autosize();
-    const pending = typingMessage();
+    const pending = CAN_STREAM ? progressMessage() : typingMessage();
     log.append(pending);
     scrollToEnd(pending);
     setBusy(true);
     try {
-      const r = await api(`/api/session/${encodeURIComponent(SID)}/messages`, { method: "POST", body: JSON.stringify({ message: text }) });
+      const r = CAN_STREAM ? await streamReply(text, pending) : await classicReply(text, pending);
       if (r.ok) {
         const node = botMessage({ ...r.data, id: r.data.message_id }, { last: true });
-        pending.replaceWith(node);
+        const follow = !r.streamed || nearBottom();
+        r.node.replaceWith(node);
         if (remainingEl && typeof r.data.remaining_today === "number") remainingEl.textContent = `오늘 남은 질문 ${r.data.remaining_today}개`;
-        scrollToEnd(node);
+        if (follow) scrollToEnd(node);
+      } else if (r.partial) {
+        // 문장이 나가다 끊겼다. 서버는 답변을 저장하므로 새로고침하면 다시 볼 수 있다.
+        r.node.querySelector("[aria-busy]")?.removeAttribute("aria-busy");
+        r.node.querySelector(".msg__body").append(el("p", { class: "msg__note", role: "status", text: "연결이 끊겨 답변을 끝까지 받지 못했어요. 새로고침하면 저장된 답변을 볼 수 있어요." }));
       } else {
-        pending.replaceWith(noticeMessage(r.data.message || "메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.", { error: true }));
+        r.node.replaceWith(noticeMessage(r.data.message || "메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.", { error: true }));
         if (r.status === 429) {
           input.disabled = true;
           if (remainingEl && r.data.error === "daily_limit") remainingEl.textContent = "오늘 남은 질문 0개";
@@ -304,6 +344,96 @@
       setBusy(false);
       if (!input.disabled) input.focus();
     }
+  }
+
+  // 예전 경로: 답변 전체를 한 번에 받는다
+  async function classicReply(text, pending) {
+    const r = await api(`/api/session/${encodeURIComponent(SID)}/messages`, { method: "POST", body: JSON.stringify({ message: text }) });
+    return { ...r, node: pending || log.lastElementChild };
+  }
+
+  // 스트리밍 경로 (SSE 형식을 fetch 본문 스트림으로 읽는다. EventSource는 POST·CSRF 헤더를 못 보낸다)
+  async function streamReply(text, pending) {
+    const res = await fetch(`/api/v2/chat/${encodeURIComponent(SID)}/stream`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "text/event-stream", "Content-Type": "application/json", "X-CSRFToken": csrf() },
+      body: JSON.stringify({ message: text }),
+    });
+    if (res.status === 401 || res.status === 403 || res.redirected) {
+      location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      throw new Error("login");
+    }
+    if (!(res.headers.get("content-type") || "").includes("text/event-stream")) {
+      const data = (res.headers.get("content-type") || "").includes("application/json") ? await res.json() : {};
+      return { ok: false, status: res.status, data, node: pending };
+    }
+
+    let bubble = null; // 첫 문장이 오면 진행 단계를 이 말풍선으로 바꾼다
+    let textEl = null;
+    const final = { saju_basis: [], evidence: [], suggestions: [] };
+    let done = null;
+    let failed = null;
+
+    const handle = (event, data) => {
+      if (event === "stage" && !bubble) {
+        pending.stage(data.step, data.label);
+      } else if (event === "token") {
+        const follow = nearBottom();
+        if (!bubble) {
+          textEl = el("div", { class: "msg__text prose", "aria-busy": "true" });
+          bubble = botShell(textEl);
+          pending.replaceWith(bubble);
+        }
+        textEl.innerHTML = data.html; // 서버가 원시 HTML을 끄고 렌더링한 값
+        // 부드러운 스크롤은 다음 문장이 올 때 아직 움직이는 중이라 "아래에 있는지" 판단이 틀어진다
+        if (follow) scrollToEnd(bubble, { instant: true });
+      } else if (event === "evidence") {
+        final.saju_basis = data.saju_basis || [];
+        final.evidence = data.evidence || [];
+      } else if (event === "suggestions") {
+        final.suggestions = data || [];
+      } else if (event === "fix") {
+        console.debug("[팔자픽] 문장 교정", data); // 관리자·개발 환경에서만 온다
+      } else if (event === "done") {
+        done = data;
+      } else if (event === "error") {
+        failed = data;
+      }
+    };
+
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    try {
+      for (;;) {
+        const { value, done: end } = await reader.read();
+        if (end) break;
+        buf += value.replace(/\r\n?/g, "\n");
+        let cut;
+        while ((cut = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, cut);
+          buf = buf.slice(cut + 2);
+          let event = "message";
+          const data = [];
+          for (const line of block.split("\n")) {
+            if (line.startsWith("event:")) event = line.slice(6).trim();
+            else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+          }
+          if (data.length) handle(event, JSON.parse(data.join("\n")));
+        }
+      }
+    } catch (e) {
+      // 읽는 중 연결이 끊김 → 아래에서 받은 만큼으로 처리
+    }
+
+    if (done) return { ok: true, status: 200, data: { ...done, ...final }, node: bubble || pending, streamed: true };
+    if (bubble) return { ok: false, partial: true, node: bubble };
+    return { ok: false, status: 0, data: { message: failed?.message || "연결이 끊겼어요. 잠시 후 다시 보내 주세요." }, node: pending };
+  }
+
+  function nearBottom() {
+    const scroller = document.scrollingElement;
+    return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160;
   }
 
   function autosize() {
