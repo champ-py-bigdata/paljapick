@@ -76,8 +76,10 @@ def usage_cost(usage: dict | None) -> tuple[Decimal, list[str]]:
     return total, sorted(set(unknown))
 
 
-def record_usage(usage: dict | None) -> None:
+def record_usage(usage: dict | None, *, request: bool = True) -> None:
     """요청 하나의 LLM 사용량을 오늘 행에 더한다. LLM을 한 번도 부르지 않았으면(mock·규칙) 요청 수만 센다.
+
+    `request=False`: 이미 센 요청에 딸린 호출 (스트리밍 답변의 사후 판정). 요청 수는 늘리지 않는다.
 
     기록 실패가 상담 답변을 막으면 안 되므로 예외는 로그만 남긴다.
     """
@@ -86,7 +88,7 @@ def record_usage(usage: dict | None) -> None:
     if unknown:
         logger.warning("LLM 단가표에 없는 모델: %s (LLM_PRICES에 추가)", ", ".join(unknown))
     delta = {
-        "requests": F("requests") + 1,
+        "requests": F("requests") + (1 if request else 0),
         "calls": F("calls") + int(usage.get("attempts") or 0),
         "input_tokens": F("input_tokens") + int(usage.get("input_tokens") or 0),
         "output_tokens": F("output_tokens") + int(usage.get("output_tokens") or 0),

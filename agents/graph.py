@@ -122,6 +122,7 @@ def initial_state(
         "suggestions": [],
         "fixes": [],
         "verdict": None,
+        "judge": None,
         "rewrites": 0,
         "llm_usage": None,
         "stream": None,
@@ -184,6 +185,7 @@ def trace_of(result: ConsultState) -> dict:
         "memories": len(result.get("memories") or []),  # 기억 내용은 남기지 않고 개수만 (F5)
         "rewrites": result.get("rewrites", 0),
         "verdict_reasons": list(verdict.reasons) if verdict else [],
+        "judge": result.get("judge"),
         "fixes": [f.model_dump() for f in result.get("fixes") or []],
         "model": result.get("answer_model"),
         "llm": result.get("llm_usage"),

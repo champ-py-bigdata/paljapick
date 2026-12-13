@@ -5,12 +5,16 @@
 
 비스트리밍 경로(/messages):
 1. 위반이 있으면 Counselor에 지적 사항을 주고 **한 번** 다시 쓰게 한다.
-2. 다시 쓴 답변에도 위반이 남으면 엔진 값으로 고치고, 고칠 수 없는 문장은 뺀 뒤 내보낸다. 이 기록이 `fixes`다.
+2. 규칙 위반이 없는 첫 답변은 사후 LLM 판정(`agents/judge.py`, 안전 + 톤·길이)을 한다. 안전 문제가 있으면
+   그 지적으로 한 번 다시 쓰게 한다 ("재작성 전에 판정"). 톤·길이는 기록만 한다. 다시 쓴 답변은 판정하지 않는다
+   (메시지당 호출 4회: Router·Counselor·판정·재작성).
+3. 다시 쓴 답변에도 위반이 남으면 엔진 값으로 고치고, 고칠 수 없는 문장은 뺀 뒤 내보낸다. 이 기록이 `fixes`다.
 근거가 있는데 명리 용어를 쓰면서 인용이 없으면 로그만 남긴다.
 """
 
 import logging
 
+from agents import judge as llm_judge
 from agents.nodes._stage import emit_stage
 from agents.state import ConsultState, Fix, Verdict
 from agents.verify_rules import apply_fixes, check_facts, check_safety, missing_citation
@@ -38,7 +42,7 @@ def verifier(state: ConsultState) -> dict:
     if missing_citation(answer, len(state.get("evidence") or [])):
         logger.info("verifier: 명리 용어가 있는데 근거 인용이 없음 (session=%s)", state.get("session_id"))
     if not violations:
-        return {"verdict": Verdict(passed=True)}
+        return _judged(state, answer)
 
     reasons = [f"{v.reason}: {v.sentence}" for v in violations]
     if state.get("rewrites", 0) < MAX_REWRITES:
@@ -63,3 +67,29 @@ def next_after_verifier(state: ConsultState) -> str:
 
 def mark_rewrite(state: ConsultState) -> dict:
     return {"rewrites": state.get("rewrites", 0) + 1}
+
+
+def _judged(state: ConsultState, answer: str) -> dict:
+    """규칙을 통과한 첫 답변을 LLM으로 판정한다. 안전 문제면 재작성 요청, 아니면 통과 (톤·길이는 기록만)."""
+    route = state.get("route")
+    if (
+        state.get("rewrites", 0) >= MAX_REWRITES
+        or not llm_judge.enabled()
+        or not llm_judge.should_judge(answer, state.get("answer_model"), route.intent if route else None)
+    ):
+        return {"verdict": Verdict(passed=True)}
+    category = (
+        (route.categories[0] if route and route.categories else None) or state.get("session_category") or ""
+    )
+    result = llm_judge.try_judge(state.get("user_message") or "", answer, category)
+    if result is None:
+        return {"verdict": Verdict(passed=True)}
+    out: dict = {"judge": result.model_dump()}
+    if result.safety_issue:
+        logger.warning(
+            "verifier: LLM 안전 판정 %s → 재작성 (session=%s)", result.safety_kinds, state.get("session_id")
+        )
+        out["verdict"] = Verdict(passed=False, reasons=result.reasons())
+    else:
+        out["verdict"] = Verdict(passed=True)
+    return out

@@ -223,6 +223,8 @@ MEMORY_IDLE_HOURS = int(
 )  # 이만큼 멈춘 열린 세션은 끝난 것으로 보고 기억한다
 # 세션 종료 후 백그라운드 MemoryWriter. 끄면 process_ended_sessions(cron)만 처리한다
 MEMORY_WRITE_ON_END = os.getenv("MEMORY_WRITE_ON_END", "1") == "1"
+# ⑤ 사후 LLM 판정 (안전 + 톤·길이, agents/judge.py). 끄면 규칙 검사만 한다
+VERIFIER_JUDGE = os.getenv("VERIFIER_JUDGE", "1") == "1"
 # 사용자별 하루 메시지 상한 (platform.md 4장)
 DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "50"))
 # 체험 계정 (core/trial.py, platform.md 3·4장)

@@ -13,10 +13,12 @@ from dataclasses import dataclass, field
 
 from django.conf import settings
 
+from agents import judge
 from agents.cards import knowledge_cards, saju_basis
 from agents.graph import initial_state, trace_of
 from agents.state import ConsultState
 
+from . import eval_candidates
 from .limits import daily_limit_reached, remaining_today
 from .markdown import render as render_markdown
 from .models import ConversationMessage, ConversationSession
@@ -114,6 +116,13 @@ def finish_turn(
     reply = ConversationMessage.objects.create(
         session=session, role="assistant", content=ai_text, model=model, trace=trace, cards=cards
     )
+    eval_candidates.record_for_message(
+        reply
+    )  # 교정·재작성·(비스트리밍) LLM 판정 문제가 있었으면 평가셋 후보로
+    if result is not None and result.get("streaming"):
+        route = result.get("route")
+        if judge.enabled() and judge.should_judge(ai_text, model, route.intent if route else None):
+            judge.submit(reply.id)  # 이미 보낸 답변이라 기다리지 않고 판정한다
     payload = {
         "message_id": reply.id,
         "reply": ai_text,
