@@ -7,8 +7,10 @@
 1. 날짜별 합계 (`DailyLlmUsage`): 요청 수, LLM 요청 수(재시도 포함), 토큰, 추정 비용, 오늘 상한 대비 사용률
 2. 스트리밍 응답 시간 (`trace["timing"]`, M4): 첫 문장·전체 시간의 중앙값·95백분위, 첫 문장 3초 이내 비율
    (M4 완료 기준), 시간 상한·연결 오류로 끊긴 답변 수
-3. 상담 답변 한 건당 실측 (`ConversationMessage.trace["llm"]`): 평균·95백분위 호출 수·토큰·비용, 경로(intent)별 평균,
-   그리고 월 예상 비용 = 메시지당 평균 비용 × 월 메시지 수
+3. 사후 LLM 판정 (`trace["judge"]`, M4): 판정한 답변 수, 안전 문제 비율과 종류, 톤 평균·2점 이하, 길이 분포,
+   평가셋 후보 수 (agents/judge.py)
+4. 상담 답변 한 건당 실측 (`ConversationMessage.trace["llm"]`): 평균·95백분위 호출 수·토큰·비용, 경로(intent)별 평균,
+   그리고 월 예상 비용 = 메시지당 평균 비용 × 월 메시지 수 (스트리밍 답변의 사후 판정 호출 포함)
 
 비용은 `LLM_PRICES` 단가표로 계산한 추정값이다. 실제 청구액은 공급자 대시보드와 맞춰 본다.
 """
@@ -76,6 +78,8 @@ class Command(BaseCommand):
         )
         out("")
         self._timing(traces)
+        out("")
+        self._judge(traces, since)
 
         out("")
         out("■ 상담 답변 한 건당 실측 (trace 기록)")
@@ -127,6 +131,35 @@ class Command(BaseCommand):
             self.stderr.write(
                 f"단가표에 없는 모델(0으로 계산): {', '.join(sorted(unknown))} → LLM_PRICES에 추가"
             )
+
+    def _judge(self, traces: list[dict], since) -> None:
+        from collections import Counter
+
+        from agents.judge import TONE_FLAG_AT
+        from core.models import EvalCandidate
+
+        out = self.stdout.write
+        out("■ 사후 LLM 판정 (안전 + 톤·길이)")
+        judged = [(t or {}).get("judge") for t in traces]
+        judged = [j for j in judged if j]
+        if not judged:
+            out("  판정한 답변 없음 (VERIFIER_JUDGE=0이었거나 LLM 없이 답함)")
+        else:
+            unsafe = [j for j in judged if j.get("safety_issue")]
+            kinds = Counter(k for j in unsafe for k in j.get("safety_kinds") or [])
+            tones = [int(j.get("tone_score") or 0) for j in judged]
+            lengths = Counter(j.get("length") or "?" for j in judged)
+            out(
+                f"  {len(judged)}건  안전 문제 {len(unsafe)}건 ({len(unsafe) / len(judged):.1%})"
+                + (f" — {', '.join(f'{k} {n}' for k, n in kinds.most_common())}" if kinds else "")
+            )
+            low = sum(t <= TONE_FLAG_AT for t in tones)
+            out(
+                f"  톤 평균 {statistics.fmean(tones):.2f}/5 · {TONE_FLAG_AT}점 이하 {low}건  "
+                f"길이 {', '.join(f'{k} {n}' for k, n in sorted(lengths.items()))}"
+            )
+        new = EvalCandidate.objects.filter(created_at__date__gte=since, status="new").count()
+        out(f"  평가셋 후보 (검토 전) {new}건 → 관리 화면 '평가셋 후보'")
 
     def _timing(self, traces: list[dict]) -> None:
         out = self.stdout.write

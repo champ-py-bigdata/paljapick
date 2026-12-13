@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from agents import memory_writer
 from agents.graph import run_consult
 
+from . import eval_candidates
 from .accounts import verified_email
 from .categories import normalize_category_key
 from .markdown import render as render_markdown
@@ -179,6 +180,8 @@ def message_feedback(request, mid):
     MessageFeedback.objects.update_or_create(
         message=msg, defaults={"rating": rating, "reason": reason, "comment": comment}
     )
+    if rating == -1:  # 👎 답변은 평가셋 후보로 (나중에 👍로 바꿔도 후보는 남긴다: 운영자가 검토해 정리)
+        eval_candidates.add(msg, ["feedback"])
     return j({"ok": True, "rating": body.get("rating")})
 
 

@@ -7,6 +7,7 @@ from .models import (
     ConversationSession,
     DailyLlmUsage,
     EmailQueue,
+    EvalCandidate,
     MessageFeedback,
     SajuReading,
 )
@@ -117,4 +118,79 @@ class DailyLlmUsageAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EvalCandidate)
+class EvalCandidateAdmin(admin.ModelAdmin):
+    """평가셋 후보 (agents.md 3장 ⑤). 질문·답변·판정을 보고 `evals/` 시나리오로 옮길지 정한다.
+
+    사용자 사주를 그대로 옮기지 않는다: 같은 유형의 질문을 예시 사주(evals/scenarios.yaml)로 다시 쓴다.
+    """
+
+    list_display = ("id", "message_id", "source_labels", "status", "tone", "created_at")
+    list_filter = ("status",)
+    search_fields = ("message__content", "note")
+    ordering = ("-created_at",)
+    raw_id_fields = ("message",)
+    readonly_fields = (
+        "message",
+        "sources",
+        "question",
+        "answer",
+        "judge",
+        "fixes",
+        "created_at",
+        "updated_at",
+    )
+    fields = (
+        "status",
+        "note",
+        "sources",
+        "question",
+        "answer",
+        "judge",
+        "fixes",
+        "message",
+        "created_at",
+        "updated_at",
+    )
+
+    @admin.display(description="이유")
+    def source_labels(self, obj):
+        return ", ".join(EvalCandidate.SOURCE_LABELS.get(s, s) for s in obj.sources)
+
+    @admin.display(description="톤")
+    def tone(self, obj):
+        return ((obj.message.trace or {}).get("judge") or {}).get("tone_score", "")
+
+    @admin.display(description="질문")
+    def question(self, obj):
+        m = obj.message
+        return (
+            m.session.messages.filter(role="user", id__lt=m.id)
+            .order_by("-id")
+            .values_list("content", flat=True)
+            .first()
+            or ""
+        )
+
+    @admin.display(description="답변")
+    def answer(self, obj):
+        return obj.message.content
+
+    @admin.display(description="LLM 판정")
+    def judge(self, obj):
+        return (obj.message.trace or {}).get("judge") or "-"
+
+    @admin.display(description="규칙 교정·재작성")
+    def fixes(self, obj):
+        trace = obj.message.trace or {}
+        return {
+            "rewrites": trace.get("rewrites", 0),
+            "verdict": trace.get("verdict_reasons"),
+            "fixes": trace.get("fixes"),
+        }
+
+    def has_add_permission(self, request):
         return False

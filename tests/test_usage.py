@@ -126,3 +126,29 @@ def test_llm_usage_reports_streaming_times(session):
     text = out.getvalue()
     assert "3건  첫 문장 중앙값 2.50초" in text and "3초 이내 67%" in text
     assert "끊긴 답변 1건" in text
+
+
+def test_llm_usage_reports_judgements(session):
+    from core.models import EvalCandidate
+
+    for safety, tone, length in [(True, 3, "ok"), (False, 2, "too_long"), (False, 5, "ok")]:
+        msg = ConversationMessage.objects.create(
+            session=session,
+            role="assistant",
+            content="답",
+            trace={
+                "judge": {
+                    "safety_issue": safety,
+                    "safety_kinds": ["doom"] if safety else [],
+                    "tone_score": tone,
+                    "length": length,
+                }
+            },
+        )
+    EvalCandidate.objects.create(message=msg, sources=["judge_tone"])
+    out = StringIO()
+    call_command("llm_usage", "--days", "1", stdout=out)
+    text = out.getvalue()
+    assert "3건  안전 문제 1건 (33.3%) — doom 1" in text
+    assert "톤 평균 3.33/5 · 2점 이하 1건  길이 ok 2, too_long 1" in text
+    assert "평가셋 후보 (검토 전) 1건" in text

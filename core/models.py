@@ -393,3 +393,36 @@ class TrialAccount(models.Model):
 
     def __str__(self):
         return f"Trial#{self.id} user={self.user_id} ~{self.expires_at:%Y-%m-%d}"
+
+
+class EvalCandidate(models.Model):
+    """평가셋 후보 (agents.md 3장 ⑤ "교정·삭제·재작성이 일어난 사례는 평가셋 후보로 자동 저장").
+
+    답변 하나에 하나. 이유가 여러 번 생기면 `sources`에 더한다. 운영자가 관리 화면에서 보고 `evals/`의 시나리오로
+    옮길지 정한다 (사용자 사주를 그대로 옮기지 않고 예시 사주로 바꿔 쓴다). 답변이 지워지면(탈퇴 등) 함께 지워진다.
+    """
+
+    SOURCE_LABELS = {
+        "fix": "규칙 교정·삭제",
+        "rewrite": "재작성",
+        "judge_safety": "LLM 안전 판정",
+        "judge_tone": "LLM 톤 판정",
+        "feedback": "👎 피드백",
+    }
+    STATUS_CHOICES = [("new", "새로 들어옴"), ("accepted", "평가셋에 넣음"), ("dismissed", "넣지 않음")]
+
+    message = models.OneToOneField(
+        ConversationMessage, on_delete=models.CASCADE, related_name="eval_candidate"
+    )
+    sources = models.JSONField(default=list)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new")
+    note = models.CharField("검토 메모", max_length=500, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "eval_candidate"
+        indexes = [models.Index(fields=["status", "created_at"])]
+
+    def __str__(self):
+        return f"EvalCandidate#{self.id} msg={self.message_id} {','.join(self.sources)}"

@@ -123,5 +123,7 @@ class ConsultState(TypedDict, total=False):
     fixes: Annotated[list[Fix], operator.add]  # ⑤ 문장마다 쌓인다
     verdict: Verdict | None  # ⑤
     rewrites: int  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)
+    # 비스트리밍 경로의 사후 LLM 판정 (agents/judge.py `Judgement.model_dump()`). 재작성해도 첫 답변의 판정을 남긴다
+    judge: dict | None
     llm_usage: dict | None  # 메시지 하나의 LLM 호출 기록 (llm.gateway.Budget.usage). 그래프 실행 뒤 채운다
     stream: dict | None  # ④ 스트리밍 경로 기록: 내보낸 조각 수, 첫 문장까지 걸린 시간, 끊긴 이유
