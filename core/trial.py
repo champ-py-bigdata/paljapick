@@ -137,6 +137,7 @@ def create_trial(sample_key: str, ip: str | None):
         raise TrialUnavailable("오늘 준비한 체험 계정이 모두 나갔어요. 내일 다시 찾아 주세요.")
 
     User = get_user_model()
+    now = timezone.now()  # 만든 시각과 만료 시각을 같은 기준으로
     with transaction.atomic():
         user = User(username=f"trial-{secrets.token_hex(5)}")
         user.set_unusable_password()
@@ -155,6 +156,7 @@ def create_trial(sample_key: str, ip: str | None):
             user=user,
             sample=sample.key,
             ip_hash=hashed,
-            expires_at=timezone.now() + timedelta(days=settings.TRIAL_DAYS),
+            created_at=now,
+            expires_at=now + timedelta(days=settings.TRIAL_DAYS),
         )
     return user
