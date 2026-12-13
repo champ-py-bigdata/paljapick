@@ -95,7 +95,12 @@ def run_consult(state: ConsultState) -> ConsultState:
     메시지 하나를 LLM 예산(호출 4회·20초, agents.md 7장) 안에서 처리하고, 호출 기록을 `llm_usage`에 담는다.
     """
     with message_budget() as budget:
-        result = get_graph().invoke(state)
+        try:
+            result = get_graph().invoke(state)
+        except Exception as exc:
+            # 실패해도 이미 부른 LLM 호출은 비용·하루 상한에 들어가야 하므로 사용량을 예외에 붙여 보낸다
+            exc.llm_usage = budget.usage()  # type: ignore[attr-defined]
+            raise
     return {**result, "llm_usage": budget.usage()}
 
 

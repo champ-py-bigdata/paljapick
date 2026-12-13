@@ -288,7 +288,7 @@
         pending.replaceWith(noticeMessage(r.data.message || "메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.", { error: true }));
         if (r.status === 429) {
           input.disabled = true;
-          if (remainingEl) remainingEl.textContent = "오늘 남은 질문 0개";
+          if (remainingEl && r.data.error === "daily_limit") remainingEl.textContent = "오늘 남은 질문 0개";
         } else {
           input.value = text; // 다시 보낼 수 있게 돌려 둔다
           autosize();

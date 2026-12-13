@@ -38,6 +38,7 @@ from .models import (
     SajuReading,
 )
 from .saju import self_reading
+from .usage import SERVICE_LIMIT_REPLY, record_usage, service_cap_reached
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,8 @@ def messages(request, sid):
         return err("invalid_session", "종료되었거나 없는 상담 세션입니다.")
     if daily_limit_reached(request.user):
         return err("daily_limit", LIMIT_REPLY, status=429)
+    if service_cap_reached():
+        return err("service_limit", SERVICE_LIMIT_REPLY, status=429)
 
     ConversationMessage.objects.create(session=session, role="user", content=user_text)
 
@@ -172,9 +175,11 @@ def messages(request, sid):
             "suggestions": list(result.get("suggestions") or []),
         }
         trace = trace_of(result)
-    except Exception:
+        record_usage(result.get("llm_usage"))
+    except Exception as exc:
         logger.exception("consult graph failed")
         ai_text, model = FALLBACK_REPLY, "fallback"
+        record_usage(getattr(exc, "llm_usage", None))
 
     reply = ConversationMessage.objects.create(
         session=session, role="assistant", content=ai_text, model=model, trace=trace, cards=cards
