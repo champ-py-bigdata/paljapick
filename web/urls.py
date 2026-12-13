@@ -10,6 +10,7 @@ urlpatterns = [
     path("login", views.login_view, name="login"),
     path("logout", views.logout_view, name="logout"),
     path("signup", views.signup_view, name="signup"),
+    path("trial", views.trial_view, name="trial"),
     path("profile", views.profile_view, name="profile"),
     path("account/delete", views.delete_account, name="delete_account"),
     # 카테고리·상담

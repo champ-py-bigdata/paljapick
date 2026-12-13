@@ -1,24 +1,30 @@
 {% extends "layouts/app.html" %}
-{% block title %}회원 탈퇴 — 팔자픽{% endblock %}
+{% block title %}{% if is_trial %}체험 끝내기{% else %}회원 탈퇴{% endif %} — 팔자픽{% endblock %}
 {% block wrap_modifier %} wrap--narrow{% endblock %}
 
 {% block content %}
-<h1 class="page-title">회원 탈퇴</h1>
+<h1 class="page-title">{% if is_trial %}체험 끝내기{% else %}회원 탈퇴{% endif %}</h1>
 
 <div class="card">
   <p>
-    탈퇴하면 계정과 함께 등록한 사주 정보, 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없어요.
+    {% if is_trial %}
+      체험을 끝내면 체험 계정과 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없어요.
+    {% else %}
+      탈퇴하면 계정과 함께 등록한 사주 정보, 상담 기록이 <strong>모두 즉시 삭제</strong>되며 되돌릴 수 없어요.
+    {% endif %}
   </p>
 
   <form method="post">
     {% csrf_token %}
-    <div class="field">
-      <label for="id_password">비밀번호 확인</label>
-      <input class="input" id="id_password" type="password" name="password" autocomplete="current-password" required>
-    </div>
+    {% if not is_trial %}
+      <div class="field">
+        <label for="id_password">비밀번호 확인</label>
+        <input class="input" id="id_password" type="password" name="password" autocomplete="current-password" required>
+      </div>
+    {% endif %}
     <div class="btn-row">
-      <button class="btn btn--danger" type="submit">탈퇴하기</button>
-      <a class="btn btn--secondary" href="{% url 'web:profile' %}">취소</a>
+      <button class="btn btn--danger" type="submit">{% if is_trial %}끝내고 지우기{% else %}탈퇴하기{% endif %}</button>
+      <a class="btn btn--secondary" href="{% if is_trial %}{% url 'web:home' %}{% else %}{% url 'web:profile' %}{% endif %}">취소</a>
     </div>
   </form>
 </div>

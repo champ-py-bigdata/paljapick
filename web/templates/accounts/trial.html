@@ -1,0 +1,49 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}체험해 보기 — 팔자픽{% endblock %}
+{% block main_modifier %} site-main--center{% endblock %}
+
+{% block page %}
+<div class="wrap">
+<section class="auth auth--wide" aria-labelledby="trial-title">
+  <div class="auth__head">
+    <span class="auth__seal" aria-hidden="true">試</span>
+    <h1 id="trial-title" class="auth__title">가입 없이 체험해 보기</h1>
+    <p class="auth__lead">예시 사주 하나를 고르면 바로 상담을 시작할 수 있어요.</p>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <form method="post" action="{% url 'web:trial' %}">
+    {% csrf_token %}
+    <fieldset class="trial__samples">
+      <legend class="visually-hidden">예시 사주 고르기</legend>
+      <div class="topic-options topic-options--two">
+        {% for s in samples %}
+          <label class="topic-option">
+            <input class="visually-hidden" type="radio" name="sample" value="{{ s.key }}" required{% if forloop.first %} checked{% endif %}>
+            <span class="topic-option__seal" aria-hidden="true">{{ s.glyph }}</span>
+            <span class="topic-option__text">
+              <span class="topic-option__label">{{ s.title }}</span>
+              <span class="topic-option__question">{{ s.desc }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <ul class="trial__rules">
+      <li>체험 기록은 <strong>{{ trial_days }}일 뒤 모두 지워져요.</strong> 로그아웃하면 다시 들어올 수 없어요.</li>
+      <li>하루 {{ trial_limit }}번까지 물어볼 수 있어요. 예시 사주로만 상담하고, 출생 정보는 받지 않아요.</li>
+      <li>질문은 답변을 만들기 위해 OpenAI로 전송돼요. 예시 인물은 지어낸 사람이에요.</li>
+    </ul>
+
+    <button class="btn btn--primary btn--block" type="submit">이 사주로 시작하기</button>
+  </form>
+
+  <p class="auth__foot">
+    내 사주로 보고 싶다면 <a href="{% url 'web:signup' %}">회원가입</a> · 이미 계정이 있다면 <a href="{% url 'web:login' %}">로그인</a>
+  </p>
+</section>
+</div>
+{% endblock %}

@@ -13,7 +13,7 @@
         {{ p.display_name }}{% if p.target_type == "SELF" %}<span class="visually-hidden"> (본인)</span>{% endif %}
       </a>
     {% endfor %}
-    <a class="people__add" href="{% url 'web:reading_new' %}?target=other">+ 함께 볼 사람</a>
+    {% if not trial %}<a class="people__add" href="{% url 'web:reading_new' %}?target=other">+ 함께 볼 사람</a>{% endif %}
   </nav>
 
   <header class="panel saju__profile">

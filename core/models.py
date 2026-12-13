@@ -305,3 +305,24 @@ class DailyLlmUsage(models.Model):
 
     def __str__(self):
         return f"{self.day} calls={self.calls} ${self.cost_usd}"
+
+
+class TrialAccount(models.Model):
+    """체험 계정 (platform.md 3·4장). 가입·개인정보 입력 없이 예시 사주로 바로 상담해 본다.
+
+    계정은 `expires_at`(만든 뒤 7일)이 지나면 사주·상담 기록과 함께 지운다 (`core.trial.purge_expired`).
+    같은 곳에서 계정을 마구 만들지 못하게 IP를 그대로 두지 않고 SECRET_KEY로 HMAC한 값만 남긴다.
+    """
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="trial")
+    sample = models.CharField("예시 사주", max_length=20)
+    ip_hash = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "trial_account"
+        indexes = [models.Index(fields=["expires_at"]), models.Index(fields=["ip_hash", "created_at"])]
+
+    def __str__(self):
+        return f"Trial#{self.id} user={self.user_id} ~{self.expires_at:%Y-%m-%d}"

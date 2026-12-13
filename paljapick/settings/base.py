@@ -68,6 +68,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.trial",
             ],
         },
     },
@@ -150,6 +151,11 @@ LLM_DEADLINE_SECONDS = float(os.getenv("LLM_DEADLINE_SECONDS", "20"))  # 메시�
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
 # 사용자별 하루 메시지 상한 (platform.md 4장)
 DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "50"))
+# 체험 계정 (core/trial.py, platform.md 3·4장)
+TRIAL_DAYS = int(os.getenv("TRIAL_DAYS", "7"))  # 이 기간이 지나면 계정·기록 삭제
+TRIAL_DAILY_MESSAGE_LIMIT = int(os.getenv("TRIAL_DAILY_MESSAGE_LIMIT", "20"))
+TRIAL_PER_IP_PER_DAY = int(os.getenv("TRIAL_PER_IP_PER_DAY", "5"))  # 같은 IP에서 하루 만들 수 있는 체험 계정
+TRIAL_CREATE_PER_DAY = int(os.getenv("TRIAL_CREATE_PER_DAY", "200"))  # 서비스 전체 하루 체험 계정
 # 서비스 전체 하루 LLM 요청 상한 (재시도 포함, platform.md 4장). 예산을 정하기 전까지의 안전장치. 0이면 끈다.
 # 기본 1500 ≈ 메시지 500건(평균 3회). gpt-4o-mini 기준 하루 1달러 안팎 (core/usage.py, `manage.py llm_usage`로 실측)
 SERVICE_DAILY_LLM_CALLS = int(os.getenv("SERVICE_DAILY_LLM_CALLS", "1500"))

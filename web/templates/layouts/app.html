@@ -37,6 +37,15 @@
     </div>
   </header>
 
+  {% if trial %}
+    <div class="trial-bar" role="note">
+      <p class="wrap trial-bar__inner">
+        <span><strong>체험 계정</strong>이에요. {{ trial.expires_at|date:"n월 j일" }}에 기록이 모두 지워져요.</span>
+        <a href="{% url 'web:delete_account' %}">지금 끝내기</a>
+      </p>
+    </div>
+  {% endif %}
+
   <main id="main" class="site-main{% block main_modifier %}{% endblock %}" tabindex="-1">
     {% block page %}
       <div class="wrap{% block wrap_modifier %}{% endblock %}">
