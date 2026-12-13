@@ -80,3 +80,21 @@ def test_login_failure_message_is_shown(client, make_user):
     make_user("carol")
     resp = client.post("/login", {"username": "carol", "password": "wrong"})
     assert "아이디 또는 비밀번호가 올바르지 않습니다." in resp.content.decode()
+
+
+def test_favicon_is_a_real_icon_and_root_path_redirects(client):
+    from pathlib import Path
+
+    from django.conf import settings
+
+    ico = Path(settings.BASE_DIR) / "web" / "static" / "img" / "favicon.ico"
+    assert ico.read_bytes()[:4] == b"\x00\x00\x01\x00"  # ICO 파일 머리
+    resp = client.get("/favicon.ico")
+    assert resp.status_code == 302
+    assert resp["Location"].endswith("img/favicon.ico")
+
+
+def test_template_comments_do_not_leak_into_pages(auth_client):
+    for url in ("/", "/categories", "/consult/result/", "/my-sessions"):
+        html = auth_client.get(url).content.decode()
+        assert "{#" not in html, url

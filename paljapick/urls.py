@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
+from django.shortcuts import redirect
+from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic import RedirectView
 
@@ -31,6 +33,9 @@ for p in api_patterns:
 
 urlpatterns = [
     path("healthz", core_views.healthz, name="healthz"),
+    # 브라우저가 <link rel="icon">과 따로 /favicon.ico를 찾을 때 404가 나지 않게 한다.
+    # static()은 운영(Manifest 저장소)에서 해시가 붙은 주소를 돌려주므로 요청 때 계산한다.
+    path("favicon.ico", lambda request: redirect(static("img/favicon.ico"))),
     path("admin/", admin.site.urls),
     path("api/", include(api_urls)),
     path("consult/", include("consult.urls")),
