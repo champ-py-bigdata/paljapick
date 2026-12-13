@@ -50,20 +50,9 @@ def _relation_text(r: dict) -> str:
     return f"{r['kind']} {a}-{b} {r['chars']}{element}"
 
 
-def saju_analyst(state: ConsultState) -> dict:
-    emit_stage("saju")
-    reading_id = state.get("reading_id")
-    reading = (
-        SajuReading.objects.filter(id=reading_id, user_id=state["user_id"]).first() if reading_id else None
-    )
-    if reading is None:
-        return {"saju": None, "luck": None, "caveats": ["사주 정보 없음"]}
-
-    raw = ensure_analysis(reading)
-    if raw is None:
-        return {"saju": None, "luck": None, "caveats": ["사주를 계산할 수 없는 출생 정보"]}
-
-    facts = SajuFacts(
+def facts_for(reading: SajuReading, raw: dict) -> SajuFacts:
+    """저장된 엔진 결과(raw)에서 Counselor·Verifier가 쓰는 값만 옮긴다. F2 한 줄 풀이도 같이 쓴다."""
+    return SajuFacts(
         reading_id=reading.id,
         name=reading.name,
         birth_date=reading.birth_date_input.isoformat(),
@@ -82,6 +71,22 @@ def saju_analyst(state: ConsultState) -> dict:
         config_line=SajuConfig(**raw["config"]).describe(),
         is_stub=False,
     )
+
+
+def saju_analyst(state: ConsultState) -> dict:
+    emit_stage("saju")
+    reading_id = state.get("reading_id")
+    reading = (
+        SajuReading.objects.filter(id=reading_id, user_id=state["user_id"]).first() if reading_id else None
+    )
+    if reading is None:
+        return {"saju": None, "luck": None, "caveats": ["사주 정보 없음"]}
+
+    raw = ensure_analysis(reading)
+    if raw is None:
+        return {"saju": None, "luck": None, "caveats": ["사주를 계산할 수 없는 출생 정보"]}
+
+    facts = facts_for(reading, raw)
     return {
         "saju": facts,
         "luck": luck_for(raw, timezone.localdate(), state["route"].time_ref if state.get("route") else None),

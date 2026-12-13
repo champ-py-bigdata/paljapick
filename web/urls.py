@@ -25,5 +25,6 @@ urlpatterns = [
     path("reading/mine", views.reading_mine, name="reading_mine"),
     path("reading/<int:rid>", views.reading_detail, name="reading_detail"),
     path("reading/<int:rid>/settings", views.reading_settings, name="reading_settings"),
+    path("reading/<int:rid>/oneliner", views.reading_oneliner, name="reading_oneliner"),
     path("help/calc", views.calc_rules, name="calc_rules"),
 ]

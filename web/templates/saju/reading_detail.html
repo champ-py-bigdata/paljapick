@@ -1,4 +1,5 @@
 {% extends "layouts/app.html" %}
+{% load static %}
 
 {% block title %}{{ reading.display_name }} 명식 — 팔자픽{% endblock %}
 
@@ -32,6 +33,14 @@
         · {% if reading.birth_time_input %}{{ reading.birth_time_input|time:"H:i" }}{% else %}태어난 시간 모름{% endif %}
         {% if reading.gender %}· {{ reading.get_gender_display }}{% endif %}
       </p>
+      {% if facts %}
+        {# F2 한 줄 풀이: 저장된 것이 없으면 스크립트가 만들어 와서 채운다 (스크립트가 없으면 숨김) #}
+        <p class="saju__oneliner" aria-live="polite"
+           {% if not oneliner %}hidden data-oneliner-url="{% url 'web:reading_oneliner' reading.id %}"{% endif %}>
+          <span class="saju__oneliner-label" data-oneliner-label>{% if oneliner.source == "rule" %}한 줄 요약{% else %}AI 한 줄 풀이{% endif %}</span>
+          <span data-oneliner-text>{% if oneliner %}{{ oneliner.text }}{% else %}풀이를 쓰고 있어요…{% endif %}</span>
+        </p>
+      {% endif %}
       <p class="saju__config">
         적용 기준: {% if config_line %}{{ config_line }}{% else %}30분 보정 · {% if reading.yajasi_split %}야자시/조자시 적용{% else %}자시부터 다음 날{% endif %}{% endif %} · 팔자픽 신강약 기준
       </p>
@@ -224,4 +233,8 @@
     {% endif %}
   </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/reading.js' %}" defer></script>
 {% endblock %}

@@ -20,15 +20,18 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from agents.cards import stem_label
 from agents.nodes.saju_analyst import current_luck
+from agents.oneliner import get_oneliner
 from core.categories import CATEGORY_GLYPHS, CATEGORY_QUESTIONS, home_topics, normalize_category_key
 from core.limits import remaining_today
 from core.models import (
@@ -516,6 +519,7 @@ def reading_mine(request):
 
 
 @login_required
+@ensure_csrf_cookie  # 한 줄 풀이 요청(reading.js)이 쓴다
 def reading_detail(request, rid: int):
     reading = get_object_or_404(SajuReading, id=rid, user=request.user)
     people = SajuReading.objects.filter(user=request.user).order_by("target_type", "-created_at")
@@ -537,7 +541,20 @@ def reading_detail(request, rid: int):
     }
     if raw:
         ctx.update(_chart_context(raw))
+        # F2 한 줄 풀이: 저장된 것이 없으면 화면을 먼저 보여 주고 스크립트가 따로 만들어 온다 (LLM 기다림 없이)
+        ctx["oneliner"] = get_oneliner(reading, generate=False)
     return render(request, "saju/reading_detail.html", ctx)
+
+
+@login_required
+@require_POST
+def reading_oneliner(request, rid: int):
+    """F2 AI 한 줄 풀이를 만들어(이미 있으면 저장된 것을) JSON으로 돌려준다."""
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user)
+    line = get_oneliner(reading)
+    if line is None:
+        return JsonResponse({"error": "no_facts"}, status=404)
+    return JsonResponse({"text": line.text, "source": line.source})
 
 
 @login_required
