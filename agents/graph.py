@@ -181,6 +181,7 @@ def trace_of(result: ConsultState) -> dict:
         "evidence": [
             {"doc_id": e.doc_id, "heading": e.heading, "score": e.score} for e in result.get("evidence") or []
         ],
+        "memories": len(result.get("memories") or []),  # 기억 내용은 남기지 않고 개수만 (F5)
         "rewrites": result.get("rewrites", 0),
         "verdict_reasons": list(verdict.reasons) if verdict else [],
         "fixes": [f.model_dump() for f in result.get("fixes") or []],

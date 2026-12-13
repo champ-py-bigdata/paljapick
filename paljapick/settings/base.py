@@ -151,6 +151,15 @@ LLM_DEADLINE_SECONDS = float(os.getenv("LLM_DEADLINE_SECONDS", "20"))  # 메시�
 CHAT_HISTORY_LIMIT = int(os.getenv("CHAT_HISTORY_LIMIT", "20"))
 # 스트리밍 상담(SSE)의 그래프를 돌리는 작업 스레드 수. 넘치는 요청은 차례를 기다린다 (core/views_stream.py)
 CHAT_STREAM_WORKERS = int(os.getenv("CHAT_STREAM_WORKERS", "8"))
+# F5 상담 메모리 (core/memory.py, agents/memory_writer.py)
+MEMORY_RETENTION_DAYS = int(os.getenv("MEMORY_RETENTION_DAYS", "365"))  # 마지막 상담 후 보관 일수
+MEMORY_MAX_PER_USER = int(os.getenv("MEMORY_MAX_PER_USER", "100"))  # 넘으면 오래된 것부터 지운다
+MEMORY_TOP_K = int(os.getenv("MEMORY_TOP_K", "3"))  # 상담 한 번에 쓰는 기억 수
+MEMORY_IDLE_HOURS = int(
+    os.getenv("MEMORY_IDLE_HOURS", "6")
+)  # 이만큼 멈춘 열린 세션은 끝난 것으로 보고 기억한다
+# 세션 종료 후 백그라운드 MemoryWriter. 끄면 process_ended_sessions(cron)만 처리한다
+MEMORY_WRITE_ON_END = os.getenv("MEMORY_WRITE_ON_END", "1") == "1"
 # 사용자별 하루 메시지 상한 (platform.md 4장)
 DAILY_MESSAGE_LIMIT = int(os.getenv("DAILY_MESSAGE_LIMIT", "50"))
 # 체험 계정 (core/trial.py, platform.md 3·4장)

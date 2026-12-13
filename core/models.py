@@ -9,6 +9,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from pgvector.django import VectorField
 
 CALENDAR_CHOICES = (("SOLAR", "양력"), ("LUNAR", "음력"))
 TARGET_CHOICES = (("SELF", "본인"), ("OTHER", "타인"))
@@ -24,6 +25,15 @@ RELATION_CHOICES = (
 ROLE_CHOICES = (("system", "system"), ("user", "user"), ("assistant", "assistant"))
 SESSION_STATUS = (("OPEN", "OPEN"), ("ENDED", "ENDED"), ("CANCELLED", "CANCELLED"))
 EMAIL_STATUS = (("QUEUED", "QUEUED"), ("SENT", "SENT"), ("FAILED", "FAILED"))
+# 세션이 끝난 뒤 MemoryWriter 처리 상태 (agents.md 3장 ⑥). 빈 값 = 아직 끝나지 않은 세션
+MEMORY_STATUS = (
+    ("", "-"),
+    ("pending", "대기"),
+    ("running", "처리 중"),
+    ("done", "완료"),
+    ("failed", "실패"),
+    ("skipped", "건너뜀"),
+)
 
 
 class CategoryManager(models.Manager):
@@ -190,6 +200,12 @@ class ConversationSession(models.Model):
     started_at = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+    # F5 MemoryWriter (agents/memory_writer.py). 상담이 끝나면(종료·새 상담 시작·오래 멈춤) pending →
+    # running → done | failed | skipped(메모리 꺼짐·기억할 것 없음). memory_cursor는 처리한 마지막 메시지 id라,
+    # 멈췄던 세션이 이어지면 그 뒤 메시지만 다시 본다. process_ended_sessions(cron)가 빠진 건을 처리한다.
+    memory_status = models.CharField(max_length=10, blank=True, default="", choices=MEMORY_STATUS)
+    memory_updated_at = models.DateTimeField(null=True, blank=True)  # 상태를 마지막으로 바꾼 시각
+    memory_cursor = models.IntegerField(default=0)
 
     objects = ConversationSessionManager()
 
@@ -199,10 +215,61 @@ class ConversationSession(models.Model):
         indexes = [
             models.Index(fields=["user", "status"]),
             models.Index(fields=["category", "started_at"]),
+            models.Index(fields=["memory_status"]),
         ]
 
     def __str__(self):
         return f"Session({self.id}) status={self.status}"
+
+
+class MemorySetting(models.Model):
+    """F5 상담 메모리를 쓸지 (사용자별). 행이 없으면 꺼짐 — 기본값은 꺼짐이고 사용자가 직접 켠다."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memory_setting"
+    )
+    enabled = models.BooleanField(default=False)
+    enabled_at = models.DateTimeField(null=True, blank=True)  # 마지막으로 켠 시각 (동의 기록)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "memory_setting"
+
+    def __str__(self):
+        return f"MemorySetting user={self.user_id} {'on' if self.enabled else 'off'}"
+
+
+class UserMemory(models.Model):
+    """`mem_user` 컬렉션의 항목 하나 (design.md 5.1, features.md F5). MemoryWriter가 세션이 끝난 뒤 만든다.
+
+    - 검색은 반드시 `user_id`로 거른다 (`core.memory.search_memories`의 필수 인자).
+    - `saju_dependent` 항목(사주 해석에 기대는 내용)은 만들 때의 일간이 지금 일간과 같을 때만 검색한다.
+    - 삭제는 행을 바로 지운다 (보관 1년, 탈퇴하면 사용자와 함께 지워진다).
+    - 임베딩은 종류마다 차원이 달라(openai 1536, hashing 512) 차원을 정하지 않고 `embedder`로 구분한다.
+    """
+
+    KIND_CHOICES = (("fact", "사실"), ("summary", "상담 요약"))
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memories")
+    session = models.ForeignKey(
+        ConversationSession, on_delete=models.SET_NULL, null=True, blank=True, related_name="memories"
+    )
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="fact")
+    text = models.CharField(max_length=200)
+    saju_dependent = models.BooleanField(default=False)
+    config_hash = models.CharField(max_length=64, blank=True, default="")
+    day_master = models.CharField(max_length=2, blank=True, default="")  # 만들 때의 일간 (예: "甲")
+    embedder = models.CharField(max_length=60)
+    embedding = VectorField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "mem_user"
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=["user", "embedder"]), models.Index(fields=["user", "created_at"])]
+
+    def __str__(self):
+        return f"UserMemory#{self.id} user={self.user_id} {self.kind}"
 
 
 class ConversationMessage(models.Model):

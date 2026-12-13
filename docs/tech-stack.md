@@ -193,7 +193,7 @@ graph = g.compile()
 ### 4.4 비동기 작업·캐시 (Redis·Celery 없이)
 | 작업 | v1 방법 |
 |---|---|
-| 세션 종료 후 MemoryWriter·Summarizer | ASGI 뷰에서 응답 후 `asyncio.create_task` + 세션에 `memory_status` 기록. 빠진 건은 `process_ended_sessions` 관리 명령(cron 하루 1회) |
+| 세션 종료 후 MemoryWriter·Summarizer | ~~ASGI 뷰에서 응답 후 `asyncio.create_task`~~ → **작업 스레드 풀(2개)에 `transaction.on_commit`으로 넘김** (2026-12-13: 세션 종료·생성 뷰가 동기 뷰라 이벤트 루프가 없음) + 세션에 `memory_status` 기록. 빠진 건은 `process_ended_sessions` 관리 명령(cron 하루 1회) |
 | 지식 재인덱싱 | `kb_reindex` 관리 명령 (CI나 수동) |
 | 리포트 이메일 | 기존 방식 유지 (동기 발송) |
 | 사용자별 메시지 수 제한 | 오늘 보낸 메시지 수를 DB에서 센다 (인덱스 `user_id, created_at`) |
