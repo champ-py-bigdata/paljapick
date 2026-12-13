@@ -10,7 +10,7 @@
 * **데모**: 🚧 배포 후 추가 (체험 계정 `/trial`로 가입 없이 상담 가능)
 * **설계 문서**: [docs/design.md](docs/design.md) · [기능 명세](docs/features.md) · [기술 스택](docs/tech-stack.md) · [에이전트](docs/agents.md) · [플랫폼](docs/platform.md)
 
-> 🚧 **개발 중 (M3 막바지)** — 진행 상황은 [로드맵](#-로드맵)을 참고하세요.
+> 🚧 **개발 중 (M4 막바지)** — 진행 상황은 [로드맵](#-로드맵)을 참고하세요.
 
 ### 목차
 - [프로젝트 개요](#프로젝트-개요)
@@ -52,14 +52,16 @@
 |:---:|---|---|:---:|
 | F1 | 출생 정보 입력 | 내 사주·함께 볼 사람 등록, 윤달·야자시·출생 시간 모름 처리 | ✅ |
 | F2 | 만세력 명식표 | 실제 계산한 사주팔자·오행·십성·대운 + **AI 한 줄 풀이** | ✅ |
-| F3 | 카테고리 상담 채팅 | 멀티 에이전트 파이프라인으로 답변, 진행 단계·스트리밍 표시 | 🛠️ (스트리밍 M4) |
+| F3 | 카테고리 상담 채팅 | 멀티 에이전트 파이프라인으로 답변, 진행 단계 표시와 문장 단위 스트리밍(SSE) | ✅ |
 | F4 | 근거 카드 | 답변에 쓰인 사주 근거와 명리 지식 출처를 카드로 표시 | ✅ |
-| F5 | 상담 메모리 | 이전 상담 기억 (사용자가 켜고, 보고, 삭제) | 📅 M4 |
+| F5 | 상담 메모리 | 이전 상담을 기억해 다음 상담에 반영 (사용자가 켜고, 보고, 삭제) | ✅ |
 | F6 | 상담 요약 리포트 | 근거와 실천 과제를 담은 요약, 이메일 발송 | 📅 M5 |
 | F7 | 운세 흐름 타임라인 | 대운·세운·월운을 그래프와 해석으로 | 📅 M5 |
 | F8 | 궁합 | 상담 중 다른 사람 명식을 불러와 함께 근거로 답변 | 📅 M5 |
 | F9 | 답변 피드백 | 답변마다 👍/👎 → 평가셋과 개선에 활용 | ✅ |
 | — | 체험 계정 | 예시 사주로 가입 없이 상담 (하루 20건, 7일 뒤 삭제) | ✅ |
+| — | 회원 기능 | 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증 | ✅ |
+| — | 개인정보처리방침 | `/privacy`, 함께 볼 사람 이름은 LLM에 보내지 않음, 소셜 계정은 사용자 번호만 저장 | ✅ |
 
 <!-- TODO(마무리): 기능별 짧은 설명과 대표 스크린샷/GIF 1장씩 (seoul_bike '주요 기능'처럼 역할·화면별 묶음) -->
 
@@ -88,6 +90,7 @@
 ### **백엔드(Backend)**
 - ![Python](https://img.shields.io/badge/Python_3.11-3776AB?style=flat-square&logo=python&logoColor=white) ![Django](https://img.shields.io/badge/Django_5.2-092E20?style=flat-square&logo=django&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-2C3E50?style=flat-square) — 웹 서버 (ASGI)
 - ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![pgvector](https://img.shields.io/badge/pgvector-336791?style=flat-square) — 관계형 DB + 벡터 검색
+- django-allauth — 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증
 - django-axes — 로그인 시도 제한
 
 ### **AI · 에이전트 · RAG**
@@ -109,7 +112,7 @@
 - ![Sentry](https://img.shields.io/badge/Sentry-362D59?style=flat-square&logo=sentry&logoColor=white) — 서버 오류 추적
 - ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) — 패키지·린트·테스트
 
-<!-- TODO(마무리): 배포 플랫폼(Railway 예정), 소셜 로그인(allauth), 차트(ECharts) 등 실제로 들어간 것만 추가 -->
+<!-- TODO(마무리): 배포 플랫폼(Railway 예정), 차트(ECharts) 등 실제로 들어간 것만 추가 -->
 
 ---
 # 아키텍처
@@ -132,6 +135,9 @@
                 │     ├── 잡담 ──────▶ Smalltalk (소형 모델)
                 │     └── 범위 밖·위험 ─▶ Guardrail (정해진 안내)
                 └────────────────────────────────────────────────┘
+                                │ 세션 종료 시 (백그라운드)
+                                ▼
+                  ⑥ MemoryWriter ─▶ 상담 메모리 저장
 ```
 
 ### 설계 원칙
@@ -149,6 +155,7 @@
 | ④ | **Counselor** | 카테고리별 프롬프트로 상담 답변 작성 | 주 모델 |
 | ⑤ | **Verifier** | 답변 속 사주 사실을 엔진 값과 대조·교정, 안전 표현 검사 | 규칙 + 소형 모델 |
 | – | **Smalltalk** · **Guardrail** | 잡담 응답 · 범위 밖·위험 질문 안내 | 소형 모델 · 코드 |
+| ⑥ | **MemoryWriter** | 끝난 상담을 요약해 사용자 메모리로 저장 | 소형 모델 (세션 종료 후 백그라운드) |
 
 자세한 상태·그래프 정의는 [docs/agents.md](docs/agents.md)를 참고하세요.
 
@@ -174,6 +181,7 @@
 
 - 명리 지식 문서 **31개를 직접 작성** (`knowledge/`), 검수한 문서(`reviewed: true`)만 색인
 - 바뀐 청크만 다시 임베딩, 컨테이너 시작 시 자동 재색인
+- **상담 메모리**는 사용자별로 따로 검색 (다른 사용자 기억이 섞이지 않도록 테스트로 강제), 보관 기간이 지나면 정리
 
 <!-- TODO(마무리): 지식 문서 예시 1개, 근거 카드 화면 캡처 -->
 
@@ -189,9 +197,9 @@
 | `GET /api/knowledge/<doc_id>` | 근거 카드의 지식 문서 (F4) |
 | `GET /api/sessions` · `GET /api/categories` | 세션 목록 · 카테고리 목록 |
 | `GET /api/guard/status` | 하루 사용 상한 상태 |
-| `GET /api/v2/chat/<sid>/stream` | SSE 스트리밍 (`stage`·`token`·`evidence`·`done` 이벤트) — 📅 M4 |
+| `GET /api/v2/chat/<sid>/stream` | SSE 스트리밍 상담 (`stage`·`token`·`evidence`·`done` 이벤트) |
 
-<!-- TODO(마무리): M4 이후 엔드포인트 갱신 -->
+<!-- TODO(마무리): 최종 엔드포인트 확인 -->
 
 ---
 # 평가
@@ -241,6 +249,8 @@ uv run python manage.py runserver
 
 `.env`의 `CONSULT_MOCK=1`이면 OpenAI를 호출하지 않고 고정 답변을 돌려줍니다. 실제 답변을 보려면 `OPENAI_API_KEY`를 넣고 `CONSULT_MOCK=0`으로 바꾸세요.
 
+소셜 로그인(`GOOGLE_*`, `KAKAO_*`)과 상담 메모리(`MEMORY_*`) 설정은 선택입니다. 소셜 로그인 키를 비워 두면 해당 버튼이 숨겨집니다. 각 항목 설명은 `.env.example`에 있습니다.
+
 ### PostgreSQL로 실행 (Docker)
 ```powershell
 docker compose up --build
@@ -269,7 +279,7 @@ uv run ruff check .
 paljapick/
 ├─ paljapick/      # Django 설정 (settings: dev / test / prod)
 ├─ web/            # 화면: 템플릿·정적 파일, 로그인·회원가입
-├─ core/           # 상담 세션·메시지, 사용량·하루 상한, 체험 계정
+├─ core/           # 상담 세션·메시지, SSE 스트리밍, 상담 메모리, 사용량·하루 상한, 체험 계정, 개인정보
 ├─ consult/        # 상담 결과 화면, 요약 이메일, 프롬프트 조립
 ├─ saju_engine/    # ★ 만세력 계산 엔진 (순수 파이썬)
 ├─ agents/         # ★ LangGraph 그래프, 노드, 프롬프트(YAML), 검증 규칙
@@ -289,8 +299,8 @@ paljapick/
 | **M0** 정리·보안·배포 준비 | Django 5.2 + PostgreSQL, settings 분리, uv·ruff·CI, 보안 정리, Docker | ✅ |
 | **M1** 사주 엔진 + 그래프 골격 | 만세력 엔진·골든셋, F1 입력, F2 명식표, 가짜 노드 그래프 | ✅ |
 | **M2** RAG | 지식 문서 31개+, 하이브리드 검색, 검색 평가셋 | ✅ |
-| **M3** 에이전트 그래프 | 전체 노드, 상담 화면·근거 카드·피드백, 체험 계정, 시나리오 평가 | 🛠️ |
-| **M4** 스트리밍·메모리·회원 | SSE, 진행 단계 UI, 상담 메모리, 소셜 로그인 | 📅 |
+| **M3** 에이전트 그래프 | 전체 노드, 상담 화면·근거 카드·피드백, 체험 계정, 시나리오 평가 | 🛠️ 실제 모델 평가·비용 실측 남음 |
+| **M4** 스트리밍·메모리·회원 | SSE, 진행 단계 UI, 상담 메모리, 소셜 로그인, 개인정보처리방침 | 🛠️ 첫 문장 3초 측정·소셜 로그인 실제 확인 남음 |
 | **M5** 궁합·평가·발표 | F8 궁합, 비교 실험, 평가 리포트 | 📅 |
 | **D** 시안 적용 | 디자인 토큰 교체, 화면 다듬기 | 📅 |
 
