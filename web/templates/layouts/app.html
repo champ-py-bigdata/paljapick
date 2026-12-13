@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}팔자픽{% endblock %}</title>
   <meta name="description" content="{% block description %}내 사주를 바탕으로 연애·진로·금전 고민을 상담해 주는 사주 상담 챗봇{% endblock %}">
-  <link rel="icon" href="{% static 'img/favicon.ico' %}">
+  <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   {# 제목용 명조체. 본문은 기기 기본 고딕이라 따로 불러오지 않는다. #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
