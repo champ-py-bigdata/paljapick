@@ -1336,3 +1336,48 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .text-center { text-align: center; }
 .mt-5 { margin-top: var(--space-5); }
 .mt-7 { margin-top: var(--space-7); }
+
+/* ── 상담 메모리 (F5) ─────────────────────────────────── */
+.memory-switch__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.memory-switch__head .panel__title { margin-bottom: var(--space-2); }
+.memory-switch__state { margin: 0; }
+.memory-switch__desc { margin: var(--space-4) 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+.memory-list { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+
+.memory-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+.memory-item + .memory-item { border-top: 1px solid var(--color-border); }
+.memory-item__body { min-width: 0; }
+.memory-item__text { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.memory-item--stale .memory-item__text { color: var(--color-text-muted); }
+
+.memory-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.memory-clear { margin-top: var(--space-5); }
+.memory-clear > summary { list-style: none; display: inline-flex; color: var(--color-danger); }
+.memory-clear > summary::-webkit-details-marker { display: none; }
+
+.memory-clear__body {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.memory-clear__body p { margin: 0 0 var(--space-3); font-size: var(--text-sm); }

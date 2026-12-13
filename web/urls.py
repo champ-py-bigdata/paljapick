@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, views_memory
 
 app_name = "web"
 
@@ -20,6 +20,11 @@ urlpatterns = [
     path("chat/", views.chatbot, name="chat_root"),
     path("chat/<str:sid>/", views.chatbot, name="chat_sid"),
     path("my-sessions", views.my_sessions_page, name="my_sessions"),
+    # F5 상담 메모리
+    path("memory", views_memory.memory_page, name="memory"),
+    path("memory/toggle", views_memory.memory_toggle, name="memory_toggle"),
+    path("memory/<int:mid>/delete", views_memory.memory_delete, name="memory_delete"),
+    path("memory/clear", views_memory.memory_clear, name="memory_clear"),
     # 사주
     path("reading/new", views.reading_new, name="reading_new"),
     path("reading/mine", views.reading_mine, name="reading_mine"),

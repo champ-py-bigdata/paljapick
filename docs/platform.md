@@ -37,7 +37,7 @@ Railway 프로젝트 (private network로 연결)
   ├─ web       : Django ASGI (uvicorn), 공개 주소 paljapick.up.railway.app
   ├─ postgres  : PostgreSQL + pgvector (외부 공개 안 함)
   └─ cron      : 같은 이미지로 관리 명령 실행 (하루 1회)
-                 process_ended_sessions, 체험 계정 정리, 메모리 보관 기간 정리
+                 process_ended_sessions(메모리 만들기 + 메모리 보관 기간 정리), purge_trials(체험 계정 정리)
 ```
 
 | 항목 | 방법 | 비고 |
@@ -194,7 +194,7 @@ Railway 프로젝트 (private network로 연결)
 | F1 출생 정보 입력, F2 명식표 | 화면은 완료 (2026-12-12), 실제 값은 M1 엔진 |
 | 상담 채팅 (근거 카드·피드백 포함) | M3 — v6대로 완료 (2026-12-13). 대화 폭 `--layout-chat` 720px, 머리줄 `--layout-wide` 1040px 토큰 추가 |
 | 스트리밍 진행 단계 | M4 1단계 완료 (2026-12-13) — 답변 자리에 단계 줄: 지난 단계는 ✓ + 짧은 이름, 지금 단계는 점 애니메이션 + 서버 문구. 첫 문장이 오면 답변으로 바뀜 |
-| 메모리 관리 | M4 |
+| 메모리 관리 | M4 **(완료 2026-12-13: `/memory`, 내 정보·상담 기록에서 연결)** |
 | 로그인 화면 | M0 끝 (새 레이아웃, 2026-12-12) |
 | 회원가입 (계정만, 출생 정보는 F1 화면) | 완료 (2026-12-12) |
 | 소셜 로그인 버튼 | M4 |

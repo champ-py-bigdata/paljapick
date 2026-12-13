@@ -99,10 +99,13 @@ class HybridSearcher:
         return cls(chunks, embedder, MemoryStore([chunk_key(c) for c in chunks], vectors))
 
     # ── 검색기 하나씩 (평가에서 따로 비교한다) ─────────────────────────────
-    def vector_ranking(self, query: str, k: int = CANDIDATES) -> list[str]:
+    def vector_ranking(
+        self, query: str, k: int = CANDIDATES, *, vector: np.ndarray | None = None
+    ) -> list[str]:
+        """vector: 이미 임베딩한 검색어 (Retriever가 메모리 검색어와 한 번에 임베딩해서 넘긴다)."""
         if not self.chunks:
             return []
-        vec = self.embedder.embed([query])[0]
+        vec = vector if vector is not None else self.embedder.embed([query])[0]
         return [key for key, _ in self.store.search(vec, k) if key in self.by_key]
 
     def bm25_ranking(self, query: str, k: int = CANDIDATES) -> list[str]:
@@ -126,9 +129,10 @@ class HybridSearcher:
         saju_docs: set[str] | frozenset[str] = frozenset(),
         k: int = 5,
         mode: str = "hybrid",
+        vector: np.ndarray | None = None,
     ) -> list[Hit]:
         """mode: hybrid | vector | bm25. 가산점은 모든 mode에 똑같이 붙인다."""
-        vec = self.vector_ranking(query) if mode in ("hybrid", "vector") else []
+        vec = self.vector_ranking(query, vector=vector) if mode in ("hybrid", "vector") else []
         kw = self.bm25_ranking(query) if mode in ("hybrid", "bm25") else []
         vrank = {key: i + 1 for i, key in enumerate(vec)}
         brank = {key: i + 1 for i, key in enumerate(kw)}

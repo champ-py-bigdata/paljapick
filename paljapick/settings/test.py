@@ -14,3 +14,5 @@ STORAGES = {
 }
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 os.environ.setdefault("CONSULT_MOCK", "1")
+# 세션 종료 뒤 백그라운드 MemoryWriter를 띄우지 않는다. 테스트는 agents.memory_writer.process_session을 직접 부른다
+MEMORY_WRITE_ON_END = False

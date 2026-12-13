@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from agents import memory_writer
 from agents.graph import run_consult
 
 from .categories import normalize_category_key
@@ -96,6 +97,7 @@ def create_session(request):
     sess = ConversationSession.objects.create(
         id=str(uuid.uuid4()), user=request.user, category=cat, reading=reading
     )
+    memory_writer.on_new_session(request.user.id, sess.id)
     return j({"session_id": sess.id})
 
 
@@ -204,6 +206,7 @@ def end_session(request, sid):
                 subject="[팔자픽] 상담 요약",
                 body="(상담 요약은 M3 이후 생성됩니다)",
             )
+        memory_writer.on_session_end(session)  # 응답 뒤(커밋 뒤) 작업 스레드에서 기억을 만든다 (F5)
     return j({"status": "ENDED", "email_queued": opt_in})
 
 

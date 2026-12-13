@@ -1,0 +1,89 @@
+{% extends "layouts/app.html" %}
+{% block title %}AI가 기억하는 내용 — 팔자픽{% endblock %}
+{% block wrap_modifier %} wrap--narrow{% endblock %}
+
+{% block content %}
+<h1 class="page-title">AI가 기억하는 내용</h1>
+
+<section class="panel memory-switch" aria-labelledby="memory-switch-title">
+  <div class="memory-switch__head">
+    <div>
+      <h2 class="panel__title" id="memory-switch-title">상담 메모리</h2>
+      <p class="memory-switch__state">
+        {% if enabled %}<span class="badge badge--open">켜짐</span>{% else %}<span class="badge">꺼짐</span>{% endif %}
+      </p>
+    </div>
+    <form method="post" action="{% url 'web:memory_toggle' %}">
+      {% csrf_token %}
+      {% if enabled %}
+        <input type="hidden" name="enabled" value="0">
+        <button class="btn btn--secondary" type="submit">메모리 끄기</button>
+      {% else %}
+        <input type="hidden" name="enabled" value="1">
+        <button class="btn btn--primary" type="submit">메모리 켜기</button>
+      {% endif %}
+    </form>
+  </div>
+  <p class="memory-switch__desc">
+    켜면 상담이 끝날 때 <strong>내가 말한 상황(직업·고민 등)과 상담 한 줄 요약</strong>을 기억해, 다음 상담에서 다시 설명하지 않아도 돼요.
+    이름·연락처·병명은 기억하지 않고, 마지막 상담 후 {% if retention_days == 365 %}1년{% else %}{{ retention_days }}일{% endif %}이 지나면 지워져요.
+  </p>
+  {% if not enabled and items %}
+    <p class="note">메모리가 꺼져 있어 아래 기억은 상담에 쓰지 않아요. 필요 없으면 지워 주세요.</p>
+  {% elif enabled and pending %}
+    <p class="note">최근 상담을 정리하고 있어요. 잠시 뒤 새로고침하면 보여요.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="memory-list-title">
+  <div class="section-head">
+    <h2 class="section-head__title" id="memory-list-title">기억 {{ items|length }}개</h2>
+  </div>
+
+  {% if stale_count %}
+    <p class="note note--warn">
+      <strong>이전 기준</strong>계산 설정이 바뀌어{% if day_master %} 지금 일간({{ day_master }})과{% endif %} 다른 일간으로
+      해석한 기억 {{ stale_count }}개는 상담에 쓰지 않아요. 직업·고민처럼 사주와 무관한 기억은 그대로 써요.
+    </p>
+  {% endif %}
+
+  {% if items %}
+    <ul class="plain-list memory-list">
+      {% for m in items %}
+        <li class="memory-item{% if m.stale %} memory-item--stale{% endif %}">
+          <div class="memory-item__body">
+            <p class="memory-item__text">{{ m.text }}</p>
+            <p class="memory-item__meta">
+              <span class="badge">{{ m.kind }}</span>
+              {% if m.stale %}<span class="badge badge--warn" title="{{ m.stale_from }} 일간 때 만든 기억">이전 기준</span>{% endif %}
+              <span>{{ m.created_at|date:"Y-m-d" }}{% if m.category %} · {{ m.category }} 상담{% endif %}</span>
+            </p>
+          </div>
+          <form method="post" action="{% url 'web:memory_delete' m.id %}">
+            {% csrf_token %}
+            <button class="btn btn--link" type="submit" aria-label="이 기억 지우기: {{ m.text }}">지우기</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <details class="memory-clear">
+      <summary class="btn btn--link">모두 지우기</summary>
+      <div class="memory-clear__body">
+        <p>기억 {{ items|length }}개를 모두 지워요. 지운 기억은 되돌릴 수 없고, 다음 상담부터 바로 쓰지 않아요.</p>
+        <form method="post" action="{% url 'web:memory_clear' %}">
+          {% csrf_token %}
+          <button class="btn btn--danger" type="submit">모두 지우기</button>
+        </form>
+      </div>
+    </details>
+  {% else %}
+    <div class="card">
+      <p class="text-muted">
+        {% if enabled %}아직 기억한 내용이 없어요. 상담을 마치면 여기에 쌓여요.
+        {% else %}메모리를 켜면 상담을 마칠 때마다 여기에 기억이 쌓여요.{% endif %}
+      </p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

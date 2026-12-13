@@ -3,6 +3,7 @@
 
 {% block content %}
 <h1 class="page-title">상담 기록</h1>
+<p class="text-muted"><a href="{% url 'web:memory' %}">AI가 기억하는 내용</a>에서 지난 상담 중 무엇을 기억하는지 보고 지울 수 있어요.</p>
 
 {% if sessions %}
   <div class="card table-wrap">

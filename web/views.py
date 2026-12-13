@@ -29,6 +29,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from agents import memory_writer
 from agents.cards import stem_label
 from agents.nodes.saju_analyst import current_luck
 from agents.oneliner import get_oneliner
@@ -41,6 +42,7 @@ from core.models import (
     ConversationMessage,
     ConversationSession,
     SajuReading,
+    UserMemory,
 )
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
@@ -153,6 +155,7 @@ def start_consult(request):
     sess = ConversationSession.objects.create(
         id=str(uuid.uuid4()), user=request.user, category=category, reading=reading
     )
+    memory_writer.on_new_session(request.user.id, sess.id)  # 이전 상담을 기억으로 (F5)
     request.session.pop(PENDING_CONSULT_KEY, None)
     request.session["consult_session_id"] = sess.id
     request.session["consult_category"] = category.key
@@ -326,6 +329,7 @@ def choose_category(request, cat: str):
     sess = ConversationSession.objects.create(
         id=str(uuid.uuid4()), user=request.user, category=category, reading=reading
     )
+    memory_writer.on_new_session(request.user.id, sess.id)  # 이전 상담을 기억으로 (F5)
     request.session["consult_session_id"] = sess.id
     request.session["consult_category"] = category.key
     return redirect("web:chat_sid", sid=sess.id)
@@ -566,6 +570,7 @@ def reading_settings(request, rid: int):
     changed = any(getattr(reading, k) != v for k, v in new.items())
     if changed:
         old_day = (reading.raw_result or {}).get("day", {}).get("text")
+        old_dm = (reading.raw_result or {}).get("day_master")
         with transaction.atomic():
             for r in SajuReading.objects.filter(user=request.user):
                 for k, v in new.items():
@@ -578,9 +583,16 @@ def reading_settings(request, rid: int):
         reading.refresh_from_db()
         new_day = (reading.raw_result or {}).get("day", {}).get("text")
         if old_day and new_day and old_day != new_day:
-            messages.warning(
-                request, f"계산 설정을 바꿨어요. 일주가 {old_day}에서 {new_day}(으)로 바뀌었어요."
+            text = f"계산 설정을 바꿨어요. 일주가 {old_day}에서 {new_day}(으)로 바뀌었어요."
+            new_dm = (reading.raw_result or {}).get("day_master")
+            stale = (
+                UserMemory.objects.filter(user=request.user, saju_dependent=True, day_master=old_dm).count()
+                if old_dm and new_dm != old_dm
+                else 0
             )
+            if stale:  # design.md 4.4·F5: 이전 일간으로 해석한 기억은 검색에서 빠진다
+                text += f" 이전 일간으로 해석한 상담 기억 {stale}개는 이제 상담에 쓰지 않아요."
+            messages.warning(request, text)
         else:
             messages.success(request, "계산 설정을 바꿨어요.")
     return redirect(reverse("web:reading_detail", args=[reading.id]))
