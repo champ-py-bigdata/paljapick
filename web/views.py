@@ -53,7 +53,10 @@ from core.privacy import forget_login_records, policy_context
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
 from saju_engine import SajuConfig, seun
+from saju_engine.engine import STRONG_AT as E_STRONG_AT
+from saju_engine.engine import WEAK_AT as E_WEAK_AT
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
+from saju_engine.tables import ELEMENTS as T_ELEMENTS
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -681,6 +684,7 @@ def reading_detail(request, rid: int):
     }
     if raw:
         ctx.update(_chart_context(raw))
+        ctx.update(_element_views(raw, ratio))
         # F2 한 줄 풀이: 저장된 것이 없으면 화면을 먼저 보여 주고 스크립트가 따로 만들어 온다 (LLM 기다림 없이)
         ctx["oneliner"] = get_oneliner(reading, generate=False)
     return render(request, "saju/reading_detail.html", ctx)
@@ -774,6 +778,92 @@ def calc_rules(request):
     )
 
 
+# 화면에 붙이는 짧은 핵심어 (design v4 "내 사주"). 해석 문장이 아니라 명리에서 흔히 쓰는 고정 낱말이라
+# LLM 없이 같은 값을 보여 준다. 풀어 쓴 해석은 한 줄 풀이·상담에서 한다.
+ELEMENT_KEYWORDS = {
+    "목": "성장 · 시작",
+    "화": "표현 · 열정",
+    "토": "안정 · 중재",
+    "금": "결단 · 원칙",
+    "수": "지혜 · 유연함",
+}
+TEN_GOD_KEYWORDS = {
+    "비견": "자립 · 주관",
+    "겁재": "경쟁 · 승부",
+    "식신": "표현 · 여유",
+    "상관": "재능 · 변화",
+    "편재": "기회 · 활동",
+    "정재": "안정 · 관리",
+    "편관": "도전 · 압박",
+    "정관": "책임 · 자리",
+    "편인": "직관 · 탐구",
+    "정인": "배움 · 도움",
+}
+SEUN_YEARS = 5  # 세운: 올해부터 5년 (design v4)
+
+
+def _element_views(raw: dict, applied: dict) -> dict:
+    """F2 오행 토글: 8글자 개수 ↔ 지장간 가중 (features.md F2 ②). 해석 보정을 켰으면 "보정 적용"도.
+
+    applied는 저장된 비율(계산 설정을 따른 값, 상담에 쓰는 값)이다.
+    """
+    from saju_engine.engine import Pillar, element_ratio
+
+    pillars = {
+        k: Pillar(raw[k]["stem"], raw[k]["branch"]) if raw.get(k) else None
+        for k in ("year", "month", "day", "hour")
+    }
+    counts = dict.fromkeys(T_ELEMENTS, 0)
+    for p in pillars.values():
+        if p:
+            counts[STEM_ELEMENT[p.stem]] += 1
+            counts[BRANCH_ELEMENT[p.branch]] += 1
+    simple, _ = element_ratio(pillars, "simple")
+    hidden, _ = element_ratio(pillars, "hidden_weighted")
+
+    def rows(ratio):
+        return [
+            {
+                "name": name,
+                "hanja": hanja,
+                "css": css,
+                "value": ratio.get(name, 0),
+                "count": counts[name],
+                "keyword": ELEMENT_KEYWORDS[name],
+            }
+            for name, hanja, css in ELEMENTS
+        ]
+
+    views = [
+        {"key": "count", "label": "8글자 개수", "rows": rows(simple), "total": sum(counts.values())},
+        {"key": "hidden", "label": "지장간 포함", "rows": rows(hidden)},
+    ]
+    if raw.get("element_notes"):
+        views.append({"key": "applied", "label": "보정 적용", "rows": rows(applied)})
+    return {"element_views": views, "pentagon": _pentagon(rows(applied))}
+
+
+def _pentagon(rows: list[dict]) -> dict:
+    """상생(실선, 바깥 고리)·상극(점선, 별 모양) 오각형. 점 크기는 상담에 쓰는 비율."""
+    import math
+
+    cx, cy, r = 120, 116, 84
+    nodes = []
+    for i, row in enumerate(rows):  # 목 → 화 → 토 → 금 → 수: 시계 방향이 상생 순서
+        a = math.radians(-90 + 72 * i)
+        nodes.append(
+            {
+                **row,
+                "x": round(cx + r * math.cos(a), 1),
+                "y": round(cy + r * math.sin(a), 1),
+                "size": round(14 + row["value"] * 0.32, 1),
+            }
+        )
+    ring = [(nodes[i], nodes[(i + 1) % 5]) for i in range(5)]  # 상생
+    star = [(nodes[i], nodes[(i + 2) % 5]) for i in range(5)]  # 상극
+    return {"nodes": nodes, "generate": ring, "control": star}
+
+
 ELEMENT_CSS = {"목": "el-wood", "화": "el-fire", "토": "el-earth", "금": "el-metal", "수": "el-water"}
 PILLAR_LABELS = [("hour", "시주"), ("day", "일주"), ("month", "월주"), ("year", "연주")]
 
@@ -818,22 +908,37 @@ def _chart_context(raw: dict) -> dict:
                 "stem": _char(d["pillar"]["stem"], d["ten_god_stem"]),
                 "branch": _char(d["pillar"]["branch"], d["ten_god_branch"]),
                 "current": d["start"] <= today < nxt,
+                "end_year": int(nxt[:4]) - 1 if nxt != "9999" else None,
+                "keyword": TEN_GOD_KEYWORDS.get(d["ten_god_stem"], ""),
             }
         )
     dm = raw["day_master"]
     seun_rows = []
-    for y in (this_year, this_year + 1):
+    for y in range(this_year, this_year + SEUN_YEARS):
         p = seun(y)
+        stem_god = ten_god(dm, p.stem)
         seun_rows.append(
             {
                 "year": y,
-                "stem": _char(p.stem, ten_god(dm, p.stem)),
+                "now": y == this_year,
+                "stem": _char(p.stem, stem_god),
                 "branch": _char(p.branch, ten_god(dm, main_stem(p.branch))),
+                "keyword": TEN_GOD_KEYWORDS.get(stem_god, ""),
             }
         )
     detail = raw["strength_detail"]
     alt = raw.get("jasi_alternative")
+    current = next((d for d in daeun if d["current"]), None)
     return {
+        "daeun_now": current,
+        "daeun_next": daeun[daeun.index(current) + 1] if current and current is not daeun[-1] else None,
+        # 신강·신약 눈금: 0~100점 위 판정 경계 (팔자픽 기준, design.md 4.1)
+        "strength_scale": {
+            "weak_at": E_WEAK_AT,
+            "strong_at": E_STRONG_AT,
+            "pos": max(0, min(100, detail["total"])),
+            "mid_width": E_STRONG_AT - E_WEAK_AT,
+        },
         "columns": columns,
         "daeun": daeun,
         "daeun_forward": raw.get("daeun_forward"),
