@@ -396,7 +396,7 @@ async def chat_stream(request, sid):
 | 문장 버퍼 | 토큰이 어디서 잘려 들어와도 문장이 같게 나오는지 | pytest + 무작위 분할 |
 | 그래프 경로 | 질문 유형별로 **어떤 노드를 어떤 순서로 지났는지** 확인 | `stream_mode="updates"` 기록 |
 | 보안 | 사용자 A로 검색해서 사용자 B의 메모리가 나오지 않는지 | pytest (필수, CI에서 항상 실행) |
-| 품질 | 시나리오 30개 평가 | design.md 9장, RAGAS, LLM 판정 |
+| 품질 | 시나리오 30개 평가 | `evals/scenarios.py` + `evals/scenarios.yaml`: 실제 그래프를 `stream_mode=["updates","values"]`로 돌려 경로·초안·최종 답변을 모으고, 규칙·LLM 판정(`agents/prompts/eval/judge.yaml`)으로 채점 (design.md 9장). RAGAS는 M5 |
 
 ---
 
