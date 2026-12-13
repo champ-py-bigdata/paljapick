@@ -215,6 +215,9 @@ class ConversationMessage(models.Model):
     # 에이전트 실행 기록 (agents.md): 경로·근거·교정·재작성. F9 피드백이 이 기록과 연결된다.
     # 이름·생년월일 같은 개인 정보는 넣지 않는다.
     trace = models.JSONField(default=dict, blank=True)
+    # 화면에 다시 그릴 답변 부속 (F4 근거 카드·추천 질문): {"saju": [{label, desc}], "knowledge": [{n, doc_id,
+    # title, heading, summary}], "suggestions": [...]}. 대화를 다시 열어도 같은 카드가 보이게 저장한다.
+    cards = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     is_deleted = models.BooleanField(default=False)
 

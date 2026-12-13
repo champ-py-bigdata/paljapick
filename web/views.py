@@ -25,7 +25,10 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core.categories import home_topics, normalize_category_key
+from agents.cards import stem_label
+from agents.nodes.saju_analyst import current_luck
+from core.categories import CATEGORY_GLYPHS, CATEGORY_QUESTIONS, home_topics, normalize_category_key
+from core.limits import remaining_today
 from core.models import (
     GENDER_CHOICES,
     RELATION_CHOICES,
@@ -34,11 +37,9 @@ from core.models import (
     ConversationSession,
     SajuReading,
 )
-from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis
+from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from saju_engine import SajuConfig, seun
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
-
-from .utils import build_chat_context
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -137,7 +138,7 @@ def start_consult(request):
         messages.info(request, "로그인하면 적어 둔 질문으로 바로 상담을 시작할 수 있어요.")
         return redirect(f"{reverse('web:login')}?next={reverse('web:home')}")
 
-    reading = SajuReading.objects.filter(user=request.user).order_by("-created_at").first()
+    reading = self_reading(request.user)  # 다른 사람 사주로 상담이 열리지 않게 본인 사주만
     if not reading:
         request.session[PENDING_CONSULT_KEY] = pending
         messages.info(request, "상담 전에 사주 정보를 먼저 등록해 주세요. 적어 둔 질문은 홈에 남겨 둘게요.")
@@ -274,7 +275,7 @@ def choose_category(request, cat: str):
         messages.error(request, "유효하지 않은 카테고리입니다.")
         return redirect("web:categories")
 
-    reading = SajuReading.objects.filter(user=request.user).order_by("-created_at").first()
+    reading = self_reading(request.user)  # 다른 사람 사주로 상담이 열리지 않게 본인 사주만
     if not reading:
         messages.info(request, "상담 전에 사주 정보를 먼저 등록해 주세요.")
         return redirect("web:reading_new")
@@ -287,18 +288,71 @@ def choose_category(request, cat: str):
     return redirect("web:chat_sid", sid=sess.id)
 
 
+def _chat_subtitle(reading: SajuReading) -> str:
+    """상담 화면 제목 아래 한 줄: "내 사주 · 庚金 일간 · 甲子 대운" (design v6)."""
+    parts = ["내 사주" if reading.target_type == "SELF" else (reading.name or "함께 볼 사람")]
+    raw = ensure_analysis(reading)
+    if raw and raw.get("day_master"):
+        parts.append(f"{stem_label(raw['day_master'])} 일간")
+        daeun = current_luck(raw, timezone.localdate(), with_month=False).daeun
+        if daeun:
+            parts.append(f"{daeun} 대운")
+    return " · ".join(parts)
+
+
+def _partners(user) -> list[dict]:
+    """+ 메뉴 "함께 볼 사람 불러오기" 목록 (design v6). 궁합 상담(F8)은 아직이라 화면에서 고를 수는 없다."""
+    out = []
+    for r in SajuReading.objects.filter(user=user, target_type="OTHER").order_by("-created_at")[:10]:
+        dm = (r.raw_result or {}).get("day_master")
+        detail = [r.get_relation_display() or "함께 볼 사람"]
+        if dm:
+            detail.append(f"{stem_label(dm)} 일간")
+        detail.append(f"{r.birth_date_input.year}년 {r.birth_date_input.month}월")
+        out.append(
+            {"name": r.name or "이름 없음", "initial": (r.name or "?")[:1], "detail": " · ".join(detail)}
+        )
+    return out
+
+
 @login_required
 def chatbot(request, sid=None):
-    if sid and not ConversationSession.objects.filter(id=sid, user=request.user).exists():
+    """상담 화면 (features.md F3·F4·F9, design v6 "상담"). 대화는 /api/session/<sid>/messages로 주고받는다."""
+    if not sid:
+        latest = ConversationSession.objects.filter(user=request.user).order_by("-started_at").first()
+        return redirect("web:chat_sid", sid=latest.id) if latest else redirect("web:home")
+    session = (
+        ConversationSession.objects.filter(id=sid, user=request.user)
+        .select_related("category", "reading")
+        .first()
+    )
+    if session is None:
         messages.error(request, "상담 세션을 찾을 수 없습니다.")
-        return redirect("web:categories")
+        return redirect("web:home")
+
     first = request.session.get(FIRST_QUESTION_KEY) or {}
     first_question = ""
-    if sid and first.get("sid") == sid:
+    if first.get("sid") == sid:
         first_question = first.get("text", "")
         del request.session[FIRST_QUESTION_KEY]  # 새로고침해도 다시 보내지 않게 한 번만 넘긴다
-    ctx = {"sid": sid, "first_question": first_question}
-    ctx.update(build_chat_context(request.user, request.session))
+
+    label = session.category.label
+    ctx = {
+        "sid": sid,
+        "session": session,
+        "title": f"{label} 상담",
+        "glyph": CATEGORY_GLYPHS.get(session.category.key, "八"),
+        "subtitle": _chat_subtitle(session.reading)
+        if session.reading
+        else "사주를 등록하면 사주를 근거로 답해요",
+        "started": session.started_at,
+        "is_open": session.status == "OPEN",
+        "remaining_today": remaining_today(request.user),
+        "partners": _partners(request.user),
+        "first_question": first_question,
+        "starter": CATEGORY_QUESTIONS.get(session.category.key, ""),
+        "max_length": 2000,
+    }
     return render(request, "core/chatbot.html", ctx)
 
 

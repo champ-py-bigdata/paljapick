@@ -23,10 +23,12 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from agents.cards import knowledge_cards, saju_basis
 from agents.graph import initial_state, run_consult, trace_of
 
 from .categories import normalize_category_key
-from .limits import daily_limit_reached
+from .limits import daily_limit_reached, remaining_today
+from .markdown import render as render_markdown
 from .models import (
     Category,
     ConversationMessage,
@@ -35,6 +37,7 @@ from .models import (
     MessageFeedback,
     SajuReading,
 )
+from .saju import self_reading
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +94,7 @@ def create_session(request):
     if not cat:
         return err("invalid_category", "알 수 없는 카테고리입니다.")
 
-    reading = SajuReading.objects.filter(user=request.user).order_by("-created_at").first()
+    reading = self_reading(request.user)  # 다른 사람 사주로 상담이 열리지 않게 본인 사주만
     if not reading:
         return err("no_reading", "먼저 사주 정보를 등록해 주세요.", status=409, redirect="/reading/new")
 
@@ -117,21 +120,10 @@ def messages(request, sid):
         since = parse_datetime(request.GET.get("since") or "")
         if since:
             qs = qs.filter(created_at__gt=since)
-        rows = qs.values("id", "role", "content", "created_at", "feedback__rating")[:limit]
-        return j(
-            {
-                "messages": [
-                    {
-                        "id": m["id"],
-                        "role": m["role"],
-                        "content": m["content"],
-                        "ts": m["created_at"].isoformat(),
-                        "feedback": m["feedback__rating"],
-                    }
-                    for m in rows
-                ]
-            }
+        rows = qs.values(
+            "id", "role", "content", "created_at", "cards", "feedback__rating", "feedback__reason"
         )
+        return j({"messages": [_message_json(m) for m in rows[:limit]]})
 
     body = _parse_json(request)
     if body is None:
@@ -165,34 +157,56 @@ def messages(request, sid):
         user_message=user_text,
         history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
     )
-    evidence, suggestions, trace = [], [], {}
+    cards, trace = {}, {}
     try:
         result = run_consult(state)
         ai_text = (result.get("answer") or "").strip() or FALLBACK_REPLY
         model = (result.get("answer_model") or "")[:50]
-        # F4 근거 카드: 답변의 [n]이 이 목록의 n번째를 가리킨다
-        evidence = [
-            {"n": i, "doc_id": e.doc_id, "title": e.title, "heading": e.heading}
-            for i, e in enumerate(result.get("evidence") or [], 1)
-        ]
-        suggestions = list(result.get("suggestions") or [])
+        route = result.get("route")
+        # F4 근거 카드: 사주 근거는 엔진 값, 지식 근거는 답변이 [n]으로 인용한 조각 (번호 그대로)
+        cards = {
+            "saju": saju_basis(
+                result.get("saju"), result.get("luck"), ai_text, route.intent if route else None
+            ),
+            "knowledge": knowledge_cards(result.get("evidence") or [], ai_text),
+            "suggestions": list(result.get("suggestions") or []),
+        }
         trace = trace_of(result)
     except Exception:
         logger.exception("consult graph failed")
         ai_text, model = FALLBACK_REPLY, "fallback"
 
     reply = ConversationMessage.objects.create(
-        session=session, role="assistant", content=ai_text, model=model, trace=trace
+        session=session, role="assistant", content=ai_text, model=model, trace=trace, cards=cards
     )
     return j(
         {
             "message_id": reply.id,
             "reply": ai_text,
+            "html": render_markdown(ai_text),
             "model": model,
-            "evidence": evidence,
-            "suggestions": suggestions,
+            "saju_basis": cards.get("saju", []),
+            "evidence": cards.get("knowledge", []),
+            "suggestions": cards.get("suggestions", []),
+            "remaining_today": remaining_today(request.user),
         }
     )
+
+
+def _message_json(m: dict) -> dict:
+    """대화 조회 한 줄. 답변에는 렌더링한 HTML·근거 카드·추천 질문·내 피드백을 붙인다."""
+    out = {"id": m["id"], "role": m["role"], "content": m["content"], "ts": m["created_at"].isoformat()}
+    if m["role"] == "assistant":
+        cards = m.get("cards") or {}
+        out.update(
+            html=render_markdown(m["content"]),
+            saju_basis=cards.get("saju", []),
+            evidence=cards.get("knowledge", []),
+            suggestions=cards.get("suggestions", []),
+            feedback=m.get("feedback__rating"),
+            feedback_reason=m.get("feedback__reason") or "",
+        )
+    return out
 
 
 # ── F9 답변 피드백 ───────────────────────────────────────────────────
@@ -320,7 +334,7 @@ def guard_status(request):
     return j(
         {
             "logged_in": True,
-            "has_reading": SajuReading.objects.filter(user=request.user).exists(),
+            "has_reading": SajuReading.objects.filter(user=request.user, target_type="SELF").exists(),
             "last_session_id": last_sess,
         }
     )

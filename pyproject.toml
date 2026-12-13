@@ -24,6 +24,7 @@ dependencies = [
   # 에이전트 그래프 (docs/agents.md)
   "langgraph>=1.0,<2",
   "jinja2>=3.1",  # 에이전트 프롬프트 템플릿 (agents/prompts/*.yaml)
+  "markdown-it-py>=3",  # 답변·지식 문서 마크다운 → HTML (원시 HTML·링크·이미지 끔, core/markdown.py)
 
   # 사주
   "korean-lunar-calendar>=0.3",
