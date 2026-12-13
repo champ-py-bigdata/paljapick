@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from consult import views as consult_views
 from core import views as core_views
@@ -33,6 +34,12 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(api_urls)),
     path("consult/", include("consult.urls")),
+    # allauth: 소셜 로그인·비밀번호 재설정·이메일 인증만 쓴다. 로그인·가입·로그아웃은 우리 화면으로 돌린다
+    # (allauth가 실패·취소 뒤 account_login으로 보낼 때도 우리 로그인 화면이 열린다)
+    path("accounts/login/", RedirectView.as_view(pattern_name="web:login", query_string=True)),
+    path("accounts/signup/", RedirectView.as_view(pattern_name="web:signup", query_string=True)),
+    path("accounts/logout/", RedirectView.as_view(pattern_name="web:profile")),
+    path("accounts/", include("allauth.urls")),
     path("", include("web.urls")),
 ]
 

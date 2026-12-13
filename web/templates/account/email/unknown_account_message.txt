@@ -1,0 +1,5 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}{% autoescape off %}{{ email }} 주소로 비밀번호 재설정을 요청하셨지만, 이 주소로 가입한 계정이 없어요.
+소셜 로그인(구글·카카오)으로 가입했다면 로그인 화면에서 그 버튼으로 로그인해 주세요.
+
+새로 가입하려면: {{ signup_url }}{% endautoescape %}{% endblock content %}

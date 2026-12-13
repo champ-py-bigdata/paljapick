@@ -1,0 +1,7 @@
+{% extends "account/email/base_message.txt" %}
+{% block content %}{% autoescape off %}팔자픽 계정에 이 이메일 주소가 등록됐어요.
+아래 링크를 열어 이메일 주소를 확인해 주세요. 확인한 주소로만 상담 요약 메일을 보내 드려요.
+
+{{ activate_url }}
+
+링크는 3일 동안 쓸 수 있어요.{% endautoescape %}{% endblock content %}

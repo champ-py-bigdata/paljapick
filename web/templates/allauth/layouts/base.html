@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{# allauth 화면(비밀번호 재설정·이메일 인증·소셜 로그인 확인)을 우리 로그인 화면과 같은 가운데 카드로 그린다 #}
+{% block title %}{% block head_title %}{% endblock head_title %} — 팔자픽{% endblock %}
+{% block main_modifier %} site-main--center{% endblock %}
+
+{% block page %}
+<div class="wrap">
+<section class="auth">
+  <div class="auth__head">
+    <span class="auth__seal" aria-hidden="true">八</span>
+  </div>
+  {% include "partials/messages.html" %}
+  <div class="card auth-card">
+    {% block content %}{% endblock content %}
+  </div>
+  {% block extra_body %}{% endblock extra_body %}
+  <p class="auth__foot">
+    {% if user.is_authenticated %}<a href="{% url 'web:profile' %}">내 정보로 돌아가기</a>
+    {% else %}<a href="{% url 'web:login' %}">로그인 화면으로</a>{% endif %}
+  </p>
+</section>
+</div>
+{% endblock %}

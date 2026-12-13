@@ -1,0 +1,6 @@
+{% autoescape off %}안녕하세요, 팔자픽입니다.
+
+{% block content %}{% endblock content %}
+
+이 메일은 발신 전용이에요. 직접 요청하지 않았다면 무시해 주세요.
+{% endautoescape %}

@@ -26,7 +26,7 @@
 | DB | **PostgreSQL** | MySQL 유지 + 벡터 DB 별도 | |
 | 비동기 작업·캐시 | **v1: ASGI 백그라운드 작업 + 관리 명령** (Redis·Celery 없음) | Redis + Celery, Django-Q2, Huey | |
 | 관측·추적 | **Langfuse Cloud (무료 플랜) + 마스킹**, 서버 오류는 **Sentry** | Langfuse 직접 설치, LangSmith | 결정 |
-| 인증 | **기존 Django 인증 보강 + `django-allauth`(구글·카카오)** + `django-axes` | 소셜 로그인만 | 결정 |
+| 인증 | **기존 Django 인증 보강 + `django-allauth`(구글·카카오)** + `django-axes` | 소셜 로그인만 | 결정 (M4 적용 2026-12-13: 로그인·가입 화면은 우리 뷰, allauth는 소셜·재설정·이메일 인증) |
 | 배포 | **보류** (1순위 후보 Railway) | AWS Lightsail VM, Render, Fly.io | 보류 |
 | 평가 | **pytest + RAGAS + 직접 만든 LLM 판정** | DeepEval | |
 | 절기 데이터 | **한국천문연구원(KASI) 공공데이터** + `skyfield` 교차 검증 | — | |

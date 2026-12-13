@@ -39,6 +39,12 @@
   --color-warning-soft: #fff4d6;
   --color-danger: #b3261e;
   --color-danger-soft: #fce8e6;
+  /* 소셜 로그인 버튼: 공급자 디자인 가이드의 색 (카카오 노랑 + 검정 85% 글자, 구글 흰 바탕 + 회색 테두리) */
+  --color-kakao: #fee500;
+  --color-kakao-text: rgba(0, 0, 0, 0.85);
+  --color-google: #ffffff;
+  --color-google-border: #747775;
+  --color-google-text: #1f1f1f;
   --color-info: #2b5ea7;
   --color-info-soft: #e7effb;
 

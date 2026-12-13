@@ -1,0 +1,8 @@
+{% load allauth %}
+<section class="auth-panel">
+  <h2 class="auth-card__subtitle">{% slot title %}{% endslot %}</h2>
+  {% slot body %}{% endslot %}
+  {% if slots.actions %}
+    <div class="auth-form__actions">{% for action in slots.actions %}{{ action }}{% endfor %}</div>
+  {% endif %}
+</section>

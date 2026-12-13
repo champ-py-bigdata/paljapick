@@ -15,6 +15,7 @@ dependencies = [
 
   # 보안
   "django-axes>=7.0",
+  "django-allauth[socialaccount]>=65.0",  # 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증
 
   # LLM (llm/gateway.py — LangChain init_chat_model, with_retry, with_fallbacks)
   "langchain>=1.0,<2",

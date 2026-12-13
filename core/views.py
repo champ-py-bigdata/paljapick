@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from agents import memory_writer
 from agents.graph import run_consult
 
+from .accounts import verified_email
 from .categories import normalize_category_key
 from .markdown import render as render_markdown
 from .models import (
@@ -193,7 +194,10 @@ def end_session(request, sid):
     if not session:
         return err("invalid_session", "종료되었거나 없는 상담 세션입니다.")
 
-    opt_in = bool(body.get("email_opt_in")) and bool(request.user.email)
+    # 상담 요약 메일은 인증한 이메일로만 보낸다 (platform.md 3장 "이메일 인증")
+    wants_email = bool(body.get("email_opt_in"))
+    to_email = verified_email(request.user) if wants_email else None
+    opt_in = bool(to_email)
     with transaction.atomic():
         session.status = "ENDED"
         session.ended_at = timezone.now()
@@ -202,12 +206,15 @@ def end_session(request, sid):
         if opt_in:
             EmailQueue.objects.create(
                 session=session,
-                to_email=request.user.email,
+                to_email=to_email,
                 subject="[팔자픽] 상담 요약",
                 body="(상담 요약은 M3 이후 생성됩니다)",
             )
         memory_writer.on_session_end(session)  # 응답 뒤(커밋 뒤) 작업 스레드에서 기억을 만든다 (F5)
-    return j({"status": "ENDED", "email_queued": opt_in})
+    data = {"status": "ENDED", "email_queued": opt_in}
+    if wants_email and not opt_in:
+        data["email_unverified"] = True  # 내 정보에서 이메일을 확인하면 받을 수 있다
+    return j(data)
 
 
 # ── 세션 목록 ────────────────────────────────────────────────────────

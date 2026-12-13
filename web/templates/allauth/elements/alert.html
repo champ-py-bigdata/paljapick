@@ -1,0 +1,4 @@
+{% load allauth %}
+<p class="alert{% if 'danger' in attrs.tags or 'error' in attrs.tags %} alert--error{% elif 'warning' in attrs.tags %} alert--warning{% endif %}" role="alert">
+  {% slot message %}{% endslot %}
+</p>

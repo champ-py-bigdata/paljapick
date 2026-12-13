@@ -21,6 +21,7 @@
   {% include "partials/messages.html" %}
 
   <div class="card">
+    {% include "partials/social_login.html" with divider_label="아이디로 가입" %}
     <form method="post" action="{% url 'web:signup' %}" novalidate>
       {% csrf_token %}
 
@@ -36,7 +37,7 @@
         <input id="id_email" class="input" name="email" type="email"
                value="{{ request.POST.email|default:'' }}" autocomplete="email"
                aria-describedby="email-help">
-        <p id="email-help" class="field__help">상담 요약을 메일로 받을 때만 써요.</p>
+        <p id="email-help" class="field__help">비밀번호를 잊었을 때와 상담 요약 메일에 써요. 가입하면 확인 메일을 보내 드려요.</p>
       </div>
 
       <div class="field">

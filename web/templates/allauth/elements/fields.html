@@ -1,0 +1,22 @@
+{% load forms %}
+{% if attrs.form.non_field_errors %}
+  <div class="alerts" role="alert">
+    {% for error in attrs.form.non_field_errors %}<p class="alert alert--error">{{ error }}</p>{% endfor %}
+  </div>
+{% endif %}
+{% for field in attrs.form %}
+  {% if field.is_hidden %}
+    {{ field }}
+  {% elif field.widget_type == "checkbox" %}
+    <label class="check">{{ field|as_input }} <span>{{ field.label }}</span></label>
+  {% else %}
+    <div class="field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="field__optional">선택</span>{% endif %}</label>
+      {{ field|as_input }}
+      {% if field.help_text %}<div id="{{ field.auto_id }}-help" class="field__help">{{ field.help_text|safe }}</div>{% endif %}
+      {% if field.errors %}
+        <p id="{{ field.auto_id }}-errors" class="field__error">{% for error in field.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endfor %}

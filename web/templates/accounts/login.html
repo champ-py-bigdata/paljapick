@@ -16,6 +16,7 @@
   {% include "partials/messages.html" %}
 
   <div class="card">
+    {% include "partials/social_login.html" with next=request.GET.next divider_label="아이디·이메일로" %}
     <form method="post"
           action="{% url 'web:login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
       {% csrf_token %}
@@ -37,6 +38,7 @@
 
       <button class="btn btn--primary btn--block" type="submit">로그인</button>
     </form>
+    <p class="auth-card__aside"><a href="{% url 'account_reset_password' %}">비밀번호를 잊으셨나요?</a></p>
   </div>
 
   <p class="auth__foot">
