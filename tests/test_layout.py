@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -105,3 +108,24 @@ def test_mobile_menu_script_is_loaded_on_every_page(client):
     html = client.get("/").content.decode()
     assert html.count("js/nav.js") == 1
     assert 'class="nav-toggle"' in html
+
+
+FONT_DIR = Path(__file__).resolve().parent.parent / "web" / "static" / "fonts"
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/privacy", "/help/calc", "/my-sessions", "/profile"])
+def test_pages_do_not_load_google_fonts(auth_client, path):
+    """제목 글꼴은 직접 호스팅한다 — 방문자 IP가 Google로 가지 않게."""
+    html = auth_client.get(path, follow=True).content.decode()
+    assert "googleapis" not in html and "gstatic" not in html
+    assert html.count("fonts/noto-serif-kr.css") == 1
+
+
+def test_self_hosted_font_files_exist():
+    css = (FONT_DIR / "noto-serif-kr.css").read_text(encoding="utf-8")
+    refs = re.findall(r'url\("([^"]+)"\)', css)
+    assert len(refs) == css.count("@font-face") > 100
+    for ref in refs:
+        assert (FONT_DIR / ref).is_file(), ref
+    assert "font-display: swap" in css and "http" not in css
+    assert "Open Font License" in (FONT_DIR / "noto-serif-kr" / "OFL.txt").read_text(encoding="utf-8")
