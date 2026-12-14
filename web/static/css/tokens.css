@@ -68,7 +68,7 @@
   --element-water-text: #2f5d9e;
 
   /* ── 글꼴 ───────────────────────────────────────────── */
-  /* 본문은 기기 기본 고딕을 쓴다. 제목·한자는 Noto Serif KR(OFL)을 layouts/app.html에서 불러온다. */
+  /* 본문은 기기 기본 고딕을 쓴다. 제목·한자는 Noto Serif KR(OFL)을 직접 호스팅한다(static/fonts/noto-serif-kr.css). */
   --font-body: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-display: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
