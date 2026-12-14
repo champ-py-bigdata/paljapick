@@ -21,10 +21,17 @@
     input.placeholder = picked ? openPlaceholder : input.dataset.placeholderLocked;
   }
 
+  // 마우스·터치로 고르면 바로 질문창으로 옮긴다. 키보드(화살표)로 고를 때 옮기면
+  // 다음 주제로 넘어갈 수 없으니, 그때는 포커스를 두고 Tab으로 질문창에 가게 한다.
+  let byPointer = false;
+  form.addEventListener("pointerdown", (e) => {
+    byPointer = Boolean(e.target.closest(".topic-option"));
+  });
   radios.forEach((r) =>
     r.addEventListener("change", () => {
       sync();
-      input.focus();
+      if (byPointer) input.focus();
+      byPointer = false;
     })
   );
 
