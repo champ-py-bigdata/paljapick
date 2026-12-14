@@ -374,7 +374,8 @@
 }
 .composer__input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer__input:focus { outline: none; }
-.composer__box:focus-within { box-shadow: 0 0 0 3px var(--color-primary-soft); }
+/* 글 쓰는 칸에 들어오면 상자 전체에 키보드 포커스 테두리 (연한 인주색 그림자는 대비가 모자라 홈 질문창과 같은 파란 테두리로) */
+.composer__box:has(.composer__input:focus) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .composer__note { margin: var(--space-2) 0 0; text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); }
 
 /* + 메뉴 */
@@ -445,11 +446,11 @@
 .pair__side { min-width: 0; }
 .pair__who { margin: 0; font-size: var(--text-sm); }
 .pair__who span { color: var(--color-text-muted); font-size: var(--text-xs); }
-.pair__dm { margin: 2px 0 var(--space-2); color: var(--pillar-color); font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--weight-bold); }
+.pair__dm { margin: 2px 0 var(--space-2); color: var(--pillar-text); font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--weight-bold); }
 .pair__pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .pair__pillar { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: var(--radius-sm); background: var(--color-surface-muted); }
 .pair__pos { font-size: 0.6875rem; color: var(--color-text-muted); }
-.pair__char { color: var(--pillar-color); font-family: var(--font-display); font-size: 1.125rem; font-weight: var(--weight-bold); line-height: 1.2; }
+.pair__char { color: var(--pillar-text); font-family: var(--font-display); font-size: 1.125rem; font-weight: var(--weight-bold); line-height: 1.2; }
 .pair__char--none { color: var(--color-border-strong); }
 .pair__lines { margin: var(--space-3) 0 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--color-border); list-style: none; display: grid; gap: 4px; font-size: var(--text-sm); color: var(--color-text-secondary); }
 

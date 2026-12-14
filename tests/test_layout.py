@@ -98,3 +98,10 @@ def test_template_comments_do_not_leak_into_pages(auth_client, session):
     for url in ("/", "/my-sessions", f"/my-sessions/{session.id}/summary", f"/chat/{session.id}/"):
         html = auth_client.get(url).content.decode()
         assert "{#" not in html, url
+
+
+def test_mobile_menu_script_is_loaded_on_every_page(client):
+    """좁은 화면 메뉴(<details>)를 Esc로 닫는 nav.js — 레이아웃에서 한 번만 싣는다."""
+    html = client.get("/").content.decode()
+    assert html.count("js/nav.js") == 1
+    assert 'class="nav-toggle"' in html
