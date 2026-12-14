@@ -6,6 +6,8 @@
 - 근거에 없는 인용 번호([7] 등)는 지운다. 근거 카드와 번호가 어긋나지 않게.
 - Verifier가 재작성을 요청하면(rewrites > 0) 지적 사항을 붙여 다시 쓴다.
   재작성 호출이 실패하면(일시 오류·예산 소진) 첫 답변을 그대로 두고, Verifier가 엔진 값으로 고친다.
+- F8 궁합: 함께 볼 사람을 불러왔고 질문이 그 사람에 관한 것이면(`route.about_partner`) 궁합 관점(compat.yaml)을
+  붙이고 상대 사주·두 사주 비교를 함께 보낸다. 상대의 이름·생년월일은 보내지 않고 "상대"라고 부르게 한다.
 - LLM 호출은 llm.gateway를 거친다 (재시도·대체 모델·메시지 예산).
 - 스트리밍 경로(state["streaming"], v2 SSE)는 `_counsel_streaming`: 토큰을 문장 버퍼에 모아 문장마다 Verifier
   규칙으로 고친 뒤 내보낸다. 재작성은 없다.
@@ -24,7 +26,7 @@ from agents.nodes.verifier import EMPTY_AFTER_FIX
 from agents.prompts import load_prompt
 from agents.sentences import MarkerSplitter, SentenceBuffer
 from agents.state import ConsultState, Fix
-from agents.verify_rules import verify_sentence
+from agents.verify_rules import pair_from, verify_sentence
 from llm import gateway
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,25 @@ SAJU_FIELDS_FOR_LLM = {
     "day_master", "pillars", "pillar_ten_gods", "strength", "relations", "elements", "ten_gods", "config_line",
 }  # fmt: skip
 CATEGORY_FILES = {"LOVE", "MONEY", "CAREER", "HEALTH", "SELF", "MIND", "FUTURE", "DECIDE", "READING"}
+# F8: LLM에 보내는 두 사주 비교 값. 상대 사주 번호와 Verifier 대조용 값은 보내지 않는다
+COMPAT_FIELDS_FOR_LLM = {
+    "day_masters", "day_master_flow", "day_master_bond", "partner_for_me", "me_for_partner", "relations",
+    "complements", "shared", "seun", "partner_daeun", "notes",
+}  # fmt: skip
+
+
+def pair_context(state: ConsultState) -> dict | None:
+    """F8: 질문이 불러온 사람에 관한 것이고(Router `about_partner`) 상대 사주·비교 결과가 있으면 프롬프트에 넣을 값.
+    상대의 이름·생년월일·성별은 넣지 않는다 (내 사주와 같은 규칙)."""
+    route, partner, compat = state.get("route"), state.get("partner"), state.get("compat")
+    if not (route and route.about_partner and partner and compat):
+        return None
+    return {
+        "relation": compat.relation,
+        "partner": partner.model_dump(include=SAJU_FIELDS_FOR_LLM, exclude_none=True),
+        "caveats": list(state.get("partner_caveats") or []),
+        "compat": compat.model_dump(include=COMPAT_FIELDS_FOR_LLM, exclude_none=True),
+    }
 
 
 def build_messages(state: ConsultState) -> tuple[str, str, str]:
@@ -53,15 +74,23 @@ def build_messages(state: ConsultState) -> tuple[str, str, str]:
         load_prompt("counselor", c.lower()).render("perspective") for c in dict.fromkeys(categories)
     ]
 
+    pair = pair_context(state)
+    tag = base.tag
+    if pair:
+        compat = load_prompt("counselor", "compat")
+        perspectives.append(compat.render("perspective"))
+        tag = f"{base.tag}+compat@v{compat.version}"
+
     saju = state.get("saju")
     luck = state.get("luck")
     saju_json = saju.model_dump(include=SAJU_FIELDS_FOR_LLM, exclude_none=True) if saju else None
     system = base.render(
-        "system", perspectives=perspectives, risk_flags=list(route.risk_flags) if route else []
+        "system", perspectives=perspectives, risk_flags=list(route.risk_flags) if route else [], pair=pair
     )
     user = base.render(
         "user",
         saju=saju_json,
+        pair=pair,
         luck=luck.model_dump(exclude_none=True) if luck else None,
         caveats=state.get("caveats") or [],
         evidence=state.get("evidence") or [],
@@ -74,7 +103,7 @@ def build_messages(state: ConsultState) -> tuple[str, str, str]:
     verdict = state.get("verdict")
     if state.get("rewrites") and verdict and verdict.reasons:
         user += "\n\n[다시 쓰기] 이전 답변에서 고칠 점: " + "; ".join(verdict.reasons)
-    return system, user, base.tag
+    return system, user, tag
 
 
 def split_suggestions(text: str) -> tuple[str, list[str]]:
@@ -133,6 +162,7 @@ def _counsel_streaming(state: ConsultState) -> dict:
     system, user, tag = build_messages(state)
     base = load_prompt("counselor", "_base")
     saju, luck, caveats = state.get("saju"), state.get("luck"), state.get("caveats") or []
+    pair = pair_from(state)  # F8: 상대에 관한 문장은 상대 사주로 대조한다
     n_evidence = len(state.get("evidence") or [])
 
     splitter, buffer = MarkerSplitter(SUGGESTION_MARKER), SentenceBuffer()
@@ -145,7 +175,7 @@ def _counsel_streaming(state: ConsultState) -> dict:
         nonlocal first_ms
         line_start = not out or out[-1].endswith("\n")
         fixed, violations = verify_sentence(
-            drop_bad_citations(piece, n_evidence), saju, luck, caveats, line_start=line_start
+            drop_bad_citations(piece, n_evidence), saju, luck, caveats, line_start=line_start, pair=pair
         )
         for v in violations:
             fix = Fix(kind=v.kind, before=v.sentence, after=v.after)

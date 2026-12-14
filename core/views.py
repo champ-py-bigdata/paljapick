@@ -37,6 +37,7 @@ from .models import (
     MessageFeedback,
     SajuReading,
 )
+from .partner import DIALOG_ROLES, PartnerError, display_name, set_partner
 from .saju import self_reading
 from .turn import TurnError, finish_turn, read_message, start_turn
 
@@ -139,8 +140,12 @@ def messages(request, sid):
 
 
 def _message_json(m: dict) -> dict:
-    """대화 조회 한 줄. 답변에는 렌더링한 HTML·근거 카드·추천 질문·내 피드백을 붙인다."""
+    """대화 조회 한 줄. 답변에는 렌더링한 HTML·근거 카드·추천 질문·내 피드백을 붙인다.
+    안내 메시지(F8 함께 볼 사람 불러오기·빼기)에는 두 명식 카드(`pair`)를 붙인다."""
     out = {"id": m["id"], "role": m["role"], "content": m["content"], "ts": m["created_at"].isoformat()}
+    if m["role"] == "system":
+        cards = m.get("cards") or {}
+        out.update(partner=cards.get("partner"), pair=cards.get("pair"))
     if m["role"] == "assistant":
         cards = m.get("cards") or {}
         out.update(
@@ -152,6 +157,47 @@ def _message_json(m: dict) -> dict:
             feedback_reason=m.get("feedback__reason") or "",
         )
     return out
+
+
+# ── F8 함께 볼 사람 ──────────────────────────────────────────────────
+@login_required
+@require_POST
+def session_partner(request, sid):
+    """상담에 함께 볼 사람을 불러오거나(`{"reading_id": n}`) 뺀다(`{"reading_id": null}`).
+
+    응답: 지금 함께 보는 사람(`partner`, 없으면 null)과 대화에 남긴 안내 메시지(`message`, 바뀐 게 없으면 null).
+    """
+    body = _parse_json(request)
+    if body is None or "reading_id" not in body:
+        return err("invalid_json", "요청 형식이 올바르지 않습니다.")
+    raw = body.get("reading_id")
+    if raw is not None and (isinstance(raw, bool) or not isinstance(raw, int)):
+        return err("invalid_partner", "불러올 수 없는 사람이에요.", status=404)
+    session = _own_session(request, sid)
+    if not session:
+        return err("not_found", "상담 세션을 찾을 수 없습니다.", status=404)
+    try:
+        note = set_partner(session, raw)
+    except PartnerError as e:
+        return err(e.code, e.message, status=e.status)
+    partner = session.partner_reading
+    message = None
+    if note is not None:
+        message = _message_json(
+            {
+                "id": note.id,
+                "role": note.role,
+                "content": note.content,
+                "created_at": note.created_at,
+                "cards": note.cards,
+            }
+        )
+    return j(
+        {
+            "partner": {"id": partner.id, "name": display_name(partner)} if partner else None,
+            "message": message,
+        }
+    )
 
 
 # ── F9 답변 피드백 ───────────────────────────────────────────────────
@@ -241,7 +287,7 @@ def list_sessions(request):
 
     last_map = {}
     for m in (
-        ConversationMessage.objects.filter(session__in=rows, is_deleted=False)
+        ConversationMessage.objects.filter(session__in=rows, is_deleted=False, role__in=DIALOG_ROLES)
         .order_by("session_id", "-created_at")
         .values("session_id", "role", "content", "created_at")
     ):

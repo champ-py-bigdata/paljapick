@@ -144,3 +144,16 @@ def test_trial_summary_page_keeps_trial_bar(client):
     html = client.get(f"/my-sessions/{s.id}/summary").content.decode()
     assert "체험 계정은 이메일로 받을 수 없어요" in html
     assert "일에 기록이 모두 지워져요" in html  # 위 체험 띠의 날짜가 화면 값에 가려지지 않는다
+
+
+def test_summary_ignores_partner_notices(auth_client, session):
+    """F8 함께 보기 알림은 대화가 아니다 — 개수에도 '지난 요약' 판단에도 넣지 않는다."""
+    session.summary = "- 이직 고민"
+    session.summary_updated_at = timezone.now() - timedelta(minutes=5)
+    session.save()
+    ConversationMessage.objects.create(
+        session=session, role="system", content="지민님과 함께 보기 시작했어요."
+    )
+    html = auth_client.get(f"/my-sessions/{session.id}/summary").content.decode()
+    assert "지난 요약" not in html
+    assert "메시지 0개" in html

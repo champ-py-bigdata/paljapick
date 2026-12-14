@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from agents.state import Evidence, LuckPeriod, SajuFacts
+from agents.state import CompatibilityFacts, Evidence, LuckPeriod, SajuFacts
 from saju_engine.tables import BRANCH_KO, ELEMENT_HANJA, STEM_ELEMENT, STEM_KO, ten_god
 
 MAX_SAJU_CARDS = 5
@@ -133,15 +133,38 @@ def _ten_god_cards(saju: SajuFacts, answer: str) -> list[dict]:
     return out
 
 
+def compat_basis(compat: CompatibilityFacts, answer: str) -> list[dict]:
+    """F8 궁합 근거 카드: 두 일간의 관계와 서로의 십성은 늘, 합·충과 오행 보완은 답변이 말했을 때만.
+    모두 `compare_saju` 결과에서 가져온다."""
+    me, partner = compat.day_masters["me"], compat.day_masters["partner"]
+    cards = [
+        {"label": f"두 일간 {stem_label(me)} · {stem_label(partner)}", "desc": compat.day_master_flow},
+        {
+            "label": "서로의 십성",
+            "desc": f"상대는 나에게 {compat.partner_for_me}, 나는 상대에게 {compat.me_for_partner}",
+        },
+    ]
+    if compat.relations and (_RELATION_TALK.search(answer) or _mentions(answer, "일지", "천간합", "지지합")):
+        cards += [{"label": r, "desc": "두 사람의 원국 사이의 합·충"} for r in compat.relations[:2]]
+    if _ELEMENT_TALK.search(answer):
+        cards += [{"label": "오행 보완", "desc": c} for c in (compat.complements + compat.shared)[:1]]
+    return cards
+
+
 def saju_basis(
-    saju: SajuFacts | None, luck: LuckPeriod | None, answer: str, intent: str | None
+    saju: SajuFacts | None,
+    luck: LuckPeriod | None,
+    answer: str,
+    intent: str | None,
+    compat: CompatibilityFacts | None = None,
 ) -> list[dict]:
-    """사주 근거 카드 [{label, desc}]. 사주가 없거나 사주와 무관한 답변(잡담·안내)이면 []."""
+    """사주 근거 카드 [{label, desc}]. 사주가 없거나 사주와 무관한 답변(잡담·안내)이면 [].
+    F8: 함께 보는 사람에 관한 답변이면(`compat`) 궁합 근거를 앞에 둔다."""
     if saju is None or saju.is_stub or not saju.day_master or not answer:
         return []
     if intent not in {"saju_question", "followup", "concept_question"}:
         return []
-    cards: list[dict] = []
+    cards: list[dict] = compat_basis(compat, answer) if compat else []
     if _mentions(
         answer, "일간", stem_label(saju.day_master), STEM_KO[saju.day_master] + STEM_ELEMENT[saju.day_master]
     ):
@@ -159,7 +182,7 @@ def saju_basis(
     if saju.relations and _RELATION_TALK.search(answer):
         cards += [{"label": r, "desc": "원국 안의 합·충"} for r in saju.relations[:2]]
     cards += _luck_cards(saju, luck, answer)
-    if not cards and intent in {"saju_question", "followup"}:
+    if not cards and intent in {"saju_question", "followup"}:  # compat이 있으면 cards가 이미 있다
         cards = [_day_master_card(saju), *_luck_cards(saju, luck, answer, force=True)[1:2]]
 
     seen, unique = set(), []
@@ -195,4 +218,4 @@ def knowledge_cards(evidence: list[Evidence], answer: str) -> list[dict]:
     ]
 
 
-__all__ = ["knowledge_cards", "saju_basis", "stem_label", "summarize"]
+__all__ = ["compat_basis", "knowledge_cards", "saju_basis", "stem_label", "summarize"]

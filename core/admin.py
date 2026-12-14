@@ -69,7 +69,12 @@ class ConversationSessionAdmin(admin.ModelAdmin):
 
     @admin.display(description="Last message")
     def last_msg_short(self, obj):
-        m = obj.messages.filter(is_deleted=False).order_by("-created_at").values("content").first()
+        m = (
+            obj.messages.filter(is_deleted=False, role__in=("user", "assistant"))
+            .order_by("-created_at")
+            .values("content")
+            .first()
+        )
         if not m:
             return ""
         text = m["content"] or ""

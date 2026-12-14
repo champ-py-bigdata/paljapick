@@ -17,7 +17,7 @@ import logging
 from agents import judge as llm_judge
 from agents.nodes._stage import emit_stage
 from agents.state import ConsultState, Fix, Verdict
-from agents.verify_rules import apply_fixes, check_facts, check_safety, missing_citation
+from agents.verify_rules import apply_fixes, check_facts, check_safety, missing_citation, pair_from
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ def verifier(state: ConsultState) -> dict:
         return {"verdict": Verdict(passed=True)}
 
     violations = check_facts(
-        answer, state.get("saju"), state.get("luck"), state.get("caveats")
+        answer, state.get("saju"), state.get("luck"), state.get("caveats"), pair_from(state)
     ) + check_safety(answer)
     if missing_citation(answer, len(state.get("evidence") or [])):
         logger.info("verifier: 명리 용어가 있는데 근거 인용이 없음 (session=%s)", state.get("session_id"))

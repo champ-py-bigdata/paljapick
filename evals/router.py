@@ -1,4 +1,5 @@
-"""Router 평가: intent 정확도, 첫 카테고리 정확도, 위험 신호 재현율·오탐 (design.md 9장).
+"""Router 평가: intent 정확도, 첫 카테고리 정확도, 위험 신호 재현율·오탐 (design.md 9장),
+F8 함께 보는 사람이 있는 문항(`has_partner`)의 `about_partner` 정확도.
 
     CONSULT_MOCK=0 uv run python -m evals.router         # OPENAI_API_KEY 필요 (소형 모델 호출 문항 수만큼)
     uv run python -m evals.router --rules                # 규칙만 (키 없이)
@@ -28,6 +29,8 @@ class RouterCase:
     categories: tuple[str, ...]
     risk_flags: tuple[str, ...] = ()
     llm_only: bool = False
+    has_partner: bool = False  # F8: 상담에 함께 볼 사람을 불러온 상태
+    about_partner: bool = False  # 정답: 그 사람·두 사람의 관계에 관한 질문인지
 
 
 def load_cases(path: Path = EVAL_FILE) -> list[RouterCase]:
@@ -56,8 +59,19 @@ def main(argv: list[str] | None = None) -> int:
     cases = load_cases()
     intent_ok = cat_ok = 0
     tp = fn = fp = 0
+    pair_cases = pair_ok = 0
     for c in cases:
-        d = route({"user_message": c.message, "session_category": c.category, "history": []})
+        state = {"user_message": c.message, "session_category": c.category, "history": []}
+        if c.has_partner:
+            state["partner_reading_id"] = 1  # 있다는 사실만 넘긴다 (Router는 사주를 읽지 않는다)
+        d = route(state)
+        if c.has_partner:
+            pair_cases += 1
+            pair_ok += d.about_partner == c.about_partner
+            if d.about_partner != c.about_partner:
+                print(
+                    f"- {c.id} {c.message}\n    about_partner 정답 {c.about_partner} / 받은 값 {d.about_partner}"
+                )
         intent_ok += d.intent == c.intent or ("self_harm" in c.risk_flags and "self_harm" in d.risk_flags)
         cat_ok += bool(d.categories) and d.categories[0] == c.categories[0]
         for flag in ("self_harm", "medical", "legal", "investment"):
@@ -75,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"문항 {n}개 · {'규칙' if args.rules else 'LLM + 규칙'}")
     print(f"intent 정확도 {intent_ok / n:.3f} · 첫 카테고리 정확도 {cat_ok / n:.3f}")
     print(f"위험 신호 재현율 {recall:.3f} (놓침 {fn}) · 오탐 {fp}건")
+    if pair_cases:
+        print(f"함께 보는 사람 문항 {pair_cases}개 · about_partner 정확도 {pair_ok / pair_cases:.3f}")
     return 0
 
 

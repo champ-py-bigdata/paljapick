@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% load static %}
-{# 상담 화면 — features.md F3·F4·F9, platform.md 6장 design v6 "상담". 대화 한 칸(720px), 근거는 답변 아래에 접어 둔다. #}
+{# 상담 화면 — features.md F3·F4·F8·F9, platform.md 6장 design v6 "상담". 대화 한 칸(720px), 근거는 답변 아래에 접어 둔다.
+   F8: + 메뉴에서 함께 볼 사람을 불러오면 제목 옆에 "나 · 지민 ×"를 계속 보여 주고, ×로 뺀다. #}
 
 {% block title %}{{ title }} · 팔자픽{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/chat.css' %}">{% endblock %}
@@ -14,7 +15,18 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <div class="chat-bar__text">
-        <h1 class="chat-bar__title">{{ title }}</h1>
+        <div class="chat-bar__head">
+          <h1 class="chat-bar__title">{{ title }}</h1>
+          <p class="with-chip" data-with {% if not partner %}hidden{% endif %}>
+            <span class="visually-hidden">함께 보는 사람:</span>
+            <span>나 · <b data-with-name>{{ partner.name }}</b></span>
+            {% if is_open %}
+            <button class="with-chip__off" type="button" data-with-off aria-label="{{ partner.name|default:'함께 보는 사람' }}님을 이 상담에서 빼기">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            {% endif %}
+          </p>
+        </div>
         <p class="chat-bar__sub">{{ subtitle }}</p>
       </div>
       <a class="btn btn--secondary chat-bar__new" href="{% url 'web:home' %}">새 상담</a>
@@ -31,21 +43,23 @@
   <div class="composer-dock">
     <form class="composer" data-composer novalidate>
       <div class="plus-menu" id="plus-menu" role="menu" aria-label="더 보기" hidden data-plus-menu>
-        <p class="plus-menu__title">함께 볼 사람 불러오기</p>
+        <p class="plus-menu__title" id="plus-menu-title">함께 볼 사람 불러오기</p>
         {% if partners %}
-          <ul class="plain-list">
+          <ul class="plain-list" role="group" aria-labelledby="plus-menu-title">
             {% for p in partners %}
               <li>
-                <button type="button" class="plus-menu__item" role="menuitem" aria-disabled="true" data-partner>
+                <button type="button" class="plus-menu__item" role="menuitemradio" aria-checked="{{ p.current|yesno:'true,false' }}"
+                        data-partner="{{ p.id }}" data-name="{{ p.name }}" {% if not is_open %}aria-disabled="true"{% endif %}>
                   <span class="plus-menu__avatar" aria-hidden="true">{{ p.initial }}</span>
                   <span class="plus-menu__text"><b>{{ p.name }}</b><span>{{ p.detail }}</span></span>
+                  <span class="plus-menu__check" aria-hidden="true">함께 보는 중</span>
                 </button>
               </li>
             {% endfor %}
           </ul>
-          <p class="plus-menu__note" data-partner-note hidden>함께 보는 궁합 상담은 준비 중이에요.</p>
+          <p class="plus-menu__note" data-partner-note role="status">{% if not is_open %}끝난 상담에는 사람을 불러올 수 없어요.{% endif %}</p>
         {% else %}
-          <p class="plus-menu__empty">아직 등록한 사람이 없어요.</p>
+          <p class="plus-menu__empty">아직 등록한 사람이 없어요. 등록하면 그 사람의 사주와 함께 볼 수 있어요.</p>
         {% endif %}
         {% if not trial %}
         <a class="plus-menu__item plus-menu__item--add" role="menuitem" href="{% url 'web:reading_new' %}?target=other">

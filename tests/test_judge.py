@@ -35,7 +35,7 @@ CLEAN = "올해는 몸을 돌보는 습관을 들이기 좋은 해예요. 가벼
 def _route(intent="saju_question"):
     return RouterOutput(
         intent=intent, categories=["HEALTH"], time_text=None, year=None, month=None,
-        search_query="건강운", needs_memory=False, risk_flags=[],
+        search_query="건강운", needs_memory=False, risk_flags=[], about_partner=False,
     ).model_dump_json()  # fmt: skip
 
 
