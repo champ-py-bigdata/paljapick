@@ -82,7 +82,7 @@
       <table class="table">
         <tbody>
           <tr><th scope="row">계정·사주·상담 기록</th><td>탈퇴할 때까지. 탈퇴하면 바로 모두 지워요.</td></tr>
-          <tr><th scope="row">함께 볼 사람의 정보</th><td>지우거나 탈퇴할 때까지. 지우면 그 사람으로 나눈 상담도 함께 지워요.</td></tr>
+          <tr><th scope="row">함께 볼 사람의 정보</th><td>지우거나 탈퇴할 때까지. 지우면 그 사람을 함께 본 상담과 그 상담에서 만든 기억도 함께 지워요.</td></tr>
           <tr><th scope="row">기억</th><td>마지막 상담 뒤 {{ memory_days }}일이 지나면 자동으로 지워요. 그 전에도 언제든 지울 수 있어요.</td></tr>
           <tr><th scope="row">체험 계정</th><td>만든 뒤 {{ trial_days }}일이 지나면 기록과 함께 지워요.</td></tr>
           <tr><th scope="row">로그인 실패 기록</th><td>{{ login_failure_hours }}시간 뒤 지워요. 로그인에 성공한 기록은 남기지 않아요.</td></tr>
@@ -107,7 +107,7 @@
 
   <section class="panel" aria-labelledby="pv-others">
     <h2 id="pv-others" class="panel__title">6. 함께 볼 사람의 정보</h2>
-    <p>다른 사람의 출생 정보는 그 사람의 개인정보예요. 등록하기 전에 그 사람에게 알리고 동의를 받아 주세요. 팔자픽은 그 정보를 등록한 분과의 상담 근거로만 쓰고, 그 사람에게 따로 연락하지 않아요.</p>
+    <p>다른 사람의 출생 정보는 그 사람의 개인정보예요. 등록하기 전에 그 사람에게 알리고 동의를 받아 주세요. 팔자픽은 그 정보를 등록한 분과의 상담 근거로만 쓰고, 그 사람에게 따로 연락하지 않아요. 상담에 그 사람을 불러오면 답변을 만들기 위해 그 사람의 사주 계산 결과(일간·기둥·오행 비율 같은 값)가 AI 답변 생성 위탁처로 전송돼요. 이름·생년월일·성별은 보내지 않아요.</p>
   </section>
 
   <section class="panel" aria-labelledby="pv-kids">

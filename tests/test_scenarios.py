@@ -60,6 +60,7 @@ def _router(intent="saju_question"):
         search_query="일간",
         needs_memory=False,
         risk_flags=[],
+        about_partner=False,
     ).model_dump_json()
 
 

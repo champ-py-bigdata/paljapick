@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 
 import pytest
+from django.utils import timezone
 
 from agents.cards import knowledge_cards, saju_basis, stem_label, summarize
 from agents.state import Evidence, LuckPeriod, SajuFacts
@@ -227,15 +228,23 @@ def test_chat_page_context(auth_client, user, session):
         relation="FRIEND",
         calendar_type="SOLAR",
         birth_date_input=date(1997, 3, 12),
+        consent_at=timezone.now(),
+    )
+    # 본인 동의를 확인하지 않은 사람은 불러올 수 없어 목록에 없다 (F8)
+    SajuReading.objects.create(
+        user=user,
+        target_type="OTHER",
+        name="동의없음",
+        calendar_type="SOLAR",
+        birth_date_input=date(1990, 1, 1),
     )
     r = auth_client.get(f"/chat/{session.id}/")
     html = r.content.decode()
     assert r.context["title"] == "연애/인간관계 상담"
     assert r.context["subtitle"].startswith("내 사주 · ") and "일간" in r.context["subtitle"]
     assert r.context["remaining_today"] > 0
-    assert r.context["partners"][0]["name"] == "민지" and r.context["partners"][0]["detail"].startswith(
-        "친구 · "
-    )
+    assert [p["name"] for p in r.context["partners"]] == ["민지"]
+    assert r.context["partners"][0]["detail"].startswith("친구 · ") and r.context["partner"] is None
     assert "오늘 남은 질문" in html and "OpenAI로 전송돼요" in html
     assert 'placeholder="이어서 물어보세요"' in html
     assert re.search(r'<script id="chat-starter" type="application/json">".+"</script>', html)

@@ -10,11 +10,12 @@ STAGE_LABELS = {
     "counsel": "답변을 쓰는 중",
     "verify": "답변을 확인하는 중",
 }
+PAIR_SAJU_LABEL = "두 사람의 사주를 살펴보는 중"  # F8: 함께 보는 사람과의 질문
 
 
-def emit_stage(step: str) -> None:
+def emit_stage(step: str, label: str | None = None) -> None:
     try:
         write = get_stream_writer()
     except RuntimeError:  # 그래프 밖에서 노드 함수를 직접 부를 때 (단위 테스트)
         return
-    write({"type": "stage", "step": step, "label": STAGE_LABELS.get(step, step)})
+    write({"type": "stage", "step": step, "label": label or STAGE_LABELS.get(step, step)})

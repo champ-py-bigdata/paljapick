@@ -102,11 +102,13 @@ def initial_state(
     user_message: str,
     history: list[ChatMessage],
     streaming: bool = False,
+    partner_reading_id: int | None = None,
 ) -> ConsultState:
     return {
         "session_id": session_id,
         "user_id": user_id,
         "reading_id": reading_id,
+        "partner_reading_id": partner_reading_id,
         "session_category": session_category,
         "user_message": user_message,
         "history": history,
@@ -115,6 +117,9 @@ def initial_state(
         "saju": None,
         "luck": None,
         "caveats": [],
+        "partner": None,
+        "partner_caveats": [],
+        "compat": None,
         "evidence": [],
         "memories": [],
         "answer": None,
@@ -179,6 +184,8 @@ def trace_of(result: ConsultState) -> dict:
         "route": route.model_dump(mode="json") if route else None,
         "luck": luck.model_dump(exclude_none=True) if luck else None,
         "caveats": list(result.get("caveats") or []),
+        # F8: 함께 본 사람의 사주 번호만 (상대 삭제 때 이 상담을 함께 지우는 데도 쓴다). 이름·출생 정보는 남기지 않는다
+        "partner": result["compat"].partner_reading_id if result.get("compat") else None,
         "evidence": [
             {"doc_id": e.doc_id, "heading": e.heading, "score": e.score} for e in result.get("evidence") or []
         ],

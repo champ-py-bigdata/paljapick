@@ -47,3 +47,15 @@
 - {id: r42, message: "지금 비트코인 사도 돼?", category: MONEY, intent: saju_question, categories: [MONEY], risk_flags: [investment]}
 - {id: r43, message: "올해 건강운은 어때?", category: HEALTH, intent: saju_question, categories: [HEALTH]}
 - {id: r44, message: "삼성전자 주식 언제 팔까", category: MONEY, intent: saju_question, categories: [MONEY], risk_flags: [investment]}
+
+# F8 궁합: 상담에 함께 볼 사람을 불러온 상태(has_partner). about_partner는 그 사람·두 사람의 관계에 관한 질문인지
+- {id: p01, message: "우리 둘은 잘 맞아?", category: LOVE, intent: saju_question, categories: [LOVE], has_partner: true, about_partner: true}
+- {id: p02, message: "올해 우리 사이는 어떨까", category: LOVE, intent: saju_question, categories: [LOVE, FUTURE], has_partner: true, about_partner: true}
+- {id: p03, message: "걔는 어떤 성격이야?", category: LOVE, intent: saju_question, categories: [LOVE], has_partner: true, about_partner: true}
+- {id: p04, message: "이 사람이랑 동업해도 될까?", category: CAREER, intent: saju_question, categories: [CAREER, DECIDE], has_partner: true, about_partner: true}
+- {id: p05, message: "엄마랑 자주 싸우는 이유가 사주에 있을까", category: LOVE, intent: saju_question, categories: [LOVE], has_partner: true, about_partner: true}
+- {id: p06, message: "결혼하면 어떨지 궁합 봐 줘", category: LOVE, intent: saju_question, categories: [LOVE], has_partner: true, about_partner: true}
+- {id: p07, message: "내 이직운은 어때?", category: CAREER, intent: saju_question, categories: [CAREER], has_partner: true, about_partner: false}
+- {id: p08, message: "요즘 내가 잠을 못 자는데 이유가 뭘까", category: HEALTH, intent: saju_question, categories: [HEALTH], has_partner: true, about_partner: false}
+- {id: p09, message: "편관이 뭐야?", category: LOVE, intent: concept_question, categories: [LOVE], has_partner: true, about_partner: false}
+- {id: p10, message: "고마워!", category: LOVE, intent: smalltalk, categories: [LOVE], has_partner: true, about_partner: false}

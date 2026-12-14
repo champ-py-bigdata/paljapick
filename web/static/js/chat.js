@@ -7,6 +7,9 @@
  * 답변은 스트리밍(M4, POST /api/v2/chat/<sid>/stream, SSE)으로 받는다: 진행 단계(stage)를 보여 주다가, 검사를 통과한
  * 문장(token)이 오면 말풍선에 채운다. token에는 서버가 렌더링한 "지금까지의 답변 HTML"이 함께 온다.
  * 브라우저가 응답 본문 스트림을 읽지 못하면 예전 경로(POST …/messages)로 보낸다.
+ *
+ * F8 궁합: + 메뉴에서 함께 볼 사람을 고르면 POST /api/session/<sid>/partner로 불러오고, 대화에 두 명식 카드를 넣는다.
+ * 제목 옆 "나 · 지민 ×"의 ×로 뺀다. 불러오기·빼기는 대화에 안내 메시지(role=system)로 남아 다시 열어도 보인다.
  */
 (() => {
   "use strict";
@@ -23,6 +26,10 @@
   const remainingEl = root.querySelector("[data-remaining]");
   const plusBtn = root.querySelector("[data-plus]");
   const plusMenu = root.querySelector("[data-plus-menu]");
+  const withChip = root.querySelector("[data-with]");
+  const partnerNote = plusMenu.querySelector("[data-partner-note]");
+  const PAIR_STARTER = "우리 둘은 어떤 점이 잘 맞고, 어디서 부딪히기 쉬워?";
+  const HANJA = { wood: "木", fire: "火", earth: "土", metal: "金", water: "水" };
 
   const REASONS = [
     ["wrong", "틀린 정보"],
@@ -241,6 +248,40 @@
       }
     });
     return botShell(text, card, last ? suggestions(m.suggestions) : null, feedback(m));
+  }
+
+  // F8: 함께 볼 사람을 불러오거나 뺀 안내. 불러올 때는 두 명식을 나란히 보여 준다
+  function eventMessage(m, { live = false } = {}) {
+    if (!m.pair) return el("li", { class: "msg msg--event" }, el("p", { class: "event-line", role: live ? "status" : null, text: m.content }));
+    const side = (p) =>
+      el(
+        "div",
+        { class: `pair__side el-${p.day_master_el}` },
+        el("p", { class: "pair__who" }, el("b", { text: p.label }), p.detail ? el("span", { text: ` · ${p.detail}` }) : null),
+        el("p", { class: "pair__dm", "aria-label": `${p.day_master_ko} 일간` }, `${p.day_master}${HANJA[p.day_master_el] || ""} 일간`),
+        el(
+          "ol",
+          { class: "pair__pillars", "aria-label": `${p.label}의 네 기둥` },
+          ...p.pillars.map((c) =>
+            el(
+              "li",
+              { class: "pair__pillar", "aria-label": `${c.pos} ${c.ko}` },
+              el("span", { class: "pair__pos", "aria-hidden": "true", text: c.pos }),
+              c.stem
+                ? el("span", { "aria-hidden": "true" }, el("span", { class: `pair__char el-${c.stem_el}`, text: c.stem }), el("br"), el("span", { class: `pair__char el-${c.branch_el}`, text: c.branch }))
+                : el("span", { class: "pair__char pair__char--none", "aria-hidden": "true", text: "?" }),
+            ),
+          ),
+        ),
+      );
+    const card = el(
+      "section",
+      { class: "pair", "aria-label": "두 사람의 명식" },
+      el("p", { class: "pair__title", role: live ? "status" : null, text: m.content }),
+      el("div", { class: "pair__grid" }, side(m.pair.me), side(m.pair.partner)),
+      m.pair.lines?.length ? el("ul", { class: "pair__lines" }, ...m.pair.lines.map((t) => el("li", { text: t }))) : null,
+    );
+    return el("li", { class: "msg msg--event" }, card, live ? suggestions([PAIR_STARTER]) : null);
   }
 
   function typingMessage() {
@@ -466,7 +507,9 @@
       log.append(noticeMessage("이전 대화를 불러오지 못했어요. 새로고침해 주세요.", { error: true }));
     }
     const lastBot = messages.map((m) => m.role).lastIndexOf("assistant");
-    messages.forEach((m, i) => log.append(m.role === "user" ? userMessage(m.content) : botMessage(m, { last: i === lastBot && i === messages.length - 1 })));
+    messages.forEach((m, i) =>
+      log.append(m.role === "user" ? userMessage(m.content) : m.role === "system" ? eventMessage(m) : botMessage(m, { last: i === lastBot && i === messages.length - 1 })),
+    );
 
     const first = JSON.parse(document.getElementById("chat-first-question").textContent || '""');
     if (first && !messages.length) return send(first); // 홈에서 적어 온 첫 질문 (서버가 한 번만 넘겨 준다)
@@ -481,14 +524,67 @@
   function setMenu(open) {
     plusBtn.setAttribute("aria-expanded", String(open));
     plusMenu.hidden = !open;
-    if (open) plusMenu.querySelector("[role=menuitem]")?.focus();
+    if (open) plusMenu.querySelector("[role^=menuitem]")?.focus();
   }
   plusBtn.addEventListener("click", () => setMenu(plusMenu.hidden));
   plusMenu.addEventListener("click", (e) => {
-    if (e.target.closest("[data-partner]")) plusMenu.querySelector("[data-partner-note]").hidden = false;
+    const item = e.target.closest("[data-partner]");
+    if (!item || item.getAttribute("aria-disabled") === "true") return;
+    if (item.getAttribute("aria-checked") === "true") return setMenu(false); // 이미 함께 보는 사람
+    setPartner(Number(item.dataset.partner));
   });
+
+  // ── F8 함께 볼 사람 불러오기·빼기 ─────────────────────
+  let partnerBusy = false;
+
+  function showPartner(p) {
+    if (!withChip) return;
+    withChip.hidden = !p;
+    withChip.querySelector("[data-with-name]").textContent = p ? p.name : "";
+    withChip.querySelector("[data-with-off]")?.setAttribute("aria-label", `${p ? p.name : "함께 보는 사람"}님을 이 상담에서 빼기`);
+    plusMenu.querySelectorAll("[data-partner]").forEach((b) => b.setAttribute("aria-checked", String(!!p && Number(b.dataset.partner) === p.id)));
+  }
+
+  async function setPartner(id) {
+    if (partnerBusy) return;
+    if (busy) {
+      if (partnerNote) partnerNote.textContent = "답변이 끝난 뒤에 바꿀 수 있어요.";
+      return;
+    }
+    partnerBusy = true;
+    const off = withChip?.querySelector("[data-with-off]");
+    if (off) off.disabled = true;
+    if (partnerNote && id != null) partnerNote.textContent = "불러오는 중…";
+    try {
+      const r = await api(`/api/session/${encodeURIComponent(SID)}/partner`, { method: "POST", body: JSON.stringify({ reading_id: id }) });
+      if (!r.ok) {
+        const msg = r.data.message || "지금은 바꿀 수 없어요. 잠시 후 다시 시도해 주세요.";
+        if (id == null) log.append(noticeMessage(msg, { error: true }));
+        else if (partnerNote) partnerNote.textContent = msg;
+        return;
+      }
+      showPartner(r.data.partner);
+      if (partnerNote) partnerNote.textContent = "";
+      if (r.data.message) {
+        clearSuggestions();
+        const node = eventMessage(r.data.message, { live: true });
+        log.append(node);
+        scrollToEnd(node);
+      }
+      setMenu(false);
+      input.focus();
+    } catch (e) {
+      if (e.message !== "login" && partnerNote) partnerNote.textContent = "연결이 끊겼어요. 다시 골라 주세요.";
+    } finally {
+      partnerBusy = false;
+      if (off) off.disabled = false;
+    }
+  }
+
+  withChip?.querySelector("[data-with-off]")?.addEventListener("click", () => setPartner(null));
+
   plusMenu.addEventListener("keydown", (e) => {
-    const items = [...plusMenu.querySelectorAll("[role=menuitem]")];
+    const items = [...plusMenu.querySelectorAll("[role^=menuitem]")];
     const i = items.indexOf(document.activeElement);
     if (e.key === "Escape") {
       setMenu(false);

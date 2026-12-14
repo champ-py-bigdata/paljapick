@@ -38,6 +38,9 @@ class RouteDecision(BaseModel):
     search_query: str | None = None
     needs_memory: bool = False
     risk_flags: list[RiskFlag] = Field(default_factory=list)
+    # F8: 함께 보는 사람이 불러와져 있고, 질문이 그 사람이나 두 사람의 관계에 관한 것인지.
+    # True면 Counselor가 궁합용 프롬프트로 두 사주를 함께 근거로 답한다
+    about_partner: bool = False
 
 
 class SajuFacts(BaseModel):
@@ -70,6 +73,31 @@ class LuckPeriod(BaseModel):
     daeun: str | None = None
     seun: str | None = None
     wolun: str | None = None
+
+
+class CompatibilityFacts(BaseModel):
+    """② SajuAnalyst가 `compare_saju`로 채우는 두 사주의 관계 (F8 궁합, saju_engine/compat.py).
+
+    말은 모두 "나"(상담하는 사용자)와 "상대"(불러온 사람) 기준이다. 상대의 이름·생년월일은 넣지 않는다.
+    """
+
+    partner_reading_id: int
+    relation: str = ""  # 나와의 관계 (연인·가족 …). 등록할 때 고른 값
+    day_masters: dict[str, str]  # {"me": "庚", "partner": "丙"}
+    day_master_flow: str  # "상대(丙 화)가 나(庚 금)를 극함"
+    day_master_bond: str | None = None  # "천간합 乙庚(금)" | "천간충 甲庚"
+    partner_for_me: str  # 상대 일간이 나에게 무슨 십성인지 ("편관")
+    me_for_partner: str  # 내 일간이 상대에게 무슨 십성인지
+    relations: list[str] = Field(default_factory=list)  # "내 일지-상대 일지 子午 지지충"
+    complements: list[str] = Field(default_factory=list)  # "나에게 적은 수(0%)를 상대가 채워 줌(37.5%)"
+    shared: list[str] = Field(default_factory=list)  # "두 사람 모두 토가 많음 (나 37.5% · 상대 50%)"
+    seun: dict[str, str] = Field(
+        default_factory=dict
+    )  # {"year": "2026", "pillar": "丙午", "me": …, "partner": …}
+    partner_daeun: str | None = None  # 상대의 질문 시기 대운
+    notes: list[str] = Field(default_factory=list)
+    # Verifier가 대조할 때 쓰는 값 (LLM에는 보내지 않는다)
+    day_branch_bond: str | None = None  # 두 일지의 관계: 지지합 | 지지충 | None
 
 
 class Evidence(BaseModel):
@@ -105,6 +133,7 @@ class ConsultState(TypedDict, total=False):
     session_id: str
     user_id: int
     reading_id: int | None
+    partner_reading_id: int | None  # F8: 이 상담에 불러온 함께 볼 사람 (없으면 None)
     session_category: Category
     user_message: str
     history: list[ChatMessage]
@@ -115,6 +144,9 @@ class ConsultState(TypedDict, total=False):
     saju: SajuFacts | None  # ②
     luck: LuckPeriod | None  # ②
     caveats: list[str]  # ② 시주 미상 등
+    partner: SajuFacts | None  # ② F8 함께 보는 사람의 사주 (이름·생년월일은 LLM에 보내지 않는다)
+    partner_caveats: list[str]  # ② 상대 사주의 시주 미상 등
+    compat: CompatibilityFacts | None  # ② F8 compare_saju 결과
     evidence: list[Evidence]  # ③
     memories: list[MemorySnippet]  # ③
     answer: str | None  # ④ / ④s / Guardrail

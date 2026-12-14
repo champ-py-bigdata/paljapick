@@ -31,6 +31,7 @@ def _out(**kw):
         search_query="재성 세운",
         needs_memory=False,
         risk_flags=[],
+        about_partner=False,
     )
     return RouterOutput(**{**base, **kw})
 

@@ -71,6 +71,7 @@ def test_router_structured_output_sends_strict_json_schema():
         search_query="편인",
         needs_memory=False,
         risk_flags=[],
+        about_partner=False,
     )
     server = FakeOpenAI(completion(decision.model_dump_json()))
     with override_models(small=chat(server)), message_budget() as budget:

@@ -22,6 +22,7 @@ from . import eval_candidates
 from .limits import daily_limit_reached, remaining_today
 from .markdown import render as render_markdown
 from .models import ConversationMessage, ConversationSession
+from .partner import dialog
 from .usage import SERVICE_LIMIT_REPLY, record_usage, service_cap_reached
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,7 @@ def start_turn(user, sid: str, text: str, *, streaming: bool) -> tuple[Conversat
 
     ConversationMessage.objects.create(session=session, role="user", content=text)
     history = list(
-        session.messages.filter(is_deleted=False)
+        dialog(session.messages.filter(is_deleted=False))  # F8 안내 메시지는 LLM에 보내지 않는다
         .order_by("-created_at")
         .values("role", "content")[: settings.CHAT_HISTORY_LIMIT]
     )[::-1]
@@ -77,6 +78,7 @@ def start_turn(user, sid: str, text: str, *, streaming: bool) -> tuple[Conversat
         user_message=text,
         history=history[:-1],  # 방금 저장한 질문은 user_message로 따로 넘긴다
         streaming=streaming,
+        partner_reading_id=session.partner_reading_id,  # F8 함께 보는 사람
     )
     return session, state
 
@@ -98,9 +100,11 @@ def finish_turn(
         model = (result.get("answer_model") or "")[:50]
         route = result.get("route")
         # F4 근거 카드: 사주 근거는 엔진 값, 지식 근거는 답변이 [n]으로 인용한 조각 (번호 그대로)
+        # F8: 함께 보는 사람에 관한 답변이면 궁합 근거(두 사주 비교)도
+        compat = result.get("compat") if route and route.about_partner else None
         cards = {
             "saju": saju_basis(
-                result.get("saju"), result.get("luck"), ai_text, route.intent if route else None
+                result.get("saju"), result.get("luck"), ai_text, route.intent if route else None, compat
             ),
             "knowledge": knowledge_cards(result.get("evidence") or [], ai_text),
             "suggestions": list(result.get("suggestions") or []),

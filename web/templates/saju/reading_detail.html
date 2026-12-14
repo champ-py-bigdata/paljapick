@@ -235,7 +235,7 @@
   {% if reading.target_type == "OTHER" %}
     <section class="panel" aria-labelledby="sec-delete">
       <h2 id="sec-delete" class="section-head__title">이 사람의 정보 지우기</h2>
-      <p class="field__help">{% if reading.name %}{{ reading.name }}님의{% else %}이 사람의{% endif %} 출생 정보를 지워요.{% if session_count %} 이 사주로 나눈 상담 {{ session_count }}개도 함께 지워져요.{% endif %} 되돌릴 수 없어요.</p>
+      <p class="field__help">{% if reading.name %}{{ reading.name }}님의{% else %}이 사람의{% endif %} 출생 정보를 지워요.{% if session_count %} 이 사람을 함께 본 상담 {{ session_count }}개와 그 상담에서 만든 기억도 함께 지워져요.{% endif %} 되돌릴 수 없어요.</p>
       <form method="post" action="{% url 'web:reading_delete' reading.id %}" class="delete-form">
         {% csrf_token %}
         <label class="check"><input type="checkbox" name="confirm" value="1" required> <span>지워도 괜찮아요</span></label>

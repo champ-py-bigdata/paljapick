@@ -125,6 +125,7 @@ def test_wrong_fact_is_rewritten_then_fixed_and_traced(client, money_session):
         search_query="일간",
         needs_memory=False,
         risk_flags=[],
+        about_partner=False,
     )
     small = FakeChat(responses=[route.model_dump_json()], model_name="small-x")
     main = FakeChat(responses=["너의 일간은 갑목이야. 오늘은 산책해 봐."], model_name="main-x")

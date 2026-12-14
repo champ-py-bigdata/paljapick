@@ -1,14 +1,23 @@
-"""② SajuAnalyst (코드) — 사주 엔진 결과를 상태에 싣는다. 본인 계정의 사주만 읽는다."""
+"""② SajuAnalyst (코드) — 사주 엔진 결과를 상태에 싣는다. 본인 계정의 사주만 읽는다.
 
+F8 궁합: 상담에 함께 볼 사람을 불러왔으면(`partner_reading_id`) 그 사람의 사주와 `compare_saju` 결과(`compat`)도
+싣는다. 질문이 상대에 관한 것이 아니어도 싣는다 — Verifier가 "상대의 일간은 …" 같은 문장을 상대 사주와 대조해야 해서
+(LLM에 보낼지는 Counselor가 `route.about_partner`로 정한다). 상대 사주도 같은 사용자가 등록한 것만 읽는다.
+"""
+
+import logging
 from datetime import date
 
 from django.utils import timezone
 
-from agents.nodes._stage import emit_stage
+from agents.compat import compat_for
+from agents.nodes._stage import PAIR_SAJU_LABEL, emit_stage
 from agents.state import ConsultState, LuckPeriod, SajuFacts, TimeRef
 from core.models import SajuReading
 from core.saju import ensure_analysis
 from saju_engine import SajuConfig, seun, wolun
+
+logger = logging.getLogger(__name__)
 
 
 def current_luck(raw: dict, today: date, *, with_month: bool = True) -> LuckPeriod:
@@ -74,7 +83,9 @@ def facts_for(reading: SajuReading, raw: dict) -> SajuFacts:
 
 
 def saju_analyst(state: ConsultState) -> dict:
-    emit_stage("saju")
+    route = state.get("route")
+    pair = bool(state.get("partner_reading_id") and route and route.about_partner)
+    emit_stage("saju", PAIR_SAJU_LABEL if pair else None)
     reading_id = state.get("reading_id")
     reading = (
         SajuReading.objects.filter(id=reading_id, user_id=state["user_id"]).first() if reading_id else None
@@ -87,8 +98,37 @@ def saju_analyst(state: ConsultState) -> dict:
         return {"saju": None, "luck": None, "caveats": ["사주를 계산할 수 없는 출생 정보"]}
 
     facts = facts_for(reading, raw)
+    luck = luck_for(raw, timezone.localdate(), route.time_ref if route else None)
     return {
         "saju": facts,
-        "luck": luck_for(raw, timezone.localdate(), state["route"].time_ref if state.get("route") else None),
+        "luck": luck,
         "caveats": list(raw.get("caveats") or []),
+        **_partner(state, reading, raw, luck),
+    }
+
+
+def _partner(state: ConsultState, reading: SajuReading, raw: dict, luck: LuckPeriod) -> dict:
+    """F8: 불러온 사람의 사주와 두 사주의 관계. 없거나 계산할 수 없으면 빈 값 (상담은 내 사주로 이어 간다)."""
+    empty = {"partner": None, "partner_caveats": [], "compat": None}
+    partner_id = state.get("partner_reading_id")
+    if not partner_id or partner_id == reading.id:
+        return empty
+    partner = SajuReading.objects.filter(id=partner_id, user_id=state["user_id"], target_type="OTHER").first()
+    praw = ensure_analysis(partner) if partner else None
+    if praw is None:
+        return empty
+    # 상대의 대운도 내 운과 같은 질문 시기로 본다 (세운은 두 사람에게 같다)
+    route = state.get("route")
+    partner_luck = luck_for(praw, timezone.localdate(), route.time_ref if route else None)
+    try:
+        compat = compat_for(
+            raw, partner, praw, year=luck.year or partner_luck.year, partner_daeun=partner_luck.daeun
+        )
+    except Exception:
+        logger.exception("saju_analyst: compare_saju failed (partner=%s)", partner_id)
+        return empty
+    return {
+        "partner": facts_for(partner, praw),
+        "partner_caveats": list(praw.get("caveats") or []),
+        "compat": compat,
     }

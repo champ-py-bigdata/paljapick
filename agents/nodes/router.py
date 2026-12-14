@@ -2,6 +2,8 @@
 
 - 자해 표현은 규칙이 먼저 잡는다. LLM이 놓쳐도, LLM이 실패해도 Guardrail로 간다 (agents.md 3장 ①).
 - LLM을 쓸 수 없거나(CONSULT_MOCK=1) 실패하면 규칙 분류로 진행한다 (agents.md 7장).
+- F8 궁합: 상담에 함께 볼 사람을 불러왔는지(`has_partner`)를 넘기고, 질문이 그 사람·두 사람의 관계에 관한
+  것인지(`about_partner`)를 받는다. 이 값이 참이면 Counselor가 궁합용 프롬프트로 답한다.
 - 위험 주제 처리 (2026-12-13 결정): self_harm만 Guardrail. medical·legal·investment는 Counselor로 보내고
   프롬프트에 완화 지침을 붙인다. 건강·재물은 핵심 상담 카테고리라 막으면 정상 질문까지 거절되기 때문이다.
 """
@@ -49,13 +51,15 @@ class RouterOutput(BaseModel):
     search_query: str | None
     needs_memory: bool
     risk_flags: list[RiskFlag]
+    about_partner: bool
 
 
 def is_self_harm(text: str) -> bool:
     return any(re.search(p, text) for p in SELF_HARM_PATTERNS)
 
 
-def route_by_rules(message: str, session_category: str) -> RouteDecision:
+def route_by_rules(message: str, session_category: str, *, has_partner: bool = False) -> RouteDecision:
+    """LLM 없이 분류한다. 함께 보는 사람을 불러온 상담의 사주 질문은 그 사람과의 질문으로 본다 (불러온 뜻이 그것이라서)."""
     text = message.strip()
     if is_self_harm(text):
         return RouteDecision(intent="out_of_scope", categories=[session_category], risk_flags=["self_harm"])
@@ -63,10 +67,10 @@ def route_by_rules(message: str, session_category: str) -> RouteDecision:
         return RouteDecision(intent="smalltalk", categories=[session_category])
     if re.search(CONCEPT_PATTERN, text) and not re.search(FIRST_PERSON_PATTERN, text):
         return RouteDecision(intent="concept_question", categories=[session_category], search_query=text)
-    return RouteDecision(intent="saju_question", categories=[session_category])
+    return RouteDecision(intent="saju_question", categories=[session_category], about_partner=has_partner)
 
 
-def to_decision(out: RouterOutput, session_category: str) -> RouteDecision:
+def to_decision(out: RouterOutput, session_category: str, *, has_partner: bool = False) -> RouteDecision:
     categories = list(dict.fromkeys(out.categories))[:3] or [session_category]
     month = out.month if out.month and 1 <= out.month <= 12 else None
     time_ref = (
@@ -79,24 +83,28 @@ def to_decision(out: RouterOutput, session_category: str) -> RouteDecision:
         search_query=(out.search_query or "").strip() or None,
         needs_memory=out.needs_memory,
         risk_flags=list(dict.fromkeys(out.risk_flags)),
+        # 불러온 사람이 없으면 LLM이 true라고 해도 쓰지 않는다. 개념 질문·잡담은 사주를 보지 않으므로 뺀다
+        about_partner=has_partner and out.about_partner and out.intent in ("saju_question", "followup"),
     )
 
 
 def route_by_llm(state: ConsultState) -> RouteDecision:
     prompt = load_prompt("router", "route")
+    has_partner = bool(state.get("partner_reading_id"))
     context = {
         "session_category": state["session_category"],
+        "has_partner": has_partner,
         "today": timezone.localdate(),
         "history": (state.get("history") or [])[-HISTORY_TURNS:],
         "message": state["user_message"],
     }
     out, _model = gateway.generate_structured(prompt, RouterOutput, **context)
-    return to_decision(out, state["session_category"])
+    return to_decision(out, state["session_category"], has_partner=has_partner)
 
 
 def route(state: ConsultState) -> RouteDecision:
     message, category = state["user_message"], state["session_category"]
-    rules = route_by_rules(message, category)
+    rules = route_by_rules(message, category, has_partner=bool(state.get("partner_reading_id")))
     if "self_harm" in rules.risk_flags or not gateway.llm_enabled():
         return rules
     try:

@@ -194,6 +194,12 @@ class ConversationSession(models.Model):
     )
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="sessions")
     reading = models.ForeignKey(SajuReading, on_delete=models.CASCADE, related_name="sessions")
+    # F8 궁합: 지금 함께 보는 사람 (+ 메뉴로 불러오고 ×로 뺀다). 상대 사주는 같은 사용자가 등록한 것만
+    partner_reading = models.ForeignKey(
+        SajuReading, on_delete=models.SET_NULL, null=True, blank=True, related_name="partner_sessions"
+    )
+    # 이 상담에 한 번이라도 불러온 사람. 그 사람을 지우면 이 상담과 상담에서 만든 기억도 함께 지운다 (개인정보처리방침)
+    partners_used = models.ManyToManyField(SajuReading, blank=True, related_name="partner_sessions_used")
     status = models.CharField(max_length=10, default="OPEN", choices=SESSION_STATUS)
     email_opt_in = models.BooleanField(default=False)
     email_sent_at = models.DateTimeField(null=True, blank=True)

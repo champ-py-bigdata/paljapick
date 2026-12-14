@@ -112,6 +112,7 @@
       search_query: str | None            # 명리 용어로 재작성한 검색어. 예) "돈 언제 들어와?" → "재성 세운 대운 금전"
       needs_memory: bool
       risk_flags: list[Literal["medical", "legal", "investment", "self_harm"]]
+      about_partner: bool                 # F8 (M5): 함께 보는 사람·두 사람의 관계에 관한 질문인지
   ```
 - **기술 포인트**
   - 질문 재작성을 Router에 합친 이유: Counselor 앞에 놓인 순차 LLM 호출을 2회 → 1회로 줄여 **첫 문장 3초** 목표를 지키기 위해서다.
@@ -127,6 +128,11 @@
   - 한 번 계산한 결과는 `saju_reading.calc_json`에 캐시한다. 캐시 키는 `engine_version + SajuConfig.hash()` → 엔진 버전이나 사용자의 유파 설정이 바뀌면 다시 계산 (design.md 4.1)
   - 적용된 설정을 한 줄 요약("30분 보정, 23시 기준 자시")으로 상태에 넣어 Counselor가 필요할 때 설명할 수 있게 한다. (다른 앱과 결과가 다르다는 질문 대응)
   - 출생 시간을 모르면 `hour=None` + `caveats=["시주 미상"]`을 상태에 넣어 Counselor가 반드시 언급하게 함
+- **궁합 (F8, M5 2026-12-14):** 세션에 함께 보는 사람(`partner_reading_id`)이 있으면 그 사람의 `SajuFacts`·시주 미상 표시·같은 시기의 대운과 `compare_saju` 결과(`CompatibilityFacts`)를 함께 넣는다. 같은 사용자의 `OTHER` 명식만 읽는다. 궁합 질문(`route.about_partner`)이면 진행 단계를 "두 사람의 사주를 살펴보는 중"으로 보여 준다.
+  - `compare_saju`(엔진 `saju_engine.compat.compare`): 두 일간의 생극(`element_flow`), 서로의 십성(상대 일간이 나에게 무엇인지 / 반대), 두 사람 기둥 사이의 천간합·천간충·지지합·지지충(두 일주끼리를 먼저), 한쪽에 적은(12.5% 이하) 오행을 다른 쪽이 넉넉히(25% 이상) 가진 경우, 둘 다 많거나 적은 오행, 올해 세운이 각자에게 주는 십성. 시주 미상이면 시주가 낀 합충은 보지 않는다고 적는다.
+  - 프롬프트에는 "나/상대"로 쓴 문장만 넣고 이름·생년월일·명식 번호는 넣지 않는다. Counselor는 `counselor/compat.yaml`(v1)의 관점(상대를 깎아내리지 않기, "잘 맞는다/안 맞는다" 단정 대신 어디서 맞고 어디서 부딪히기 쉬운지)을 더해 쓰고, 프롬프트 태그는 `…+compat@v1`.
+  - 근거 카드는 궁합 답변이면 "두 일간", "서로의 십성"을 맨 앞에, 답변이 합충·오행 보완을 말하면 그 카드도 더한다.
+- **Router 평가 (F8):** `evals/router.yaml`에 함께 보는 사람이 있는 10문항(`has_partner`)을 더했다. 규칙만으로는 `about_partner` 0.80 (함께 보는 사람이 있으면 사주 질문을 모두 궁합으로 본다 — 가리는 것은 LLM 몫). LLM 측정은 키가 필요해 아직이다.
 
 ### ③ Retriever
 - **하는 일** (LLM을 호출하지 않는다)
@@ -178,6 +184,8 @@
 | "(올해·○○년) 세운(은/이) ○○", "○○ 대운" | `luck` |
 | "○(오행)이 (가장) 많/강/부족/없" | `saju.elements` 순위 |
 | "시주는 ○○" (시주 미상인데 언급) | `caveats` |
+
+**궁합 답변 (F8, M5 2026-12-14):** 함께 보는 사람이 있으면 문장의 **주어**를 먼저 가린다. "상대·상대방·그분·그 사람"이면 상대 사실, "두 사람·둘 다·너희·서로"면 두 사람, "너·네·나·내·당신"이나 주어가 없으면 나. 주어가 없는데 문장에 상대가 나오면 **둘 중 하나와 맞으면 통과**시킨다(오탐이 놓침보다 나쁘다). 더 보는 것: "상대는 너에게 ○○ / 너는 상대에게 ○○"(서로의 십성), "○가 ○를 생한다·극한다"(두 일간의 생극), 두 일간·두 일지의 합·충 주장. "~는 아니다"처럼 부정한 오행·합충 주장은 검사하지 않는다. 고칠 수 있으면 엔진 값으로 바꾸고, 아니면 문장을 뺀다. 평가셋 `evals/verifier.yaml`의 `pair` 50문장(맞는 30·틀린 20): 맞는 문장 오탐 0/30, 틀린 문장 검출 20/20. 기존 100문장도 그대로(오탐 0/50, 검출 50/50).
 
 | 검사 | 방법 | 스트리밍 경로 (v2 SSE) | 비스트리밍 경로 (`/messages`) |
 |---|---|---|---|
@@ -249,6 +257,12 @@ class ConsultState(TypedDict):
     fixes: Annotated[list[Fix], operator.add]                      # ⑤ 문장 단위 교정·삭제 기록
     verdict: Verdict | None                                        # ⑤
     rewrites: int                                                  # ⑤ 비스트리밍 경로 재작성 횟수 (최대 1)
+
+    # F8 궁합 (M5)
+    partner_reading_id: int | None        # 세션에 함께 보는 사람
+    partner: SajuFacts | None                                      # ②
+    partner_caveats: list[str]                                     # ② 상대 시주 미상 등
+    compat: CompatibilityFacts | None                              # ② compare_saju 결과 ("나/상대" 문장)
 ```
 
 - `fixes`에 `operator.add`를 붙인 이유: 문장마다 교정 기록이 생기므로 덮어쓰지 않고 목록으로 쌓는다. (LangGraph 리듀서)

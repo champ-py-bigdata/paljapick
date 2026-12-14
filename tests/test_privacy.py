@@ -73,7 +73,7 @@ def test_delete_other_reading_with_its_sessions(auth_client, user):
     other = _other(user)
     _session(user, other)
     detail = auth_client.get(f"/reading/{other.id}").content.decode()
-    assert "이 사람의 정보 지우기" in detail and "상담 1개도 함께" in detail
+    assert "이 사람의 정보 지우기" in detail and "함께 본 상담 1개와 그 상담에서 만든 기억도" in detail
 
     resp = auth_client.post(f"/reading/{other.id}/delete", {"confirm": "1"})
     assert resp.status_code == 302 and resp["Location"] == "/reading/mine"

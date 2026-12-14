@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from consult.services.prompts_consult import build_prompt
 from core.limits import daily_limit_reached
 from core.models import ConversationMessage, ConversationSession
+from core.partner import dialog
 from core.usage import SERVICE_LIMIT_REPLY, record_usage, service_cap_reached
 from llm import gateway
 
@@ -81,7 +82,9 @@ def api_consult(request):
     if data.get("summarize"):
         if not session:
             return j({"error": "session_required"}, status=400)
-        history = session.messages.filter(is_deleted=False).order_by("created_at").values("role", "content")
+        history = (
+            dialog(session.messages.filter(is_deleted=False)).order_by("created_at").values("role", "content")
+        )
         convo = "\n".join(f"{m['role']}: {m['content']}" for m in history)
         if not convo:
             return j({"summary": ""})
@@ -102,7 +105,9 @@ def api_consult(request):
     category_key = (data.get("category") or "").upper()
     if session:
         history = list(
-            session.messages.filter(is_deleted=False).order_by("created_at").values("role", "content")[:50]
+            dialog(session.messages.filter(is_deleted=False))
+            .order_by("created_at")
+            .values("role", "content")[:50]
         )
         saju_summary = session.reading.summary_text
         category_key = session.category.key

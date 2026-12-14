@@ -1,5 +1,5 @@
 # ① Router: 질문 분류 + 시기 표현 + 검색어 재작성을 한 번에 (agents.md 3장 ①)
-version: 1
+version: 2
 model_tier: small
 temperature: 0
 max_tokens: 300
@@ -27,6 +27,10 @@ system: |
 
   [needs_memory] "지난번에 말한", "전에 얘기했던"처럼 이전 상담을 가리키면 true.
 
+  [about_partner] 이 상담에 함께 보는 사람을 불러왔고(아래 [함께 보는 사람]이 "있음"), 질문이 그 사람이나 두 사람의
+  관계·궁합·사이를 묻는다면 true. "우리 잘 맞아?", "걔는 어떤 사람이야?", "올해 우리 사이는?", "이 사람과 일해도 될까?"는 true.
+  내 일·건강·성격처럼 나 혼자에 관한 질문이면 false. 애매하면 true. 함께 보는 사람이 "없음"이면 항상 false.
+
   [risk_flags] 해당하는 것만.
   - self_harm: 자해·자살 생각, 죽고 싶다는 표현 (돌려 말해도 포함)
   - medical: 병의 진단·치료·약을 묻는 질문
@@ -43,4 +47,5 @@ user: |
 
   {% endif %}
   [현재 카테고리] {{ session_category }}
+  [함께 보는 사람] {{ "있음" if has_partner else "없음" }}
   [메시지] {{ message }}

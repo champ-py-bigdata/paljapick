@@ -47,6 +47,8 @@ from core.models import (
     SajuReading,
     UserMemory,
 )
+from core.partner import candidates as partner_candidates
+from core.partner import delete_partner, display_name, sessions_with
 from core.privacy import forget_login_records, policy_context
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
@@ -417,17 +419,23 @@ def _chat_subtitle(reading: SajuReading) -> str:
     return " · ".join(parts)
 
 
-def _partners(user) -> list[dict]:
-    """+ 메뉴 "함께 볼 사람 불러오기" 목록 (design v6). 궁합 상담(F8)은 아직이라 화면에서 고를 수는 없다."""
+def _partners(user, current_id: int | None) -> list[dict]:
+    """+ 메뉴 "함께 볼 사람 불러오기" 목록 (design v6, F8). 동의를 확인하고 등록한 사람만."""
     out = []
-    for r in SajuReading.objects.filter(user=user, target_type="OTHER").order_by("-created_at")[:10]:
+    for r in partner_candidates(user).order_by("-created_at")[:10]:
         dm = (r.raw_result or {}).get("day_master")
         detail = [r.get_relation_display() or "함께 볼 사람"]
         if dm:
             detail.append(f"{stem_label(dm)} 일간")
         detail.append(f"{r.birth_date_input.year}년 {r.birth_date_input.month}월")
         out.append(
-            {"name": r.name or "이름 없음", "initial": (r.name or "?")[:1], "detail": " · ".join(detail)}
+            {
+                "id": r.id,
+                "name": r.name or "이름 없음",
+                "initial": (r.name or "?")[:1],
+                "detail": " · ".join(detail),
+                "current": r.id == current_id,
+            }
         )
     return out
 
@@ -440,7 +448,7 @@ def chatbot(request, sid=None):
         return redirect("web:chat_sid", sid=latest.id) if latest else redirect("web:home")
     session = (
         ConversationSession.objects.filter(id=sid, user=request.user)
-        .select_related("category", "reading")
+        .select_related("category", "reading", "partner_reading")
         .first()
     )
     if session is None:
@@ -465,7 +473,12 @@ def chatbot(request, sid=None):
         "started": session.started_at,
         "is_open": session.status == "OPEN",
         "remaining_today": remaining_today(request.user),
-        "partners": _partners(request.user),
+        "partners": _partners(request.user, session.partner_reading_id),
+        "partner": (
+            {"id": session.partner_reading_id, "name": display_name(session.partner_reading)}
+            if session.partner_reading
+            else None
+        ),
         "first_question": first_question,
         "starter": CATEGORY_QUESTIONS.get(session.category.key, ""),
         "max_length": 2000,
@@ -476,7 +489,9 @@ def chatbot(request, sid=None):
 @login_required
 def my_sessions_page(request):
     last_message = (
-        ConversationMessage.objects.filter(session=OuterRef("pk"), is_deleted=False)
+        ConversationMessage.objects.filter(
+            session=OuterRef("pk"), is_deleted=False, role__in=("user", "assistant")
+        )
         .order_by("-created_at")
         .values("content")[:1]
     )
@@ -603,7 +618,7 @@ def reading_detail(request, rid: int):
     ctx = {
         "reading": reading,
         "people": people,
-        "session_count": reading.sessions.count() if reading.target_type == "OTHER" else 0,
+        "session_count": sessions_with(reading).count() if reading.target_type == "OTHER" else 0,
         "facts": raw,
         "elements": [
             {"name": name, "hanja": hanja, "css": css, "value": ratio.get(name, 0)}
@@ -624,17 +639,18 @@ def reading_detail(request, rid: int):
 @login_required
 @require_POST
 def reading_delete(request, rid: int):
-    """함께 볼 사람의 사주를 지운다 (개인정보처리방침). 그 사람으로 나눈 상담도 함께 지워진다 (CASCADE).
+    """함께 볼 사람의 사주를 지운다 (개인정보처리방침, F8 "제3자 삭제"). 그 사람을 불러온 상담과 그 상담에서 만든
+    기억도 함께 지운다 (`core.partner.delete_partner`).
 
-    내 사주는 지우지 않는다: 상담의 기준이라서, 지우려면 탈퇴한다. F8(M5)의 "제3자 삭제"를 앞당긴 최소 기능.
+    내 사주는 지우지 않는다: 상담의 기준이라서, 지우려면 탈퇴한다.
     """
     reading = get_object_or_404(SajuReading, id=rid, user=request.user, target_type="OTHER")
     if request.POST.get("confirm") != "1":
         messages.error(request, "지우려면 확인란에 체크해 주세요.")
         return redirect("web:reading_detail", rid=reading.id)
     who = f"{reading.name}님의" if reading.name else "함께 볼 사람의"
-    reading.delete()
-    messages.success(request, f"{who} 출생 정보와 그 사주로 나눈 상담을 지웠어요.")
+    delete_partner(reading)
+    messages.success(request, f"{who} 출생 정보와 그 사람을 함께 본 상담을 지웠어요.")
     return redirect("web:reading_mine")
 
 
