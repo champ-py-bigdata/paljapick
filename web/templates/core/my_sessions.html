@@ -29,7 +29,8 @@
             <td data-label="시작">{{ s.started_at|date:"Y-m-d H:i" }}</td>
             <td data-label="마지막 메시지" class="text-muted">{{ s.last_message|default:"-"|truncatechars:30 }}</td>
             <td class="table__actions">
-              <a href="{% url 'web:chat_sid' sid=s.id %}">보기</a>
+              <a href="{% url 'web:chat_sid' sid=s.id %}">대화</a>
+              · <a href="{% url 'web:session_summary' sid=s.id %}">요약{% if s.summary %}<span class="visually-hidden"> (만듦)</span>{% endif %}</a>
               · <a href="{% url 'session_export' sid=s.id fmt='txt' %}">TXT</a>
               · <a href="{% url 'session_export' sid=s.id fmt='csv' %}">CSV</a>
             </td>
@@ -41,7 +42,7 @@
 {% else %}
   <div class="card">
     <p>아직 상담 기록이 없어요.</p>
-    <a class="btn btn--primary" href="{% url 'web:categories' %}">상담 시작하기</a>
+    <a class="btn btn--primary" href="{% url 'web:home' %}">상담 시작하기</a>
   </div>
 {% endif %}
 {% endblock %}

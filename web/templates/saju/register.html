@@ -53,10 +53,13 @@
         <label for="id_name">이름 또는 닉네임</label>
         <input id="id_name" class="input" name="name" type="text" maxlength="20" required
                value="{{ form.name|default:'' }}"
-               placeholder="{% if target_type == 'OTHER' %}예: 엄마, 민지{% else %}상담에서 부를 이름{% endif %}">
+               placeholder="{% if target_type == 'OTHER' %}예: 엄마, 민지{% else %}상담에서 부를 이름{% endif %}"
+               aria-describedby="id_name_help">
+        <p class="field__help" id="id_name_help">실명이 아니어도 괜찮아요. 이름은 화면에만 쓰고 AI에는 보내지 않아요.</p>
       </div>
       <fieldset class="field field--group">
         <legend>성별</legend>
+        <p class="field__help field__help--top">대운이 흐르는 방향(순행·역행)을 정할 때 써요.</p>
         <div class="segmented segmented--input">
           {% for value, label in genders %}
             <label class="segmented__item">

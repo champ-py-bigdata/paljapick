@@ -1,6 +1,6 @@
 /*
- * 새 공통 레이아웃 스타일 (layouts/app.html 전용)
- * 값은 tokens.css의 변수만 쓴다. 기존 화면(base.html + style.css)과 섞이지 않도록 이 파일은 새 레이아웃에서만 불러온다.
+ * 공통 레이아웃 스타일 (layouts/app.html)
+ * 값은 tokens.css의 변수만 쓴다. 모든 화면이 layouts/app.html 한 레이아웃을 쓴다.
  */
 
 /* ── 기본 ─────────────────────────────────────────────── */
@@ -870,6 +870,7 @@ a.card:hover { border-color: var(--color-primary); }
 }
 
 .field--group { margin: 0 0 var(--space-4); padding: 0; border: 0; min-width: 0; }
+.field__help--top { margin: 0 0 var(--space-2); }  /* 묶음 제목 바로 아래 도움말 */
 .field--group > legend { margin-bottom: var(--space-1); padding: 0; font-size: var(--text-sm); font-weight: var(--weight-bold); }
 
 select.input {
@@ -918,6 +919,7 @@ fieldset.panel > legend + * { clear: both; }
 
 .section-head__title { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
 .section-head__desc { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.section-head > .btn { flex-shrink: 0; white-space: nowrap; }  /* 좁은 화면에서도 버튼 글자는 한 줄 */
 
 /* ── 고르는 입력: 세그먼트·칩·스위치·체크 ─────────────── */
 .segmented {
@@ -1179,8 +1181,6 @@ fieldset.panel > legend + * { clear: both; }
   font-weight: var(--weight-bold);
 }
 
-.saju__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 var(--space-5); }
-
 .pillars--empty .pillar { background: var(--color-surface-muted); padding: var(--space-4) 0; }
 .pillars--empty .pillar__char { color: var(--color-border-strong); font-size: 2.25rem; }
 
@@ -1274,19 +1274,16 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .strength__item .meter__fill { background: var(--color-primary); }
 
 /* 대운·세운 */
-.luck__title { margin: 0 0 var(--space-3); font-size: var(--text-base); }
-.luck__title small { color: var(--color-text-muted); font-weight: normal; font-size: var(--text-sm); }
 .luck {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(4.75rem, 1fr);
   gap: var(--space-2);
-  margin: 0 0 var(--space-6);
+  margin: 0;
   padding: 0 0 var(--space-2);
   overflow-x: auto;
   list-style: none;
 }
-.luck--short { grid-auto-columns: minmax(4.75rem, 6rem); margin-bottom: 0; }
 .luck__item {
   display: grid;
   justify-items: center;
@@ -1301,6 +1298,88 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .luck__when { color: var(--color-text-secondary); font-size: var(--text-xs); line-height: 1.3; }
 .luck__god { color: var(--color-text-muted); font-size: var(--text-xs); }
 .luck__char { color: var(--pillar-color); font-family: var(--font-display); font-size: 1.5rem; font-weight: var(--weight-bold); line-height: 1.1; }
+.luck__now-tag { color: var(--color-primary-text); font-size: var(--text-xs); line-height: 1.3; }
+.luck__years { color: var(--color-text-secondary); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.luck--seun { grid-auto-columns: minmax(6.5rem, 1fr); }
+.luck__now {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+.luck__now strong { margin-right: var(--space-2); color: var(--color-text); font-family: var(--font-display); }
+.luck + .field__help { margin-top: var(--space-3); }
+
+/* 오행: 상생·상극 오각형 + 세는 방법 토글 (F2 ②) */
+.elements { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: var(--space-6); align-items: center; }
+.pentagon { margin: 0; }
+.pentagon svg { display: block; width: 100%; height: auto; }
+.pentagon__generate { stroke: var(--color-text-muted); stroke-width: 1.5; }
+.pentagon__control { stroke: var(--color-border-strong); stroke-width: 1; stroke-dasharray: 3 4; }
+.pentagon__node circle { fill: var(--pillar-soft); stroke: var(--pillar-color); stroke-width: 1.5; }
+.pentagon__node text { fill: var(--pillar-color); font-family: var(--font-display); font-size: 15px; font-weight: var(--weight-bold); text-anchor: middle; }
+.pentagon__legend { display: flex; justify-content: center; align-items: center; gap: var(--space-2); color: var(--color-text-muted); font-size: var(--text-xs); }
+.pentagon__key { display: inline-block; width: 18px; border-top: 1.5px solid var(--color-text-muted); }
+.pentagon__key--control { margin-left: var(--space-2); border-top: 1px dashed var(--color-border-strong); }
+
+.elements__toggle { margin: 0 0 var(--space-4); padding: 0; border: 0; min-width: 0; }
+.elements__view { display: none; }
+.elements__data:has(input[value="count"]:checked) .elements__view--count,
+.elements__data:has(input[value="hidden"]:checked) .elements__view--hidden,
+.elements__data:has(input[value="applied"]:checked) .elements__view--applied { display: grid; }
+/* :has를 모르는 브라우저에서는 첫 목록(8글자 개수)만 보인다 */
+@supports not selector(:has(*)) {
+  .elements__view--count { display: grid; }
+  .elements__toggle { display: none; }
+}
+.meter--keyword { grid-template-columns: 5.5em 1fr 3.5em 7.5em; }
+.meter__note { color: var(--color-text-muted); font-size: var(--text-xs); }
+
+/* 신강·신약 눈금 */
+.scale { margin: 0 0 var(--space-3); }
+.strength .scale + .field__help { margin: 0 0 var(--space-5); }
+.scale__track { position: relative; height: 10px; border-radius: var(--radius-full); background: var(--element-water-soft); }
+.scale__track::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(100% - var(--strong-at, 55%));
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--color-primary-soft);
+}
+.scale__zone--mid { position: absolute; top: 0; bottom: 0; background: var(--element-earth-soft); }
+.scale__mark {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  box-shadow: var(--shadow-sm);
+  transform: translate(-50%, -50%);
+}
+.scale__labels { position: relative; display: flex; justify-content: space-between; margin-top: var(--space-1); color: var(--color-text-muted); font-size: var(--text-xs); }
+.scale__labels span:nth-child(2) { position: absolute; top: 0; text-align: center; }
+
+.section-head__link { flex-shrink: 0; font-size: var(--text-sm); }
+
+/* 맨 아래 상담 시작 */
+.saju__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: var(--space-6) 0;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--color-border);
+}
+.saju__next-title { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
+.saju__next-desc { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
 
 @media (max-width: 560px) {
   .select-row { grid-template-columns: 1.3fr 1fr 1fr; }
@@ -1309,6 +1388,10 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
   .chart__row { grid-template-columns: 2.75rem repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
   .chart__char { font-size: 1.75rem; }
   .strength__item { grid-template-columns: 5.5rem 1fr 4.5rem; }
+  .elements { grid-template-columns: 1fr; }
+  .pentagon { max-width: 15rem; margin: 0 auto; }
+  .meter--keyword { grid-template-columns: 5em 1fr 3.5em; }
+  .meter--keyword .meter__note { grid-column: 2 / -1; margin-top: calc(-1 * var(--space-2)); }
 }
 
 /* 움직임을 줄이도록 설정한 사용자에게는 애니메이션·전환을 모두 끈다 */
@@ -1428,3 +1511,49 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .privacy p { color: var(--color-text-secondary); }
 .privacy .table th[scope="row"] { color: var(--color-text); }
 @media (max-width: 640px) { .privacy .table th[scope="row"] { white-space: normal; min-width: 6.5em; } }
+
+/* ── 마크다운 글 (답변·지식 문서·상담 요약). 서버가 core/markdown.py로 렌더링한 HTML ── */
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose p { margin: 0 0 var(--space-4); }
+.prose ul,
+.prose ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); }
+.prose li + li { margin-top: var(--space-1); }
+.prose h1,
+.prose h2,
+.prose h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-md); }
+.prose blockquote { margin: 0 0 var(--space-4); padding-left: var(--space-3); border-left: 3px solid var(--color-border); color: var(--color-text-secondary); }
+.prose code { font-family: var(--font-mono); font-size: 0.9em; }
+
+/* ── 상담 요약 (F6): 상담 기록 → 상담마다 ─────────────── */
+.back-link { margin: 0 0 var(--space-4); font-size: var(--text-sm); }
+.back-link a { color: var(--color-text-secondary); text-decoration: none; }
+.back-link a:hover { color: var(--color-primary-text); }
+
+.summary-head { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-5); }
+.summary-head .seal {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-seal);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.summary-head__title { margin: 0; font-size: var(--text-2xl); }
+.summary-head__meta { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+.summary__text { line-height: var(--leading-normal); }
+.summary__empty { margin: 0 0 var(--space-4); color: var(--color-text-secondary); }
+.summary__fine { margin: var(--space-4) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.summary__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.summary__actions form { margin: 0; }
+.summary__links { margin: 0; }
+.summary[aria-busy="true"] { opacity: 0.6; }

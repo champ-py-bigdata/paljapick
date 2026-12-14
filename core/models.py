@@ -212,6 +212,10 @@ class ConversationSession(models.Model):
     memory_status = models.CharField(max_length=10, blank=True, default="", choices=MEMORY_STATUS)
     memory_updated_at = models.DateTimeField(null=True, blank=True)  # 상태를 마지막으로 바꾼 시각
     memory_cursor = models.IntegerField(default=0)
+    # F6 상담 요약: 상담 기록 화면에서 만들고 다시 본다 (features.md F3 "요약은 상담 기록 화면에서").
+    # 세션과 함께 지워진다. 구조화 리포트(F6 고도화)는 M5.
+    summary = models.TextField(blank=True, default="")
+    summary_updated_at = models.DateTimeField(null=True, blank=True)
 
     objects = ConversationSessionManager()
 

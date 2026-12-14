@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0011_eval_candidate'),
+        ('core', '0012_session_summary'),
     ]
 
     operations = [

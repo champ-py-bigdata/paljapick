@@ -3,7 +3,7 @@
 
 {% block title %}{{ reading.display_name }} 명식 — 팔자픽{% endblock %}
 
-{# F2 명식표 (v6): 목차 없이 한 줄로 스크롤. 사주팔자 → 오행 → 십성 → 신강약·대운·세운 #}
+{# F2 명식표 (design v4 "내 사주" + v6 순서): 목차 없이 한 줄로 스크롤. 사주팔자 → 오행 → 십성 → 대운 → 세운 → 신강·신약 → 상담 시작 #}
 {% block content %}
 <div class="saju">
   <nav class="people" aria-label="사주 고르기">
@@ -114,106 +114,180 @@
     {% endif %}
   </section>
 
-  <div class="saju__grid">
-    <section class="panel" aria-labelledby="sec-elements">
-      <div class="section-head">
-        <div>
-          <h2 id="sec-elements" class="section-head__title">오행</h2>
-          <p class="section-head__desc">여덟 글자에 담긴 목·화·토·금·수의 비율</p>
-        </div>
-      </div>
-      {% if element_notes %}
-        <p class="field__help">적용한 해석 보정: {{ element_notes|join:", " }}</p>
-      {% endif %}
-      <ul class="meter-list">
-        {% for el in elements %}
-          <li class="meter {{ el.css }}">
-            <span class="meter__label"><span class="meter__hanja" aria-hidden="true">{{ el.hanja }}</span>{{ el.name }}</span>
-            <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {{ el.value }}%"></span></span>
-            <span class="meter__value">{{ el.value }}%</span>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    <section class="panel" aria-labelledby="sec-tengods">
-      <div class="section-head">
-        <div>
-          <h2 id="sec-tengods" class="section-head__title">십성</h2>
-          <p class="section-head__desc">일간을 기준으로 본 관계의 분포</p>
-        </div>
-      </div>
-      <ul class="meter-list">
-        {% for g in ten_gods %}
-          <li class="meter meter--plain">
-            <span class="meter__label">{{ g.name }}</span>
-            <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.value ten_gods_max 100 %}%"></span></span>
-            <span class="meter__value">{{ g.value }}%</span>
-          </li>
-        {% empty %}
-          <li class="field__help">아직 계산된 값이 없어요.</li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <section class="panel" aria-labelledby="sec-luck">
+  {% if facts %}
+  <section class="panel" aria-labelledby="sec-elements">
     <div class="section-head">
       <div>
-        <h2 id="sec-luck" class="section-head__title">신강·신약 · 대운 · 세운</h2>
-        <p class="section-head__desc">나의 힘의 세기와 10년 흐름, 올해의 기운</p>
+        <h2 id="sec-elements" class="section-head__title">오행</h2>
+        <p class="section-head__desc">여덟 글자의 다섯 기운</p>
       </div>
     </div>
-    {% if facts %}
-      <div class="strength">
-        <p class="strength__verdict">
-          <span class="strength__badge strength__badge--{{ strength }}">{{ strength }}</span>
-          <span class="strength__score">{{ strength_detail.total|floatformat:"-1" }}점</span>
-          <span class="field__help">55점 이상 신강 · 45점 이하 신약 · 그 사이 중화{% if not reading.birth_time_input %} (시주를 몰라 75점 만점을 100점으로 환산){% endif %}</span>
+    <div class="elements">
+      <figure class="pentagon">
+        <svg viewBox="0 0 240 236" role="img" aria-labelledby="pentagon-title">
+          <title id="pentagon-title">오행 상생·상극 관계도. 실선은 상생(목→화→토→금→수→목), 점선은 상극. 원이 클수록 비율이 높아요.</title>
+          {% for a, b in pentagon.control %}<line class="pentagon__control" x1="{{ a.x }}" y1="{{ a.y }}" x2="{{ b.x }}" y2="{{ b.y }}"/>{% endfor %}
+          {% for a, b in pentagon.generate %}<line class="pentagon__generate" x1="{{ a.x }}" y1="{{ a.y }}" x2="{{ b.x }}" y2="{{ b.y }}"/>{% endfor %}
+          {% for n in pentagon.nodes %}
+            <g class="pentagon__node {{ n.css }}">
+              <circle cx="{{ n.x }}" cy="{{ n.y }}" r="{{ n.size }}"/>
+              <text x="{{ n.x }}" y="{{ n.y }}" dy="0.35em">{{ n.hanja }}</text>
+            </g>
+          {% endfor %}
+        </svg>
+        <figcaption class="pentagon__legend">
+          <span class="pentagon__key pentagon__key--generate" aria-hidden="true"></span>상생
+          <span class="pentagon__key pentagon__key--control" aria-hidden="true"></span>상극
+        </figcaption>
+      </figure>
+
+      <div class="elements__data">
+        {# F2 ②: 8글자 개수 ↔ 지장간 가중 (스크립트 없이 라디오 + CSS로 바꾼다) #}
+        <fieldset class="elements__toggle">
+          <legend class="visually-hidden">오행 세는 방법</legend>
+          <div class="segmented">
+            {% for v in element_views %}
+              <label class="segmented__item">
+                <input class="visually-hidden" type="radio" name="element-view" value="{{ v.key }}"{% if forloop.first %} checked{% endif %}>
+                <span>{{ v.label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        {% for v in element_views %}
+          <ul class="meter-list elements__view elements__view--{{ v.key }}" aria-label="{{ v.label }}">
+            {% for el in v.rows %}
+              <li class="meter meter--keyword {{ el.css }}">
+                <span class="meter__label"><span class="meter__hanja" aria-hidden="true">{{ el.hanja }}</span>{{ el.name }}</span>
+                <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {{ el.value }}%"></span></span>
+                <span class="meter__value">{% if v.key == "count" %}{{ el.count }}개{% else %}{{ el.value }}%{% endif %}</span>
+                <span class="meter__note">{{ el.keyword }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+        <p class="field__help">
+          지장간 포함은 지지 속에 숨은 천간을 날수 비율로 나눠 세요.
+          {% if element_notes %}보정 적용: {{ element_notes|join:", " }} — 상담에는 이 값을 써요.{% endif %}
         </p>
-        <ul class="strength__list">
-          {% for g in strength_groups %}
-            <li class="strength__item">
-              <span class="strength__label">{{ g.label }} <small>({{ g.where }})</small></span>
-              <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.points g.max 100 %}%"></span></span>
-              <span class="strength__points">{{ g.points }} / {{ g.max }} {% if g.ok %}✔{% else %}✘{% endif %}</span>
-              {% if g.note %}<span class="strength__note">{{ g.note }}</span>{% endif %}
-            </li>
-          {% endfor %}
-        </ul>
       </div>
+    </div>
+  </section>
 
-      <h3 class="luck__title">대운 <small>{% if daeun %}{% if daeun_forward %}순행{% else %}역행{% endif %} · 10년마다 바뀌어요{% endif %}</small></h3>
-      {% if daeun %}
-        <ol class="luck" aria-label="대운">
-          {% for d in daeun %}
-            <li class="luck__item{% if d.current %} luck__item--now{% endif %}"{% if d.current %} aria-current="true"{% endif %}>
-              <span class="luck__when">{{ d.year }}년~<br><small>만 {{ d.age }}세~</small></span>
-              <span class="luck__god">{{ d.stem.god }}</span>
-              <span class="luck__char {{ d.stem.css }}">{{ d.stem.char }}</span>
-              <span class="luck__char {{ d.branch.css }}">{{ d.branch.char }}</span>
-              <span class="luck__god">{{ d.branch.god }}</span>
-            </li>
-          {% endfor %}
-        </ol>
-      {% else %}
-        <p class="field__help">성별을 입력하면 대운을 볼 수 있어요.</p>
-      {% endif %}
+  <section class="panel" aria-labelledby="sec-tengods">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-tengods" class="section-head__title">십성</h2>
+        <p class="section-head__desc">일간을 기준으로 본 관계의 분포</p>
+      </div>
+    </div>
+    <ul class="meter-list">
+      {% for g in ten_gods %}
+        <li class="meter meter--plain">
+          <span class="meter__label">{{ g.name }}</span>
+          <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.value ten_gods_max 100 %}%"></span></span>
+          <span class="meter__value">{{ g.value }}%</span>
+        </li>
+      {% empty %}
+        <li class="field__help">아직 계산된 값이 없어요.</li>
+      {% endfor %}
+    </ul>
+  </section>
 
-      <h3 class="luck__title">세운 <small>올해와 내년</small></h3>
-      <ol class="luck luck--short" aria-label="세운">
-        {% for s in seun %}
-          <li class="luck__item">
-            <span class="luck__when">{{ s.year }}년</span>
-            <span class="luck__god">{{ s.stem.god }}</span>
-            <span class="luck__char {{ s.stem.css }}">{{ s.stem.char }}</span>
-            <span class="luck__char {{ s.branch.css }}">{{ s.branch.char }}</span>
-            <span class="luck__god">{{ s.branch.god }}</span>
+  <section class="panel" aria-labelledby="sec-daeun">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-daeun" class="section-head__title">대운</h2>
+        <p class="section-head__desc">10년마다 바뀌는 큰 흐름 · 만 나이{% if daeun %} · {% if daeun_forward %}순행{% else %}역행{% endif %}{% endif %}</p>
+      </div>
+    </div>
+    {% if daeun %}
+      <ol class="luck" aria-label="대운">
+        {% for d in daeun %}
+          <li class="luck__item{% if d.current %} luck__item--now{% endif %}"{% if d.current %} aria-current="true"{% endif %}>
+            {% if d.current %}<strong class="luck__now-tag">지금</strong>{% endif %}<span class="luck__when">만 {{ d.age }}세~</span>
+            <span class="luck__god">{{ d.stem.god }}</span>
+            <span class="luck__char {{ d.stem.css }}">{{ d.stem.char }}</span>
+            <span class="luck__char {{ d.branch.css }}">{{ d.branch.char }}</span>
+            <span class="luck__god">{{ d.branch.god }}</span>
+            <span class="luck__years">{{ d.year }}~{{ d.end_year|default:"" }}</span>
           </li>
         {% endfor %}
       </ol>
+      {% if daeun_now %}
+        <p class="luck__now">
+          <strong>지금 대운 {{ daeun_now.stem.char }}{{ daeun_now.branch.char }}</strong>
+          천간 {{ daeun_now.stem.god }} — {{ daeun_now.keyword }}.
+          {% if daeun_next %}다음 대운({{ daeun_next.stem.char }}{{ daeun_next.branch.char }}, {{ daeun_next.year }}년~)은 {{ daeun_next.stem.god }} — {{ daeun_next.keyword }}.{% endif %}
+        </p>
+      {% endif %}
+    {% else %}
+      <p class="field__help">성별을 입력하면 대운을 볼 수 있어요. 대운이 흐르는 방향(순행·역행)을 성별로 정하기 때문이에요.</p>
     {% endif %}
   </section>
+
+  <section class="panel" aria-labelledby="sec-seun">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-seun" class="section-head__title">세운</h2>
+        <p class="section-head__desc">올해와 앞으로 {{ seun|length|add:"-1" }}년</p>
+      </div>
+    </div>
+    <ol class="luck luck--seun" aria-label="세운">
+      {% for s in seun %}
+        <li class="luck__item{% if s.now %} luck__item--now{% endif %}"{% if s.now %} aria-current="true"{% endif %}>
+          {% if s.now %}<strong class="luck__now-tag">올해</strong>{% endif %}<span class="luck__when">{{ s.year }}</span>
+          <span class="luck__god">{{ s.stem.god }}</span>
+          <span class="luck__char {{ s.stem.css }}">{{ s.stem.char }}</span>
+          <span class="luck__char {{ s.branch.css }}">{{ s.branch.char }}</span>
+          <span class="luck__god">{{ s.branch.god }}</span>
+          <span class="luck__years">{{ s.keyword }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="field__help">맨 아래 낱말은 그해 천간 십성의 핵심어예요. 자세한 풀이는 상담에서 물어보세요.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="sec-strength">
+    <div class="section-head">
+      <div>
+        <h2 id="sec-strength" class="section-head__title">신강·신약</h2>
+        <p class="section-head__desc">내 일간이 받는 힘</p>
+      </div>
+      <a class="section-head__link" href="{% url 'web:calc_rules' %}">팔자픽 기준</a>
+    </div>
+    <div class="strength">
+      <p class="strength__verdict">
+        <span class="strength__badge strength__badge--{{ strength }}">{{ strength }}</span>
+        <span class="strength__score">{{ strength_detail.total|floatformat:"-1" }}점</span>
+      </p>
+      <div class="scale" aria-hidden="true">
+        <div class="scale__track" style="--strong-at: {{ strength_scale.strong_at }}%">
+          <span class="scale__zone scale__zone--mid" style="left: {{ strength_scale.weak_at }}%; width: {{ strength_scale.mid_width }}%"></span>
+          <span class="scale__mark" style="left: {{ strength_scale.pos }}%"></span>
+        </div>
+        <div class="scale__labels">
+          <span>신약</span>
+          <span style="left: {{ strength_scale.weak_at }}%; width: {{ strength_scale.mid_width }}%">중화</span>
+          <span>신강</span>
+        </div>
+      </div>
+      <p class="field__help">{{ strength_scale.weak_at }}점 이하 신약 · {{ strength_scale.strong_at }}점 이상 신강 · 그 사이 중화.{% if not reading.birth_time_input %} 시주를 몰라 75점 만점을 100점으로 환산했어요.{% endif %} 점수는 팔자픽 기준이라 다른 만세력과 다를 수 있어요.</p>
+      <ul class="strength__list">
+        {% for g in strength_groups %}
+          <li class="strength__item">
+            <span class="strength__label">{{ g.label }} <small>({{ g.where }})</small></span>
+            <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.points g.max 100 %}%"></span></span>
+            <span class="strength__points">{{ g.points }} / {{ g.max }} <span aria-hidden="true">{% if g.ok %}✔{% else %}✘{% endif %}</span><span class="visually-hidden">{% if g.ok %}얻음{% else %}못 얻음{% endif %}</span></span>
+            {% if g.note %}<span class="strength__note">{{ g.note }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  {% endif %}
+
   <section class="panel" id="settings" aria-labelledby="sec-settings">
     <div class="section-head">
       <div>
@@ -242,6 +316,15 @@
         <div><button class="btn btn--danger" type="submit">지우기</button></div>
       </form>
     </section>
+  {% endif %}
+  {% if facts %}
+  <section class="saju__next" aria-labelledby="sec-next">
+    <div>
+      <h2 id="sec-next" class="saju__next-title">이 사주로 고민을 이야기해 볼까요?</h2>
+      <p class="saju__next-desc">대운과 올해 흐름까지 근거로 답해 드려요.</p>
+    </div>
+    <a class="btn btn--primary" href="{% url 'web:home' %}">상담 시작하기</a>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

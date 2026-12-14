@@ -1,8 +1,8 @@
 {% if user.is_authenticated %}
   <ul class="nav__list">
-    <li><a class="nav__link" href="{% url 'web:categories' %}"{% if current == 'categories' %} aria-current="page"{% endif %}>상담하기</a></li>
+    <li><a class="nav__link" href="{% url 'web:home' %}"{% if current == 'home' or current == 'chat_sid' %} aria-current="page"{% endif %}>상담하기</a></li>
     <li><a class="nav__link" href="{% url 'web:reading_mine' %}"{% if current == 'reading_detail' or current == 'reading_new' %} aria-current="page"{% endif %}>내 사주</a></li>
-    <li><a class="nav__link" href="{% url 'web:my_sessions' %}"{% if current == 'my_sessions' %} aria-current="page"{% endif %}>상담 기록</a></li>
+    <li><a class="nav__link" href="{% url 'web:my_sessions' %}"{% if current == 'my_sessions' or current == 'session_summary' %} aria-current="page"{% endif %}>상담 기록</a></li>
   </ul>
   <div class="nav__account">
     <a class="nav__link" href="{% url 'web:profile' %}"{% if current == 'profile' %} aria-current="page"{% endif %}>

@@ -9,7 +9,7 @@
 
 import logging
 import uuid
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from allauth.account.models import EmailAddress
 from axes.helpers import get_client_ip_address
@@ -19,6 +19,7 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMessage
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import OuterRef, Subquery
@@ -35,9 +36,10 @@ from agents import memory_writer
 from agents.cards import stem_label
 from agents.nodes.saju_analyst import current_luck
 from agents.oneliner import get_oneliner
-from core.accounts import LOGIN_BACKEND, email_in_use, email_status
+from core.accounts import LOGIN_BACKEND, email_in_use, email_status, verified_email
 from core.categories import CATEGORY_GLYPHS, CATEGORY_QUESTIONS, home_topics, normalize_category_key
 from core.limits import remaining_today
+from core.markdown import render as render_markdown
 from core.models import (
     GENDER_CHOICES,
     RELATION_CHOICES,
@@ -48,12 +50,15 @@ from core.models import (
     UserMemory,
 )
 from core.partner import candidates as partner_candidates
-from core.partner import delete_partner, display_name, sessions_with
+from core.partner import delete_partner, dialog, display_name, sessions_with
 from core.privacy import forget_login_records, policy_context
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
 from saju_engine import SajuConfig, seun
+from saju_engine.engine import STRONG_AT as E_STRONG_AT
+from saju_engine.engine import WEAK_AT as E_WEAK_AT
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
+from saju_engine.tables import ELEMENTS as T_ELEMENTS
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -118,6 +123,12 @@ MAX_QUESTION_LENGTH = 2000  # 메시지 API와 같은 상한
 
 def home_page(request):
     pending = request.session.get(PENDING_CONSULT_KEY) or {}
+    # 로그인 뒤에는 "내 사주(乙木 · 己未 대운)를 근거로 답해 드려요" (design v6 홈)
+    basis = ""
+    if request.user.is_authenticated:
+        reading = self_reading(request.user)
+        if reading:
+            basis = " · ".join(p.removesuffix(" 일간") for p in _basis_parts(reading))
     return render(
         request,
         "core/home.html",
@@ -126,6 +137,7 @@ def home_page(request):
             "pending_category": pending.get("category", ""),
             "pending_question": pending.get("question", ""),
             "max_question_length": MAX_QUESTION_LENGTH,
+            "basis": basis,
         },
     )
 
@@ -377,46 +389,28 @@ def delete_account(request):
     return render(request, "accounts/delete_account.html", {"is_trial": trial, "has_password": has_password})
 
 
-# ── 카테고리 → 상담 세션 ─────────────────────────────────────────────
-@login_required
+# ── 옛 카테고리 화면 ─────────────────────────────────────────────────
 def categories_page(request):
-    return render(request, "core/categories.html")
+    """옛 카테고리 화면 주소. 주제는 홈에서 고른다 (design v6 "상담하기" = 홈)."""
+    return redirect("web:home")
 
 
-@login_required
-@require_GET
-def choose_category(request, cat: str):
-    """카테고리를 고르면 최신 사주로 상담 세션을 만들고 채팅 화면으로 보낸다."""
-    key = normalize_category_key(cat)
-    category = Category.objects.filter(key=key, is_active=True).first() if key else None
-    if not category:
-        messages.error(request, "유효하지 않은 카테고리입니다.")
-        return redirect("web:categories")
-
-    reading = self_reading(request.user)  # 다른 사람 사주로 상담이 열리지 않게 본인 사주만
-    if not reading:
-        messages.info(request, "상담 전에 사주 정보를 먼저 등록해 주세요.")
-        return redirect("web:reading_new")
-
-    sess = ConversationSession.objects.create(
-        id=str(uuid.uuid4()), user=request.user, category=category, reading=reading
-    )
-    memory_writer.on_new_session(request.user.id, sess.id)  # 이전 상담을 기억으로 (F5)
-    request.session["consult_session_id"] = sess.id
-    request.session["consult_category"] = category.key
-    return redirect("web:chat_sid", sid=sess.id)
+def _basis_parts(reading: SajuReading) -> list[str]:
+    """상담 근거 한 줄에 쓰는 ["庚金 일간", "甲子 대운"]. 계산 결과가 없으면 빈 목록."""
+    raw = ensure_analysis(reading)
+    if not (raw and raw.get("day_master")):
+        return []
+    parts = [f"{stem_label(raw['day_master'])} 일간"]
+    daeun = current_luck(raw, timezone.localdate(), with_month=False).daeun
+    if daeun:
+        parts.append(f"{daeun} 대운")
+    return parts
 
 
 def _chat_subtitle(reading: SajuReading) -> str:
     """상담 화면 제목 아래 한 줄: "내 사주 · 庚金 일간 · 甲子 대운" (design v6)."""
-    parts = ["내 사주" if reading.target_type == "SELF" else (reading.name or "함께 볼 사람")]
-    raw = ensure_analysis(reading)
-    if raw and raw.get("day_master"):
-        parts.append(f"{stem_label(raw['day_master'])} 일간")
-        daeun = current_luck(raw, timezone.localdate(), with_month=False).daeun
-        if daeun:
-            parts.append(f"{daeun} 대운")
-    return " · ".join(parts)
+    who = "내 사주" if reading.target_type == "SELF" else (reading.name or "함께 볼 사람")
+    return " · ".join([who, *_basis_parts(reading)])
 
 
 def _partners(user, current_id: int | None) -> list[dict]:
@@ -502,6 +496,81 @@ def my_sessions_page(request):
         .order_by("-started_at")[:50]
     )
     return render(request, "core/my_sessions.html", {"sessions": sessions})
+
+
+SUMMARY_EMAIL_INTERVAL = timedelta(minutes=10)  # 같은 요약 메일을 연달아 보내지 않게
+
+
+def _own_session_or_404(request, sid) -> ConversationSession:
+    return get_object_or_404(
+        ConversationSession.objects.select_related("category", "reading"), id=sid, user=request.user
+    )
+
+
+@login_required
+@require_GET
+def session_summary(request, sid):
+    """상담 요약 (F6, features.md F3 "요약은 상담 기록 화면에서 본다").
+
+    요약은 화면의 버튼이 /api/consult(summarize)로 만들어 세션에 저장하고, 여기서는 저장된 것을 보여 준다.
+    """
+    session = _own_session_or_404(request, sid)
+    talk = dialog(session.messages.filter(is_deleted=False))  # 함께 보기 알림·카드는 세지 않는다 (F8)
+    message_count = talk.count()
+    ctx = {
+        "session": session,
+        "title": f"{session.category.label} 상담",
+        "glyph": CATEGORY_GLYPHS.get(session.category.key, "八"),
+        "message_count": message_count,
+        "summary_html": render_markdown(session.summary, citations=False),
+        "stale": bool(
+            session.summary
+            and session.summary_updated_at
+            and talk.filter(created_at__gt=session.summary_updated_at).exists()
+        ),
+        "email": verified_email(request.user),
+        "is_trial": is_trial(request.user),
+    }
+    return render(request, "core/session_summary.html", ctx)
+
+
+@login_required
+@require_POST
+def session_summary_email(request, sid):
+    """저장된 요약을 인증된 이메일로 보낸다 (platform.md 3장 "이메일 인증").
+
+    화면이 보낸 글이 아니라 서버에 저장된 요약만 보낸다.
+    """
+    session = _own_session_or_404(request, sid)
+    back = redirect("web:session_summary", sid=sid)
+    if not session.summary:
+        messages.error(request, "먼저 요약을 만들어 주세요.")
+        return back
+    to_email = verified_email(request.user)
+    if not to_email:
+        messages.error(
+            request, "확인된 이메일이 있어야 요약을 받을 수 있어요. 내 정보에서 이메일을 확인해 주세요."
+        )
+        return back
+    now = timezone.now()
+    if session.email_sent_at and now - session.email_sent_at < SUMMARY_EMAIL_INTERVAL:
+        messages.info(request, "방금 요약을 보냈어요. 메일함을 확인해 주세요.")
+        return back
+    body = (
+        f"{session.category.label} 상담 ({timezone.localtime(session.started_at):%Y-%m-%d %H:%M})\n\n"
+        f"{session.summary}\n\n"
+        "사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.\n— 팔자픽"
+    )
+    try:
+        EmailMessage("[팔자픽] 상담 요약", body, to=[to_email]).send()
+    except Exception:
+        logger.exception("summary email failed")
+        messages.error(request, "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")
+        return back
+    session.email_sent_at = now
+    session.save(update_fields=["email_sent_at"])
+    messages.success(request, f"{to_email}(으)로 요약을 보냈어요.")
+    return back
 
 
 # ── 사주 입력·조회 ───────────────────────────────────────────────────
@@ -631,6 +700,7 @@ def reading_detail(request, rid: int):
     }
     if raw:
         ctx.update(_chart_context(raw))
+        ctx.update(_element_views(raw, ratio))
         # F2 한 줄 풀이: 저장된 것이 없으면 화면을 먼저 보여 주고 스크립트가 따로 만들어 온다 (LLM 기다림 없이)
         ctx["oneliner"] = get_oneliner(reading, generate=False)
     return render(request, "saju/reading_detail.html", ctx)
@@ -725,6 +795,92 @@ def calc_rules(request):
     )
 
 
+# 화면에 붙이는 짧은 핵심어 (design v4 "내 사주"). 해석 문장이 아니라 명리에서 흔히 쓰는 고정 낱말이라
+# LLM 없이 같은 값을 보여 준다. 풀어 쓴 해석은 한 줄 풀이·상담에서 한다.
+ELEMENT_KEYWORDS = {
+    "목": "성장 · 시작",
+    "화": "표현 · 열정",
+    "토": "안정 · 중재",
+    "금": "결단 · 원칙",
+    "수": "지혜 · 유연함",
+}
+TEN_GOD_KEYWORDS = {
+    "비견": "자립 · 주관",
+    "겁재": "경쟁 · 승부",
+    "식신": "표현 · 여유",
+    "상관": "재능 · 변화",
+    "편재": "기회 · 활동",
+    "정재": "안정 · 관리",
+    "편관": "도전 · 압박",
+    "정관": "책임 · 자리",
+    "편인": "직관 · 탐구",
+    "정인": "배움 · 도움",
+}
+SEUN_YEARS = 5  # 세운: 올해부터 5년 (design v4)
+
+
+def _element_views(raw: dict, applied: dict) -> dict:
+    """F2 오행 토글: 8글자 개수 ↔ 지장간 가중 (features.md F2 ②). 해석 보정을 켰으면 "보정 적용"도.
+
+    applied는 저장된 비율(계산 설정을 따른 값, 상담에 쓰는 값)이다.
+    """
+    from saju_engine.engine import Pillar, element_ratio
+
+    pillars = {
+        k: Pillar(raw[k]["stem"], raw[k]["branch"]) if raw.get(k) else None
+        for k in ("year", "month", "day", "hour")
+    }
+    counts = dict.fromkeys(T_ELEMENTS, 0)
+    for p in pillars.values():
+        if p:
+            counts[STEM_ELEMENT[p.stem]] += 1
+            counts[BRANCH_ELEMENT[p.branch]] += 1
+    simple, _ = element_ratio(pillars, "simple")
+    hidden, _ = element_ratio(pillars, "hidden_weighted")
+
+    def rows(ratio):
+        return [
+            {
+                "name": name,
+                "hanja": hanja,
+                "css": css,
+                "value": ratio.get(name, 0),
+                "count": counts[name],
+                "keyword": ELEMENT_KEYWORDS[name],
+            }
+            for name, hanja, css in ELEMENTS
+        ]
+
+    views = [
+        {"key": "count", "label": "8글자 개수", "rows": rows(simple), "total": sum(counts.values())},
+        {"key": "hidden", "label": "지장간 포함", "rows": rows(hidden)},
+    ]
+    if raw.get("element_notes"):
+        views.append({"key": "applied", "label": "보정 적용", "rows": rows(applied)})
+    return {"element_views": views, "pentagon": _pentagon(rows(applied))}
+
+
+def _pentagon(rows: list[dict]) -> dict:
+    """상생(실선, 바깥 고리)·상극(점선, 별 모양) 오각형. 점 크기는 상담에 쓰는 비율."""
+    import math
+
+    cx, cy, r = 120, 116, 84
+    nodes = []
+    for i, row in enumerate(rows):  # 목 → 화 → 토 → 금 → 수: 시계 방향이 상생 순서
+        a = math.radians(-90 + 72 * i)
+        nodes.append(
+            {
+                **row,
+                "x": round(cx + r * math.cos(a), 1),
+                "y": round(cy + r * math.sin(a), 1),
+                "size": round(14 + row["value"] * 0.32, 1),
+            }
+        )
+    ring = [(nodes[i], nodes[(i + 1) % 5]) for i in range(5)]  # 상생
+    star = [(nodes[i], nodes[(i + 2) % 5]) for i in range(5)]  # 상극
+    return {"nodes": nodes, "generate": ring, "control": star}
+
+
 ELEMENT_CSS = {"목": "el-wood", "화": "el-fire", "토": "el-earth", "금": "el-metal", "수": "el-water"}
 PILLAR_LABELS = [("hour", "시주"), ("day", "일주"), ("month", "월주"), ("year", "연주")]
 
@@ -769,22 +925,37 @@ def _chart_context(raw: dict) -> dict:
                 "stem": _char(d["pillar"]["stem"], d["ten_god_stem"]),
                 "branch": _char(d["pillar"]["branch"], d["ten_god_branch"]),
                 "current": d["start"] <= today < nxt,
+                "end_year": int(nxt[:4]) - 1 if nxt != "9999" else None,
+                "keyword": TEN_GOD_KEYWORDS.get(d["ten_god_stem"], ""),
             }
         )
     dm = raw["day_master"]
     seun_rows = []
-    for y in (this_year, this_year + 1):
+    for y in range(this_year, this_year + SEUN_YEARS):
         p = seun(y)
+        stem_god = ten_god(dm, p.stem)
         seun_rows.append(
             {
                 "year": y,
-                "stem": _char(p.stem, ten_god(dm, p.stem)),
+                "now": y == this_year,
+                "stem": _char(p.stem, stem_god),
                 "branch": _char(p.branch, ten_god(dm, main_stem(p.branch))),
+                "keyword": TEN_GOD_KEYWORDS.get(stem_god, ""),
             }
         )
     detail = raw["strength_detail"]
     alt = raw.get("jasi_alternative")
+    current = next((d for d in daeun if d["current"]), None)
     return {
+        "daeun_now": current,
+        "daeun_next": daeun[daeun.index(current) + 1] if current and current is not daeun[-1] else None,
+        # 신강·신약 눈금: 0~100점 위 판정 경계 (팔자픽 기준, design.md 4.1)
+        "strength_scale": {
+            "weak_at": E_WEAK_AT,
+            "strong_at": E_STRONG_AT,
+            "pos": max(0, min(100, detail["total"])),
+            "mid_width": E_STRONG_AT - E_WEAK_AT,
+        },
         "columns": columns,
         "daeun": daeun,
         "daeun_forward": raw.get("daeun_forward"),

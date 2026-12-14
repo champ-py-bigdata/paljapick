@@ -133,18 +133,6 @@
 .msg__text { font-size: var(--text-md); line-height: 1.85; overflow-wrap: anywhere; }
 .msg--error .msg__text { color: var(--color-danger); }
 
-.prose > :first-child { margin-top: 0; }
-.prose > :last-child { margin-bottom: 0; }
-.prose p { margin: 0 0 var(--space-4); }
-.prose ul,
-.prose ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); }
-.prose li + li { margin-top: var(--space-1); }
-.prose h1,
-.prose h2,
-.prose h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-md); }
-.prose blockquote { margin: 0 0 var(--space-4); padding-left: var(--space-3); border-left: 3px solid var(--color-border); color: var(--color-text-secondary); }
-.prose code { font-family: var(--font-mono); font-size: 0.9em; }
-
 /* 인용 번호 [n] → 근거 카드로 */
 .cite {
   display: inline-flex;
