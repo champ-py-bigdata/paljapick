@@ -1,8 +1,6 @@
 <div align="center">
 
-# 🔮 팔자픽 (PaljaPick)
-
-### 만세력 계산 엔진 · 명리 RAG · 멀티 에이전트 기반 사주 상담 챗봇
+# 🔮 만세력 계산 엔진 · 명리 RAG · 멀티 에이전트 기반 사주 상담 챗봇
 
 > 사주는 **코드로 계산**, 해석 근거는 **직접 쓴 명리 지식에서 검색**<br/>
 역할이 나뉜 에이전트들이 **계산값과 근거에 맞춰** 고민별 상담 답변 작성
@@ -419,12 +417,9 @@ flowchart LR
 
 ### 1️⃣ 팀 프로젝트 (`v1.0`까지)
 
-| 프로필 | 이름 |
-| --- | --- |
-| <a href="https://github.com/y5dmc-3x7tf"><img src="https://github.com/y5dmc-3x7tf.png" width="50" /></a> | [**김도환**](https://github.com/y5dmc-3x7tf) |
-| <a href="https://github.com/ansehun11"><img src="https://github.com/ansehun11.png" width="50" /></a> | [**안세훈**](https://github.com/ansehun11) |
-| <a href="https://github.com/idbswnd1000"><img src="https://github.com/idbswnd1000.png" width="50" /></a> | [**이윤중**](https://github.com/idbswnd1000) |
-| <a href="https://github.com/syeonris72"><img src="https://github.com/syeonris72.png" width="50" /></a> | [**장수연**](https://github.com/syeonris72) |
+| <a href="https://github.com/y5dmc-3x7tf"><img src="https://github.com/y5dmc-3x7tf.png" width="80" /></a> | <a href="https://github.com/ansehun11"><img src="https://github.com/ansehun11.png" width="80" /></a> | <a href="https://github.com/idbswnd1000"><img src="https://github.com/idbswnd1000.png" width="80" /></a> | <a href="https://github.com/syeonris72"><img src="https://github.com/syeonris72.png" width="80" /></a> |
+| :---: | :---: | :---: | :---: |
+| [**김도환**](https://github.com/y5dmc-3x7tf) | [**안세훈**](https://github.com/ansehun11) | [**이윤중**](https://github.com/idbswnd1000) | [**장수연**](https://github.com/syeonris72) |
 
 > 팀 프로젝트 최종본 = [`v1.0`](https://github.com/champ-py-bigdata/paljapick/tree/v1.0) 태그에 보존
 
