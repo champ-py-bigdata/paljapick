@@ -495,7 +495,9 @@ def main(argv: list[str] | None = None) -> int:
     from rag.models import KnowledgeChunk
 
     if not KnowledgeChunk.objects.exists():
-        print("주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge --include-unreviewed`.")
+        print(
+            "주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge --include-unreviewed`."
+        )
     if not args.rules and not llm_enabled():
         print(
             "CONSULT_MOCK=1이라 LLM을 부르지 않습니다. 실제 평가는 CONSULT_MOCK=0과 OPENAI_API_KEY가 필요합니다."
