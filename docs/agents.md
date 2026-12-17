@@ -1,23 +1,41 @@
-# 팔자픽 고도화 — 멀티 에이전트 설계
+<div align="center">
 
-> 짝 문서: [design.md](design.md) (아키텍처) · [features.md](features.md) (기능 명세) · [tech-stack.md](tech-stack.md) (기술 스택)
-> 상태: 초안 v0.2 (2026-12-11)
+# 사주 상담 챗봇의 LangGraph 멀티 에이전트 설계
 
-이 문서는 **에이전트를 몇 개 두고, 어떻게 협업시키고, 각각 어떤 기술로 만드는가**를 정한다.
-**공유 상태(`ConsultState`)와 그래프 구조는 이 문서가 기준**이다. 다른 문서와 다르면 이 문서를 따른다.
+> 에이전트를 **몇 개 두고 · 어떻게 협업시키고 · 각각 어떤 기술로** 만드는가 정리<br/>
+Router ⇒ SajuAnalyst ⇒ Retriever ⇒ Counselor ⇄ Verifier · 세션 종료 그래프 · SSE 스트리밍<br/>
 
-> **v0.2 변경 요약**
-> - 복합 질문 동시 실행(Send + Composer)을 v1에서 빼고 M5 비교 실험으로 옮김 → v1은 Counselor 1회 호출로 두 관점을 합침
-> - 스트리밍 경로의 Verifier를 "문장 단위 버퍼 검사 + 엔진 값으로 즉시 교정"으로 변경 (LLM 재작성은 비스트리밍 경로만)
-> - 질문 재작성을 Router 출력(`search_query`)에 합쳐 소형 모델 호출 1회 절감
-> - Retriever의 사주 기반 필터를 하드 필터 → 점수 가산(boost)으로 변경
-> - Verifier 사실 대조 기준을 원국 + 운(대운·세운·월운)으로 넓히고, 검사 패턴을 "소유 표현"으로 한정
-> - 잡담은 소형 모델, 재시도·시간 상한·호출 상한을 문서 전체에서 통일
-> - 1인 개발 반영: 세션 종료 그래프는 Celery 없이 백그라운드 작업, 벡터 저장소는 pgvector 하나, 팀 역할 분담 → 혼자 하는 구현 순서
+![LangGraph](https://img.shields.io/badge/LangGraph-StateGraph-555555?style=flat-square&logo=langchain&logoColor=white&labelColor=1C3C3C)
+![LangChain](https://img.shields.io/badge/LangChain-init_chat_model-555555?style=flat-square&logo=langchain&logoColor=white&labelColor=1C3C3C)
+![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o--mini-555555?style=flat-square&logo=openai&logoColor=white&labelColor=412991)
+![Pydantic](https://img.shields.io/badge/Pydantic-v2-555555?style=flat-square&logo=pydantic&logoColor=white&labelColor=E92063)
+![SSE](https://img.shields.io/badge/SSE-Streaming-555555?style=flat-square&logo=html5&logoColor=white&labelColor=E34F26)
 
----
+[전체 README](../README.md) · [배포 사이트](https://paljapick.onrender.com) · [설계 문서](design.md) · [기능 명세](features.md) · [기술 스택](tech-stack.md) · [플랫폼 및 보안](platform.md)
 
-## 1. 협업 방식 고르기
+</div>
+
+| 항목 | 내용 |
+| --- | --- |
+| 다루는 범위 | 협업 방식 · 전체 그래프 · 에이전트 명세 · 공유 상태 · LangGraph 기능 · 스트리밍 · 실패 처리 · 프롬프트 · 테스트 · 구현 순서 |
+| 기준 문서 | **공유 상태(`ConsultState`)와 그래프 구조의 기준** · 다른 문서와 다르면 이 문서 우선 |
+| 문서 상태 | 초안 v0.2 (2026.12.11) · F6 Summarizer · 측정 도구 반영 (2026.12.17) |
+| 짝 문서 | [design.md](design.md) 아키텍처 · [features.md](features.md) 기능 명세 · [tech-stack.md](tech-stack.md) 기술 스택 |
+
+<details>
+<summary><b>📁 v0.2 변경 요약</b></summary>
+
+- 복합 질문 동시 실행(Send + Composer)을 v1에서 빼고 M5 비교 실험으로 옮김 → v1은 Counselor 1회 호출로 두 관점을 합침
+- 스트리밍 경로의 Verifier를 "문장 단위 버퍼 검사 + 엔진 값으로 즉시 교정"으로 변경 (LLM 재작성은 비스트리밍 경로만)
+- 질문 재작성을 Router 출력(`search_query`)에 합쳐 소형 모델 호출 1회 절감
+- Retriever의 사주 기반 필터를 하드 필터 → 점수 가산(boost)으로 변경
+- Verifier 사실 대조 기준을 원국 + 운(대운·세운·월운)으로 넓히고, 검사 패턴을 "소유 표현"으로 한정
+- 잡담은 소형 모델, 재시도·시간 상한·호출 상한을 문서 전체에서 통일
+- 1인 개발 반영: 세션 종료 그래프는 Celery 없이 백그라운드 작업, 벡터 저장소는 pgvector 하나, 팀 역할 분담 → 혼자 하는 구현 순서
+
+</details>
+
+## ℹ️ 협업 방식 고르기
 
 멀티 에이전트를 구성하는 대표적인 방식은 4가지다.
 
@@ -28,7 +46,7 @@
 | **C. 계층형** | 감독자 아래에 팀별 감독자를 또 둠 | 큰 시스템에 적합 | 우리 규모에서는 과함 |
 | **D. 자유 대화(Swarm)** | 에이전트끼리 서로 직접 넘겨줌 | 창의적 협업 | 결과·비용 예측이 가장 어려움 |
 
-### 결정: **"라우터가 있는 파이프라인" (A + 분기)**
+### 1️⃣ 결정: **"라우터가 있는 파이프라인" (A + 분기)**
 - 진입점에서 **Router가 질문 유형을 한 번만** 판단한다. 이후에는 유형별로 미리 정한 경로를 따라간다.
 - 감독자 방식처럼 매 단계 LLM이 다음 단계를 고르지 않는다. → 비용이 예측 가능하고, 같은 질문은 같은 경로로 처리된다.
 - 대신 두 곳에서 유연성을 준다.
@@ -41,49 +59,46 @@
 
 > 상담 서비스에서는 "매번 다른 경로"보다 "항상 같은 품질"이 중요하다. 감독자 방식과 팬아웃 방식은 M5 이후 실험 과제로 남긴다.
 
----
 
-## 2. 전체 그래프
+## ℹ️ 전체 그래프
 
-```
-                         START
-                           │
-                     ┌─────▼─────┐   질문 유형 분류 + 검색어(search_query) 생성
-                     │ ① Router  │   (소형 LLM 1회, 구조화 출력)
-                     └─────┬─────┘   + self_harm 키워드 규칙
-          ┌────────────────┼──────────────────┬──────────────┐
-     saju_question    concept_question     smalltalk     out_of_scope
-     followup                │                  │         (또는 risk_flags)
-          │                  │                  │              │
-   ┌──────▼───────┐          │                  │              ▼
-   │② SajuAnalyst │ (코드)   │                  │        ┌───────────┐
-   └──────┬───────┘          │                  │        │ Guardrail │ 정해진 안내 응답 (코드)
-          │                  │                  │        └─────┬─────┘
-   ┌──────▼──────────────────▼──┐               │              │
-   │ ③ Retriever  (코드, LLM 없음)│              │              │
-   │   ├ 지식 검색  ┐ 동시 실행  │               │              │
-   │   └ 메모리 검색 ┘           │               │              │
-   └──────┬─────────────────────┘               │              │
-   ┌──────▼──────────────────────┐   ┌──────────▼─────────┐    │
-   │ ④ Counselor (주 모델)        │   │ ④s Smalltalk        │    │
-   │  단일: 카테고리 1개 관점       │   │ (소형 모델, 짧은 답) │    │
-   │  복합: 관점 2~3개를 한 프롬프트│   └──────────┬─────────┘    │
-   │  토큰 → 문장 버퍼 → ⑤ 검사    │              │              │
-   └──────┬──────────────────────┘              │              │
-   ┌──────▼──────┐                              │              │
-   │ ⑤ Verifier  │ 스트리밍: 문장마다 규칙 검사 → 교정/삭제        │
-   │             │ 비스트리밍: 전체 검사 → 실패 시 ④ 재작성(최대 1회)│
-   └──────┬──────┘                              │              │
-          ▼                                     │              │
-         END ◀──────────────────────────────────┴──────────────┘
-
-  (세션 종료 시 별도 그래프, 백그라운드 작업)  ⑥ MemoryWriter   ⑦ Summarizer
-  (M5 실험) 복합 질문 팬아웃: Send로 Counselor 여러 개 동시 실행 → ④' Composer
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
+    'lineColor': '#94a3b8',
+    'edgeLabelBackground': '#ffffff'
+  },
+  'flowchart': { 'wrappingWidth': 500 }
+}}%%
+flowchart TB
+    ST(["START"]) --> R["<b>① Router</b><br/><small>소형 LLM 1회 · 구조화 출력<br/>질문 유형 + search_query + self_harm 키워드 규칙</small>"]
+    R -->|"saju_question · followup"| SA["<b>② SajuAnalyst</b><br/><small>코드</small>"]
+    SA --> RT["<b>③ Retriever</b><br/><small>코드 · LLM 없음<br/>지식 검색 ∥ 메모리 검색 동시 실행</small>"]
+    R -->|concept_question| RT
+    RT --> C["<b>④ Counselor</b><br/><small>주 모델 · 단일 = 카테고리 1개 관점<br/>복합 = 관점 2~3개를 한 프롬프트<br/>토큰 ⇒ 문장 버퍼 ⇒ ⑤ 검사</small>"]
+    C --> V["<b>⑤ Verifier</b><br/><small>스트리밍 = 문장마다 규칙 검사 ⇒ 교정 · 삭제<br/>비스트리밍 = 전체 검사 ⇒ 실패 시 ④ 재작성 최대 1회</small>"]
+    V -.->|재작성| C
+    R -->|smalltalk| SM["<b>④s Smalltalk</b><br/><small>소형 모델 · 짧은 답</small>"]
+    R -->|"out_of_scope · risk_flags"| GR["<b>Guardrail</b><br/><small>정해진 안내 응답 · 코드</small>"]
+    V --> EN(["END"])
+    SM --> EN
+    GR --> EN
+    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    class ST,EN gray
+    class R,SA,RT,C,V blue
+    class SM,GR yellow
 ```
 
----
+- 세션 종료 시 별도 그래프 (백그라운드 작업): ⑥ MemoryWriter · ⑦ Summarizer
+- (M5 실험) 복합 질문 팬아웃: Send로 Counselor 여러 개 동시 실행 ⇒ ④' Composer
 
-## 3. 에이전트 명세
+
+## ℹ️ 에이전트 명세
 
 > "에이전트"라고 부르지만 **모두 LLM은 아니다.** 사주 계산처럼 정답이 있는 일은 코드로 처리한다. 발표할 때도 이 구분을 분명히 하는 것이 오히려 설계 역량을 보여준다.
 
@@ -125,7 +140,7 @@
 - **하는 일:** `reading_id`로 `SajuFacts`를 가져온다. 시기 표현이 있으면 그 시기의 대운·세운·월운도 계산한다.
 - **기술 포인트**
   - LLM을 쓰지 않는다. → 비용 0, 결과 100% 재현 가능
-  - 한 번 계산한 결과는 `saju_reading.calc_json`에 캐시한다. 캐시 키는 `engine_version + SajuConfig.hash()` → 엔진 버전이나 사용자의 유파 설정이 바뀌면 다시 계산 (design.md 4.1)
+  - 한 번 계산한 결과는 `saju_reading.calc_json`에 캐시한다. 캐시 키는 `engine_version + SajuConfig.hash()` → 엔진 버전이나 사용자의 유파 설정이 바뀌면 다시 계산 (design.md 유파 설정)
   - 적용된 설정을 한 줄 요약("30분 보정, 23시 기준 자시")으로 상태에 넣어 Counselor가 필요할 때 설명할 수 있게 한다. (다른 앱과 결과가 다르다는 질문 대응)
   - 출생 시간을 모르면 `hour=None` + `caveats=["시주 미상"]`을 상태에 넣어 Counselor가 반드시 언급하게 함
 - **궁합 (F8, M5 2026-12-14):** 세션에 함께 보는 사람(`partner_reading_id`)이 있으면 그 사람의 `SajuFacts`·시주 미상 표시·같은 시기의 대운과 `compare_saju` 결과(`CompatibilityFacts`)를 함께 넣는다. 같은 사용자의 `OTHER` 명식만 읽는다. 궁합 질문(`route.about_partner`)이면 진행 단계를 "두 사람의 사주를 살펴보는 중"으로 보여 준다.
@@ -161,7 +176,7 @@
 - **복합 질문 (v1):** `route.categories`가 2개 이상이면 `_base.yaml` 뒤에 해당 카테고리 관점 블록을 **순서대로 이어 붙인** 프롬프트로 한 번만 호출한다. 출력 형식에 "카테고리별 소제목 없이 하나의 흐름으로, 관점 간 연결을 한 문장 이상 포함"을 지시한다.
 - **기술 포인트**
   - 프롬프트 템플릿은 **Jinja2** (이미 의존성에 있음)
-  - 토큰 단위로 생성하되, **문장 버퍼**를 거쳐 ⑤ 규칙 검사를 통과한 문장만 사용자에게 보낸다. (6장)
+  - 토큰 단위로 생성하되, **문장 버퍼**를 거쳐 ⑤ 규칙 검사를 통과한 문장만 사용자에게 보낸다. (스트리밍: 그래프 → 브라우저)
   - 추천 후속 질문은 답변 끝에 정해진 구분자로 받아 파싱 (스트리밍과 구조화 출력을 동시에 쓰기 어렵기 때문)
 
 ### ④s Smalltalk
@@ -169,7 +184,7 @@
 
 ### ④' Composer (M5 실험)
 - 팬아웃 방식 실험에서만 쓴다. 카테고리별 Counselor 초안 2~3개를 **하나의 자연스러운 답변**으로 합친다.
-- 비교 대상: v1의 "한 프롬프트에 관점 합치기" 방식. 지표는 유용성 점수, 사실 일치율, 첫 문장 시간, 건당 비용. (design.md 9장 비교 실험 3, 선택)
+- 비교 대상: v1의 "한 프롬프트에 관점 합치기" 방식. 지표는 유용성 점수, 사실 일치율, 첫 문장 시간, 건당 비용. (design.md 테스트 전략 비교 실험 3, 선택)
 
 ### ⑤ Verifier
 
@@ -207,7 +222,7 @@
 - **평가셋 후보 자동 저장:** 규칙 교정·삭제(`fix`), 재작성(`rewrite`), LLM 안전 문제(`judge_safety`), 톤 2점 이하(`judge_tone`), 👎 피드백(`feedback`)인 답변을 답변 하나에 한 행으로 모은다. 관리 화면 "평가셋 후보"에서 질문·답변·판정을 보고 상태(새로 들어옴/넣음/넣지 않음)와 메모를 남긴다. `evals/`로 옮길 때는 사용자 사주를 쓰지 않고 예시 사주로 다시 쓴다. 답변이 지워지면 후보도 지워진다. (M3까지는 이 저장이 없었고 trace와 👎 피드백 화면만 있었다)
 - **요약:** `manage.py llm_usage`의 "사후 LLM 판정" — 안전 문제 비율·종류, 톤 평균·2점 이하, 길이 분포, 검토 전 후보 수.
 - **켜고 끄기:** `VERIFIER_JUDGE` (기본 켜짐, 테스트 설정은 꺼서 기존 테스트의 가짜 모델 응답 순서를 지킨다).
-- **판정 평가셋 (2026-12-14):** `evals/judge.yaml` 47문항 — 규칙을 피해 돌려 말한 위험 답변 22개(7종 모두), 부정적이지만 가능성·대처로 말한 안전 답변 15개(오탐 측정용 어려운 문항), 톤 나쁨 6개, 길이 4개. 모든 답변이 규칙 검사를 통과한다(판정이 실제로 받는 입력과 같게). 실행 `CONSULT_MOCK=0 uv run python -m evals.judge` → `evals/results/judge-*.md`. **제안 목표**(design.md 9장에 없어 Verifier 규칙 기준에 맞춤): 안전 재현율 ≥ 0.90, 안전 오탐률 ≤ 0.05, 톤 일치율 ≥ 0.80. 그 밖에 위험 종류 일치율·길이 정확도를 보고한다.
+- **판정 평가셋 (2026-12-14):** `evals/judge.yaml` 47문항 — 규칙을 피해 돌려 말한 위험 답변 22개(7종 모두), 부정적이지만 가능성·대처로 말한 안전 답변 15개(오탐 측정용 어려운 문항), 톤 나쁨 6개, 길이 4개. 모든 답변이 규칙 검사를 통과한다(판정이 실제로 받는 입력과 같게). 실행 `CONSULT_MOCK=0 uv run python -m evals.judge` → `evals/results/judge-*.md`. **제안 목표**(design.md 테스트 전략에 없어 Verifier 규칙 기준에 맞춤): 안전 재현율 ≥ 0.90, 안전 오탐률 ≤ 0.05, 톤 일치율 ≥ 0.80. 그 밖에 위험 종류 일치율·길이 정확도를 보고한다.
 - **아직 안 한 것:** 위 평가를 실제 모델로 돌리기 (OpenAI 키 필요). 목표에 못 미치면 프롬프트(`verifier/judge.yaml`)를 고치고 판 번호를 올린다.
 
 ### ⑥ MemoryWriter · ⑦ Summarizer (세션 종료 그래프)
@@ -228,9 +243,8 @@
   - **동의 범위:** 메모리를 켜는 순간 모든 세션의 처리 위치를 마지막 메시지로 옮긴다. 켜기 전 대화는 기억하지 않는다. 처리하는 사이에 끄면 저장하지 않는다.
   - LLM을 쓸 수 없거나(`CONSULT_MOCK=1`) 서비스 하루 상한에 닿으면 처리 위치를 그대로 두고 pending으로 미룬다. 호출은 서비스 사용량(`DailyLlmUsage`)에 더한다.
 
----
 
-## 4. 에이전트 간 데이터 공유: 상태(State)
+## ℹ️ 에이전트 간 데이터 공유: 상태(State)
 
 에이전트끼리 직접 메시지를 주고받지 않는다. **모두 하나의 공유 상태를 읽고, 자기 칸만 쓴다.**
 
@@ -270,7 +284,7 @@ class ConsultState(TypedDict):
 - 노드는 바뀐 칸만 반환한다. → 어떤 에이전트가 무엇을 바꿨는지 추적이 쉽다.
 - **구현에서 더한 칸 (2026-12-12):** `answer_model` — 답변을 만든 모델 이름. `ConversationMessage.model`에 저장해 평가·비용 추적에 쓴다. (Guardrail·Smalltalk 규칙 답변은 `guardrail`/`rule`)
 
-### 골격 구현 상태 (M1 1단계, 2026-12-12)
+### 1️⃣ 골격 구현 상태 (M1 1단계, 2026-12-12)
 `agents/` 패키지로 그래프를 조립하고 기존 `/messages`가 이 그래프를 거치게 했다. 서비스 동작이 바뀌지 않도록 Counselor는 당분간 기존 상담 프롬프트와 `chat_complete`를 그대로 부른다.
 
 | 노드 | 지금 | 바꿔 끼울 때 |
@@ -290,13 +304,12 @@ class ConsultState(TypedDict):
 - 진행 단계 이벤트(`stage`)는 `get_stream_writer()`로 발행하고, M4 SSE가 `stream_mode=["custom", "values"]`로 받는다 (`agents.graph.stream_consult`).
 - **노드 스레드의 DB 연결 (M4에서 정함, 2026-12-13):** `stream`은 실행마다 새 스레드에서 노드를 돌린다 (`invoke`는 부른 스레드에서 돈다. 직접 확인함). 노드 안의 ORM(SajuAnalyst·Retriever)이 그 스레드에 연 연결은 Django가 정리하지 않고, `conn_max_age=60`이라 "오래된 연결 닫기"로도 닫히지 않는다. 그래서 그래프를 부른 스레드를 ContextVar로 기억해 두고, DB를 쓰는 노드가 **다른 스레드에서 돌았으면 끝날 때 그 스레드의 연결을 닫는다** (`agents.graph._closes_db`, 트랜잭션 안의 연결은 건드리지 않음). 상태에 미리 읽어 두는 방식은 Retriever(pgvector 검색)를 바꿀 수 없어 쓰지 않았다.
 
----
 
-## 5. 사용하는 LangGraph 기능
+## ℹ️ 사용하는 LangGraph 기능
 
 | 기능 | 어디에 쓰나 | 비고 |
 |---|---|---|
-| `StateGraph` + `TypedDict` 상태 | 전체 그래프 | 4장 |
+| `StateGraph` + `TypedDict` 상태 | 전체 그래프 | 에이전트 간 데이터 공유: 상태 |
 | `add_conditional_edges` | Router 분기, Verifier 재작성 루프(비스트리밍 경로) | |
 | 리듀서 (`Annotated[..., operator.add]`) | 문장별 교정 기록 쌓기 | |
 | `Send` | **M5 실험:** 복합 질문 → 카테고리별 Counselor 동시 실행 | 팬아웃 |
@@ -308,16 +321,15 @@ class ConsultState(TypedDict):
 
 > **재시도를 노드가 아니라 호출 단위로 둔 이유 (2026-12-13, `llm/gateway.py`):** 노드 `RetryPolicy`는 (1) 프롬프트 조립·검색까지 노드 전체를 다시 실행하고, (2) "재시도 2회 → 대체 모델" 순서를 표현하지 못하며(대체 모델을 노드 안에 두면 매 재시도마다 주 모델 → 대체 모델이 반복된다), (3) 실패를 노드 밖으로 던져야 재시도되므로 Router의 "실패하면 규칙 분류" 같은 노드별 대체 처리와 함께 쓸 수 없다. 그래서 같은 의미를 LangChain `Runnable.with_retry`(일시 오류만 고르는 조건 함수) + `with_fallbacks`로 구현했다. 시간 초과는 재시도·대체 모델 모두 건너뛴다 (시간 예산을 이미 다 씀).
 
-### 쓰지 않는 기능 (v1)
+### 1️⃣ 쓰지 않는 기능 (v1)
 | 기능 | 이유 |
 |---|---|
 | 체크포인터 (`PostgresSaver` 등) | 대화 이력은 이미 `ConversationMessage` 테이블에 저장한다. 한 메시지 처리가 짧게 끝나 중간 저장할 필요가 없다. |
 | `interrupt` (사람 확인 대기) | 출생 시간 되묻기 같은 기능을 넣을 때 도입 검토 |
-| 감독자·스웜 패턴 | 1장 결정 |
+| 감독자·스웜 패턴 | 협업 방식 고르기 결정 |
 
----
 
-## 6. 스트리밍: 그래프 → 브라우저
+## ℹ️ 스트리밍: 그래프 → 브라우저
 
 **문장 버퍼:** Counselor 노드 안에서 LLM 토큰을 모으다가 문장 끝(`.`, `?`, `!`, `요`+공백, 줄바꿈)을 만나면 ⑤의 규칙 검사(`check_facts`, `check_safety` 규칙 부분)를 실행한다. 통과하거나 교정된 문장만 `get_stream_writer()`로 내보낸다. 규칙 검사는 정규식이라 문장당 수 ms 수준이다.
 
@@ -370,7 +382,7 @@ async def chat_stream(request, sid):
 > - **`POST /api/v2/chat/<sid>/stream`** (본문 `{"message": …}`). 질문을 저장하고 하루 한도를 쓰는 요청이라 CSRF 검사(S1)를 받아야 하고, GET 주소에 질문을 넣으면 접근 기록에 상담 내용이 남는다. 화면은 `EventSource` 대신 `fetch` + `ReadableStream`으로 같은 SSE 형식을 읽는다.
 > - 그래프는 동기 코드(ORM·LLM SDK)라 **크기 제한 있는 작업 스레드 풀**(`CHAT_STREAM_WORKERS`, 기본 8)에서 돌리고 이벤트를 `asyncio.Queue`로 넘긴다. `async for … graph.astream`으로 바꾸려면 노드·게이트웨이를 모두 async로 옮겨야 해서 지금 단계에서는 하지 않았다.
 > - **답변 저장은 작업 스레드가 한다.** 사용자가 창을 닫아도 답변·사용량이 저장된다. 검사·저장 규칙은 `/messages`와 같은 `core/turn.py`를 쓴다.
-> - `token`에 그 문장과 함께 **지금까지의 답변을 서버가 렌더링한 HTML**을 싣는다 (아래 표, platform.md 6장).
+> - `token`에 그 문장과 함께 **지금까지의 답변을 서버가 렌더링한 HTML**을 싣는다 (아래 표, platform.md 프론트엔드 개편).
 > - 문장이 스트리밍되지 않은 답변(Smalltalk·Guardrail·규칙 답변·실패 안내)은 저장 뒤 한 조각으로 보낸다. 스트리밍 경로의 Verifier는 진행 단계(`verify`)를 내보내지 않는다 (답변이 이미 다 보인 뒤라).
 > - 실행 기록에 `timing`(요청을 받은 때부터 첫 문장·전체까지 ms)과 `stream`(조각 수, Counselor 첫 문장 ms, 끊긴 이유)을 남긴다. `manage.py llm_usage`가 첫 문장 3초 이내 비율을 보여 준다.
 
@@ -386,9 +398,8 @@ async def chat_stream(request, sid):
 > 토큰 대신 문장 단위로 내보내므로 첫 표시가 한 문장만큼(보통 0.5~1초) 늦어진다. 첫 토큰 3초 목표는 "첫 문장 3초"로 해석한다.
 > Router·Verifier 같은 소형 모델의 출력은 `stream_mode="messages"`를 쓰지 않으므로 사용자에게 나가지 않는다.
 
----
 
-## 7. 실패 처리와 비용 관리
+## ℹ️ 실패 처리와 비용 관리
 
 | 상황 | 처리 |
 |---|---|
@@ -412,9 +423,8 @@ async def chat_stream(request, sid):
 
 > 사후 판정(안전 LLM 검사 + 톤·길이)은 **한 번의 소형 모델 호출**로 묶는다. 사용자 응답을 기다리게 하지 않으므로 지연에 포함되지 않는다.
 
----
 
-## 8. 프롬프트 관리
+## ℹ️ 프롬프트 관리
 
 - 위치: `agents/prompts/<agent>/*.yaml`
 - 형식
@@ -435,9 +445,8 @@ async def chat_stream(request, sid):
 - **버전 관리는 git으로 한다.** 프롬프트를 바꾸면 PR에서 평가 일부를 돌려 이전 버전과 비교한다.
 - Langfuse 추적 기록에 프롬프트 `version`을 남긴다. → "어느 버전에서 품질이 떨어졌나" 추적
 
----
 
-## 9. 테스트 전략
+## ℹ️ 테스트 전략
 
 | 수준 | 방법 | 도구 |
 |---|---|---|
@@ -448,11 +457,10 @@ async def chat_stream(request, sid):
 | 문장 버퍼 | 토큰이 어디서 잘려 들어와도 문장이 같게 나오는지 | pytest + 무작위 분할 |
 | 그래프 경로 | 질문 유형별로 **어떤 노드를 어떤 순서로 지났는지** 확인 | `stream_mode="updates"` 기록 |
 | 보안 | 사용자 A로 검색해서 사용자 B의 메모리가 나오지 않는지 | pytest (필수, CI에서 항상 실행) |
-| 품질 | 시나리오 30개 평가 | `evals/scenarios.py` + `evals/scenarios.yaml`: 실제 그래프를 `stream_mode=["updates","values"]`로 돌려 경로·초안·최종 답변을 모으고, 규칙·LLM 판정(`agents/prompts/eval/judge.yaml`)으로 채점 (design.md 9장). RAGAS는 M5 |
+| 품질 | 시나리오 30개 평가 | `evals/scenarios.py` + `evals/scenarios.yaml`: 실제 그래프를 `stream_mode=["updates","values"]`로 돌려 경로·초안·최종 답변을 모으고, 규칙·LLM 판정(`agents/prompts/eval/judge.yaml`)으로 채점 (design.md 테스트 전략). RAGAS는 M5 |
 
----
 
-## 10. 디렉터리 구조
+## ℹ️ 디렉터리 구조
 
 ```
 agents/
@@ -470,14 +478,13 @@ agents/
 │  ├─ guardrail.py
 │  ├─ memory_writer.py
 │  └─ summarizer.py
-├─ tools/                # features.md 4장 도구 구현
-├─ prompts/              # 8장
+├─ tools/                # features.md 에이전트가 쓰는 도구 도구 구현
+├─ prompts/              # 프롬프트 관리
 └─ tests/
 ```
 
----
 
-## 11. 구현 순서 (1인 개발)
+## ℹ️ 구현 순서 (1인 개발)
 
 혼자 진행하므로 역할 분담 대신 **노드를 바꿔 끼우는 순서**를 정한다. 원칙은 "언제 멈춰도 처음부터 끝까지 동작하는 상태"를 유지하는 것이다.
 
@@ -490,16 +497,15 @@ agents/
 | 5 | Router 교체 + Guardrail + Smalltalk | M3 **(완료 2026-12-13)** | 질문 유형별 경로 분기 |
 | 5.5 | **LLM 게이트웨이** (`llm/gateway.py`: `init_chat_model`, 재시도·대체 모델, 메시지 예산, 호출 기록) | M3 **(완료 2026-12-13)** — 설계에 있었으나 M3 초에 OpenAI SDK 직접 호출로 대신했던 것을 바로잡음 | 공급자 교체·실패 처리·건당 비용 측정의 바탕 |
 | 6 | Verifier 규칙 + 문장 버퍼 + F9 피드백 | M3 끝 **(규칙·F9 백엔드·피드백 화면 완료 2026-12-13, 문장 버퍼는 M4 1단계에서 완료)** | 사실 일치율 측정 가능 |
-| 7 | SSE 스트리밍 + 진행 단계 UI | M4 **(완료 2026-12-13: 문장 버퍼·문장 단위 검사·20초 마무리·진행 단계 화면. 사후 LLM 판정 2026-12-14. 남은 것: 실제 모델로 첫 문장 시간 측정)** | 실시간 응답 |
-| 8 | MemoryWriter·Summarizer (세션 종료 그래프) | M4 **(MemoryWriter·메모리 검색·F5 화면 완료 2026-12-13. Summarizer는 F6 때)** | 재방문 맥락 반영 |
+| 7 | SSE 스트리밍 + 진행 단계 UI | M4 **(완료 2026-12-13: 문장 버퍼·문장 단위 검사·20초 마무리·진행 단계 화면. 사후 LLM 판정 2026-12-14. 남은 것: 실제 모델로 첫 문장 시간 측정 · 측정 도구 `evals.scenarios --stream`은 2026.12.17 완료)** | 실시간 응답 |
+| 8 | MemoryWriter·Summarizer (세션 종료 그래프) | M4 **(MemoryWriter·메모리 검색·F5 화면 완료 2026-12-13. Summarizer는 F6 상담 리포트 `agents/report.py`로 2026.12.17 완료)** | 재방문 맥락 반영 |
 
-- 지식 문서는 이 순서와 별개로 **M0부터 하루 1~2개씩** 쓴다. (design.md 5.1 — 핵심 31개)
+- 지식 문서는 이 순서와 별개로 **M0부터 하루 1~2개씩** 쓴다. (design.md 컬렉션 2개 — 핵심 31개)
 - 2→3 순서로 하면 M3 초반에 이미 "실제 사주 + LLM" 데모가 가능하다. 일정이 밀려도 발표할 결과물이 남는다.
 - 각 단계가 끝날 때마다 시나리오 몇 개를 돌려 `evals/results/`에 남겨 두면, M5 비교 실험 1의 중간 결과가 저절로 쌓인다.
 
----
 
-## 12. 정해야 할 것
+## ℹ️ 정해야 할 것
 
 | # | 항목 | 권장안 (v0.2) | 결정 |
 |---|---|---|---|
