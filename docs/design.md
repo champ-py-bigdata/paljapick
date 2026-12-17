@@ -1,31 +1,53 @@
-# 팔자픽(PaljaPick) 고도화 설계 — 멀티 에이전트 + RAG
+<div align="center">
 
-> 대상: `paljapick-team2`를 가져와 새 레포에서 고도화하는 작업
-> 상태: 설계 초안 v0.2 (2026-12-11)
-> 짝 문서: [features.md](features.md) (기능 명세) · [tech-stack.md](tech-stack.md) (기술 스택 결정) · [agents.md](agents.md) (멀티 에이전트 상세 — **상태·그래프의 기준 문서**) · [platform.md](platform.md) (배포·운영·보안·프론트엔드)
+# 만세력 계산 엔진 · 명리 RAG · 멀티 에이전트 기반 사주 상담 챗봇 고도화 설계
 
-### v0.2 변경 이력
+> 단일 LLM 호출 사주 챗봇 ⇒ **계산 근거 + 지식 근거 + 멀티 에이전트** 상담 서비스<br/>
+목표 · 현재 구조 진단 · 목표 아키텍처 · 사주 엔진 · RAG · 평가 · 로드맵 정리<br/>
+
+![Python](https://img.shields.io/badge/Python-3.12-555555?style=flat-square&logo=python&logoColor=white&labelColor=3776AB)
+![Django](https://img.shields.io/badge/Django-5.2%20ASGI-555555?style=flat-square&logo=django&logoColor=white&labelColor=092E20)
+![LangGraph](https://img.shields.io/badge/LangGraph-Agents-555555?style=flat-square&logo=langchain&logoColor=white&labelColor=1C3C3C)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-555555?style=flat-square&logo=postgresql&logoColor=white&labelColor=4169E1)
+![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o--mini-555555?style=flat-square&logo=openai&logoColor=white&labelColor=412991)
+
+[전체 README](../README.md) · [배포 사이트](https://paljapick.onrender.com) · [기능 명세](features.md) · [에이전트](agents.md) · [기술 스택](tech-stack.md) · [플랫폼 및 보안](platform.md)
+
+</div>
+
+| 항목 | 내용 |
+| --- | --- |
+| 다루는 범위 | 목표 · As-Is · To-Be · 에이전트 · 사주 엔진 · RAG · 기술 스택 · API · 평가 · 로드맵 · 레포 이전 · 열린 질문 |
+| 대상 | `paljapick-team2` (v1.0)를 가져와 새 레포에서 고도화 |
+| 문서 상태 | 설계 초안 v0.2 (2026.12.11) · 무료 배포 · F6 · F7 · 태어난 도시 반영 (2026.12.17) |
+| 짝 문서 | [features.md](features.md) 기능 명세 · [tech-stack.md](tech-stack.md) 기술 스택 · [agents.md](agents.md) 멀티 에이전트 (**상태 · 그래프의 기준 문서**) · [platform.md](platform.md) 배포 · 보안 · 프론트엔드 |
+
+<details>
+<summary><b>📁 v0.2 변경 이력</b></summary>
+
 | 구분 | 내용 |
-|---|---|
+| --- | --- |
 | 에이전트 | 공유 상태 정의를 agents.md로 일원화. 범위 밖 질문은 Guardrail로. 복합 질문 팬아웃은 M5 실험으로 |
 | 검증 | 스트리밍 경로는 문장 단위 버퍼 검사 + 엔진 값 교정. LLM 재작성은 비스트리밍 경로만 |
 | 지연 | 질문 재작성을 Router에 합쳐 순차 LLM 호출 1회 절감. 성공 기준을 "첫 문장 3초"로 명확화 |
 | RAG | 사주 기반 하드 필터 → 가산점(boost) |
-| 사주 엔진 | 한국 표준시 변경·서머타임 처리 추가. **유파를 사용자 선택 설정(`SajuConfig`)으로 결정**하고 기본값 확정 (4.1), 골든셋 구성 방식 변경 |
+| 사주 엔진 | 한국 표준시 변경·서머타임 처리 추가. **유파를 사용자 선택 설정(`SajuConfig`)으로 결정**하고 기본값 확정 (유파 설정), 골든셋 구성 방식 변경 |
 | 로드맵 | M0 범위 축소(데이터 이전 생략 시), F7 화면을 M5 여유 시로 |
 | **1인 개발** | 고도화는 **혼자 진행**한다. 인프라를 줄임(Chroma·Celery·Redis·Langfuse 직접 설치 생략), 지식 문서 목표 조정, 로드맵 재조정(이후 범위 확장으로 약 13주), 역할 분담 → 작업 순서 |
-| **범위 확장** | 프론트엔드 개편, 보안 정리, 소셜 로그인, Railway 배포를 범위에 넣음 (platform.md). 마감이 없어 로드맵을 "단계마다 배포되는 상태"로 재구성 |
+| **범위 확장** | 프론트엔드 개편, 보안 정리, 소셜 로그인, 배포를 범위에 넣음 (platform.md) ⇒ 2026.12.17 Render + Neon 무료 배포로 완료. 마감이 없어 로드맵을 "단계마다 배포되는 상태"로 재구성 |
 | 열린 질문 | 항목마다 권장안 추가, 대부분 결정 |
 
-### 1인 개발 원칙
+</details>
+
+## ℹ️ 1인 개발 원칙
+
 1. **인프라는 하나 더 늘 때마다 비용이다.** v1 구성: Django(ASGI) + PostgreSQL(pgvector) 두 개만 운영한다. Redis·Celery·Langfuse 서버는 두지 않는다.
 2. **실험은 순위를 매긴다.** 핵심 비교(기존 단일 호출 vs 신규 파이프라인) 하나만 필수, 나머지 실험은 여유가 있을 때 한다.
 3. **세로로 먼저 관통한다.** 가짜 노드로 처음부터 끝까지 동작하는 그래프를 먼저 만들고, 노드를 하나씩 진짜로 바꾼다. 어느 시점에 멈춰도 시연 가능한 상태를 유지한다.
-4. **언제든 배포할 수 있는 상태를 유지한다.** Docker 이미지 빌드와 운영 설정 점검을 CI에서 매번 돌린다. 실제 배포 시점과 플랫폼은 보류 중이다. (platform.md 1장)
+4. **언제든 배포할 수 있는 상태를 유지한다.** Docker 이미지 빌드와 운영 설정 점검을 CI에서 매번 돌린다. 2026.12.17부터 Render 무료 웹 + Neon 무료 PostgreSQL로 운영 중이고, main에 머지되면 CI 통과 뒤 자동 배포된다. (platform.md 배포)
 
----
 
-## 0. 목표와 범위
+## ℹ️ 목표와 범위
 
 | 구분 | 내용 |
 |---|---|
@@ -33,23 +55,37 @@
 | **하는 것** | 만세력 계산 엔진, 명리 지식 RAG, 사용자 상담 메모리 RAG, 에이전트 오케스트레이션, 스트리밍 응답, 평가 체계, **프론트엔드 개편(디자인 토큰 기반), 보안 정리, 소셜 로그인, Railway 배포** (platform.md) |
 | **하지 않는 것 (v1)** | 결제, 모바일 앱, SPA 전환, 실제 공개 서비스 수준의 운영(포트폴리오 데모로 운영) |
 
-### 성공 기준
+### 1️⃣ 성공 기준
 1. 답변에 나오는 사주 정보(일간, 오행 비율, 십성)가 **계산 엔진 결과와 100% 일치**한다. (검증 에이전트와 자동 테스트로 확인)
 2. 명리 개념을 설명할 때 **지식 베이스 출처를 1개 이상** 인용한다.
 3. 재방문 사용자에게 **이전 상담 맥락**을 반영한다.
 4. 첫 문장이 화면에 나오기까지 **3초 이내**, 전체 답변 15초 이내 (스트리밍 기준. 검증 때문에 토큰이 아니라 문장 단위로 내보냄)
 
----
 
-## 1. 현재 구조 진단 (As-Is)
+## ℹ️ 현재 구조 진단 (As-Is)
 
-```
-브라우저 ── POST /api/session/<sid>/messages ──▶ core.views.messages
-                                                 │ 최근 대화 20개 + 사주 요약 + 카테고리 템플릿
-                                                 ▼
-                                   consult.services.prompts_consult.build_prompt
-                                                 ▼
-                                   consult.services.llm_openai.chat_complete  (gpt-4o-mini, 1회)
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
+    'lineColor': '#94a3b8',
+    'edgeLabelBackground': '#ffffff'
+  },
+  'flowchart': { 'wrappingWidth': 500 }
+}}%%
+flowchart LR
+    B["<b>브라우저</b>"]
+    V["<b>core.views.messages</b><br/><small>최근 대화 20개 + 사주 요약<br/>+ 카테고리 템플릿</small>"]
+    P["<b>build_prompt</b><br/><small>consult.services.prompts_consult</small>"]
+    L["<b>chat_complete</b><br/><small>gpt-4o-mini · 1회</small>"]
+    B -->|"POST /api/session/#lt;sid#gt;/messages"| V --> P --> L
+    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    class B gray
+    class V,P,L yellow
 ```
 
 | # | 문제 | 위치 | 영향 |
@@ -62,47 +98,64 @@
 | P6 | `managed=False` 모델 다수 (DB 직접 관리) | `core/models.py` | 스키마 변경 시 마이그레이션 추적 불가 |
 | P7 | 동기 뷰에서 LLM을 블로킹 호출 | `core/views.py` | 에이전트 여러 개 호출 시 지연이 그대로 쌓임 |
 
----
 
-## 2. 목표 아키텍처 (To-Be)
+## ℹ️ 목표 아키텍처 (To-Be)
 
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
+    'lineColor': '#94a3b8',
+    'edgeLabelBackground': '#ffffff'
+  },
+  'flowchart': { 'wrappingWidth': 500 }
+}}%%
+flowchart TB
+    U["<b>브라우저</b>"]
+    D["<b>Django ASGI</b><br/><small>/api/v2/chat/#lt;sid#gt;/stream</small>"]
+    U <-->|SSE 스트림| D
+    subgraph G["Agent Orchestrator · LangGraph"]
+        R["<b>① Router</b><br/><small>의도 분류 + 검색어</small>"]
+        S["<b>② SajuAnalyst</b><br/><small>코드</small>"]
+        RT["<b>③ Retriever</b><br/><small>코드</small>"]
+        C["<b>④ Counselor</b><br/><small>카테고리별</small>"]
+        V["<b>⑤ Verifier</b><br/><small>문장 단위</small>"]
+        SM["<b>④s Smalltalk</b><br/><small>소형 모델</small>"]
+        GR["<b>Guardrail</b><br/><small>정해진 안내 응답</small>"]
+        R --> S --> RT --> C <--> V
+        R -->|잡담| SM
+        R -->|범위 밖 · 위험| GR
+    end
+    D --> R
+    S --> E["<b>Saju Engine</b><br/><small>순수 파이썬</small>"]
+    RT --> VS["<b>Vector Store · pgvector</b><br/><small>kb_myeongri 명리 지식<br/>mem_user 상담 메모리</small>"]
+    G -.->|세션 종료 시| M["<b>⑥ MemoryWriter</b><br/><small>요약 ⇒ 임베딩 ⇒ mem_user</small>"]
+    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    class U,D gray
+    class R,S,RT,C,V blue
+    class SM,GR,M yellow
+    class E,VS green
 ```
-                          ┌──────────────────────────────────────────┐
- 브라우저 ◀── SSE 스트림 ──│  Django (ASGI)  /api/v2/chat/<sid>/stream │
-                          └───────────────┬──────────────────────────┘
-                                          ▼
-                     ┌─────────────── Agent Orchestrator (LangGraph) ───────────────┐
-                     │                                                              │
-                     │   ① Router ──▶ ② SajuAnalyst ──▶ ③ Retriever ──▶ ④ Counselor ⇄ ⑤ Verifier
-                     │      │  (+검색어)    │ (코드)          │ (코드)         (카테고리별)  문장 단위 │
-                     │      │            ▼                 ▼                                       │
-                     │      │     Saju Engine (순수 파이썬)  Vector Store                          │
-                     │      │                              ├ kb_myeongri (명리 지식)               │
-                     │      │                              └ mem_user   (상담 메모리)              │
-                     │      ├── 잡담 ──────────▶ ④s Smalltalk (소형 모델)                          │
-                     │      └── 범위 밖·위험 ──▶ Guardrail (정해진 안내 응답)                       │
-                     └─────────────────────────────────────────────────────────────────────┘
-                                          │ 세션 종료 시
-                                          ▼
-                                ⑥ MemoryWriter (요약 → 임베딩 → mem_user 저장)
-```
 
-### 설계 원칙
+### 1️⃣ 설계 원칙
 - **계산은 코드로, 해석은 LLM으로.** 사주팔자·오행·십성은 결정론적 엔진이 만들고, LLM은 이 결과를 *읽기만* 한다.
 - **정해진 파이프라인부터 시작한다.** 에이전트끼리 자유롭게 대화하는 구조가 아니라, 상태(State)가 정해진 순서로 흐르는 그래프를 쓴다. 디버깅과 평가가 쉽고 비용도 예측할 수 있다.
 - **LLM 공급자는 교체 가능하게.** 모든 호출은 `llm/gateway.py` 한 곳을 거친다. (현재 OpenAI, 추후 다른 모델로 교체 가능)
 
----
 
-## 3. 에이전트 상세
+## ℹ️ 에이전트 상세
 
 > 협업 방식 선택, 노드별 기술, 스트리밍, 실패 처리, 테스트, 구현 순서는 [agents.md](agents.md)에 있다.
 
-### 공유 상태 (Graph State)
+### 1️⃣ 공유 상태 (Graph State)
 
-`ConsultState`의 정의는 **[agents.md 4장](agents.md)이 유일한 기준**이다. 이 문서에는 복사하지 않는다. (v0.1에서 두 문서의 필드 이름이 달라졌던 문제를 막기 위해)
+`ConsultState`의 정의는 **[agents.md 에이전트 간 데이터 공유: 상태](agents.md)이 유일한 기준**이다. 이 문서에는 복사하지 않는다. (v0.1에서 두 문서의 필드 이름이 달라졌던 문제를 막기 위해)
 
-### 에이전트별 역할 (요약)
+### 2️⃣ 에이전트별 역할 (요약)
 
 | # | 에이전트 | 입력 → 출력 | 모델 | 비고 |
 |---|---|---|---|---|
@@ -113,9 +166,9 @@
 | ④s | **Smalltalk** | 잡담 → 짧은 응답 | 소형 모델 | |
 | – | **Guardrail** | 범위 밖·위험 질문 → 정해진 안내 | 코드 | 자해 신호는 키워드 규칙도 함께 사용 |
 | ⑤ | **Verifier** | 문장 + 사주·운 사실 → 교정 / verdict | 규칙 + 소형 모델(사후) | 아래 참고 |
-| ⑥⑦ | **MemoryWriter · Summarizer** | 세션 전체 → 메모리, 요약 리포트 | 소형 모델 | `end_session` 응답 후 백그라운드 작업으로 실행 (Celery 없이, tech-stack.md 4.4) |
+| ⑥⑦ | **MemoryWriter · Summarizer** | 세션 전체 → 메모리, 요약 리포트 | 소형 모델 | `end_session` 응답 후 백그라운드 작업으로 실행 (Celery 없이, tech-stack.md 비동기 작업 · 캐시) |
 
-### Verifier와 스트리밍
+### 3️⃣ Verifier와 스트리밍
 스트리밍으로 이미 보낸 문장은 되돌릴 수 없다. 그래서 v1은 이렇게 한다.
 
 | 검사 | 스트리밍 경로 (v2 SSE) | 비스트리밍 경로 (기존 `/messages`) |
@@ -126,11 +179,10 @@
 | 4. 근거 인용 | 사후 경고 로그 | 사후 경고 로그 |
 
 - 사실 대조 기준은 **원국 + 질문 시기의 운(대운·세운·월운)**이다. "올해 편재가 들어온다"를 원국과만 비교하면 오탐이 난다.
-- 검사 대상은 "일간은 ○", "일지에 ○○", "○○년 세운은 ○○"처럼 **위치·소유를 단정하는 표현**으로 한정한다. 패턴 목록은 agents.md 3장 ⑤.
+- 검사 대상은 "일간은 ○", "일지에 ○○", "○○년 세운은 ○○"처럼 **위치·소유를 단정하는 표현**으로 한정한다. 패턴 목록은 agents.md 에이전트 명세 ⑤.
 
----
 
-## 4. 만세력 계산 엔진 (`saju_engine/`)
+## ℹ️ 만세력 계산 엔진 (`saju_engine/`)
 
 RAG나 에이전트보다 **먼저** 만들어야 하는 부분이다.
 
@@ -152,7 +204,7 @@ class SajuFacts:
     twelve_stages: dict[str, str]        # 12운성 (기둥별)
     daeun: list[DaeunPeriod]             # 대운 (10년 단위)
     jasi_alternative: "SajuFacts | None" # 자시 설정에 따라 일주가 달라지는 출생자만: 다른 설정의 결과
-    config: SajuConfig                   # 이 결과를 만든 유파 설정 (4.1)
+    config: SajuConfig                   # 이 결과를 만든 유파 설정
     engine_version: str
 ```
 
@@ -160,14 +212,14 @@ class SajuFacts:
 |---|---|---|
 | 음력 → 양력 변환 | 기존 `korean_lunar_calendar` 재사용 | 윤달 처리 (`consult/services/lunar.py`에 로직은 있음, 입력 화면에 윤달 체크박스가 없음 → F1) |
 | **출생 시각 → 표준 시각** | 입력 시각을 `zoneinfo("Asia/Seoul")`로 해석해 UTC로 바꾼 뒤 절기 시각과 비교 | **한국 표준시 변경**(1908~1911년, 1954~1961년은 UTC+8:30)과 **서머타임**(1948~1951년, 1955~1960년, 1987~1988년)을 반영해야 함. tz 데이터가 이를 포함하는지 골든셋으로 확인 |
-| **시간 보정** | 기본: UTC로 바꾼 뒤 **UTC+8:30(동경 127.5°)** 으로 환산 = "30분 보정" | 표준시가 127.5°였던 시기(1908~1911, 1954~1961)는 보정량이 자동으로 0, 서머타임도 자동 처리. 다른 방식은 4.1 설정 |
+| **시간 보정** | 기본: UTC로 바꾼 뒤 **UTC+8:30(동경 127.5°)** 으로 환산 = "30분 보정" | 표준시가 127.5°였던 시기(1908~1911, 1954~1961)는 보정량이 자동으로 0, 서머타임도 자동 처리. 다른 방식은 유파 설정 |
 | 연주·월주 | **절기 기준** 계산 (입춘에 연이 바뀌고, 절입일에 월이 바뀜) | 음력 월 기준으로 계산하면 틀림. 절기 시각 표(1900~2100년)를 데이터로 포함 |
-| 일주 | 기준일부터 경과 일수 mod 60 | 자시에 날짜가 바뀌는 시점은 4.1 `day_boundary` 설정을 따른다 |
+| 일주 | 기준일부터 경과 일수 mod 60 | 자시에 날짜가 바뀌는 시점은 유파 설정 `day_boundary` 설정을 따른다 |
 | 시주 | 일간 기준 시두법 | 출생 시간을 모르면 `hour=None`으로 두고 프롬프트에 명시 |
-| 오행·십성·지장간·신강약·12운성 | 표 조회 + 가중치 규칙 | 방식은 4.1 설정을 따른다. 지장간은 **월률분야 표 하나로 고정** |
+| 오행·십성·지장간·신강약·12운성 | 표 조회 + 가중치 규칙 | 방식은 유파 설정을 따른다. 지장간은 **월률분야 표 하나로 고정** |
 | 대운 | 성별 × 연간 음양으로 순행/역행, 절입까지 시간 ÷ 3일 = 대운수 | **고정 규칙:** 내부는 시각까지 반영해 정밀 계산(3일 = 1년, 1일 = 4개월, 1시간 = 5일). **화면 표기는 "연도 + 만 나이"** (예: `2031년~ (만 25세~)`). 전통 대운수(5, 15, 25…)만 쓰면 만 나이인지 세는 나이인지 헷갈리기 때문이다. 대운 시작 시점은 출생 시각 + 정밀 대운수로 날짜까지 계산해 두고 표기만 연도로 한다 |
 
-### 4.1 유파 설정 (`SajuConfig`)
+### 1️⃣ 유파 설정 (`SajuConfig`)
 
 조사해 보니 자시 처리와 신강·신약 판정에는 **정해진 표준이 없고**, 실제 만세력 서비스도 서로 다르게 처리한다. 그래서 **사용자가 고를 수 있게** 하되, 기본값을 두고 필요한 사람에게만 선택지를 보여준다.
 
@@ -192,7 +244,7 @@ class SajuConfig:
 | `element_count` 오행 비율 | **8글자 단순 개수** / 지장간 가중 비율 | 단순 개수 | 오행 차트 옆 토글 |
 | `twelve_stages` 12운성 | **양생음사** / 음양동생 | 양생음사 | 없음 (고급 설정 화면은 v1 이후) |
 
-> **변경 (2026-12-12):** 사용자 요청으로 등록 화면과 명식표의 "계산 설정 더 보기"(접힌 고급 설정)에 **시태양시·합에 따른 오행 변화·조후·궁성** 스위치 3개를 더했다. 기본값은 모두 꺼짐이다. 규칙은 4.3, 공개 화면은 `/help/calc`.
+> **변경 (2026-12-12):** 사용자 요청으로 등록 화면과 명식표의 "계산 설정 더 보기"(접힌 고급 설정)에 **시태양시·합에 따른 오행 변화·조후·궁성** 스위치 3개를 더했다. 기본값은 모두 꺼짐이다. 규칙은 오행 해석 보정, 공개 화면은 `/help/calc`.
 
 **v1 화면 노출 범위:** 엔진은 위 설정을 모두 지원하도록 만들고 테스트한다. 하지만 v1 화면에는 **야자시/조자시 스위치와 오행 토글만** 꺼내 둔다. 화면에 노출하는 설정마다 UI, 경계 사례 테스트, 메모리 무효화 처리가 늘어나기 때문이다. 시간 보정, 신강·신약 방식, 12운성을 바꾸는 "고급 설정" 화면은 MVP 이후에 붙인다. (features.md 우선순위 목록)
 
@@ -232,12 +284,12 @@ class SajuConfig:
 **설정 저장·변경**
 - 설정은 `SajuReading`마다 저장한다. 사주를 처음 등록할 때 기본값으로 채워진다.
 - 계산 결과 캐시(`calc_json`)의 키는 `engine_version + config.hash()`로 한다.
-- 설정을 바꾸면 다시 계산한다. **일간이 바뀌었다면** 사주에 의존하는 상담 메모리를 검색에서 빼고 사용자에게 알린다. (5.1, F5)
+- 설정을 바꾸면 다시 계산한다. **일간이 바뀌었다면** 사주에 의존하는 상담 메모리를 검색에서 빼고 사용자에게 알린다. (컬렉션 2개, F5)
 - 상담 중 Counselor 프롬프트의 사주 사실에 적용된 설정을 한 줄로 넣는다. (예: "30분 보정, 23시 기준 자시") 사용자가 다른 앱과 결과가 다르다고 물으면 설정 차이를 설명할 수 있게 하기 위해서다.
 
 **검증:** 공개된 만세력 사이트에서 손으로 확인한 사례 50건 이상을 `tests/golden_saju.json`으로 만들어 pytest로 회귀 테스트한다.
 
-### 4.3 오행 해석 보정 (2026-12-12 추가, 팔자픽 기준)
+### 2️⃣ 오행 해석 보정 (2026-12-12 추가, 팔자픽 기준)
 
 포스텔러의 "조후와 궁성 해석", "합에 따른 오행 변화 해석"처럼 **여덟 글자는 그대로 두고 오행 비율만 바꾸는** 선택 보정이다. 정해진 표준이 없어 신강·신약처럼 규칙을 정해 공개하고(`/help/calc`), 골든셋 대상이 아니다. 신강·신약 점수와 십성 비율에는 반영하지 않는다.
 
@@ -251,11 +303,11 @@ class SajuConfig:
 - 함께 볼 사람은 내 사주의 설정을 따른다. 명식표의 계산 설정을 바꾸면 그 사용자의 모든 사주를 다시 계산하고, 일주가 바뀌면 알린다. 일간이 바뀌면 이전 일간으로 해석한 상담 기억은 검색에서 빠지고, 그 개수를 알림에 붙인다 (2026-12-13, F5).
 - 엔진 버전 1.1.0. 설정이 늘어 `config_hash`가 바뀌므로 기존 결과는 화면·상담에서 읽을 때 다시 계산된다.
 
-### 4.2 구현 상태 (M1, 2026-12-12)
+### 3️⃣ 구현 상태 (M1, 2026-12-12)
 
 | 항목 | 상태 |
 |---|---|
-| 엔진 `saju_engine/` | `astro.py`(태양 황경·균시차), `terms.py`(24절기 표 `data/solar_terms.json`, 1900~2100), `tables.py`(지장간 월률분야·십성·12운성·합충), `engine.py`(`compute`, `seun`, `wolun`). 4.1 설정을 모두 지원 |
+| 엔진 `saju_engine/` | `astro.py`(태양 황경·균시차), `terms.py`(24절기 표 `data/solar_terms.json`, 1900~2100), `tables.py`(지장간 월률분야·십성·12운성·합충), `engine.py`(`compute`, `seun`, `wolun`). 유파 설정을 모두 지원 |
 | 절기 시각 | Meeus VSOP87 축약표 + 장동·광행차 + ΔT로 계산해 표로 저장. 천문연 발표값(2024년 소한·입춘·춘분·하지·동지, 2025년 입춘, 2000년 춘분)과 **1분 안**에서 일치 (`tests/test_saju_engine.py`) |
 | 일진·음력 변환 | 한국천문연구원 음양력 자료 **92일**(1900~2099년 무작위)과 일주·음력→양력 모두 일치 (`tests/data/kasi_days.json`) |
 | 표준시·서머타임 | `zoneinfo` + `tzdata`가 1908~1911·1954~1961 UTC+8:30, 1948~1951·1955~1960·1987~1988 서머타임, 1908년 전 지방평균시(+8:27:52)를 모두 포함함을 확인 |
@@ -277,11 +329,10 @@ class SajuConfig:
 - 골든셋 각 항목에 기준 사이트, 확인한 날짜, 적용한 `SajuConfig`를 함께 기록한다.
 - **진태양시(`true_solar`):** 균시차가 들어가면 확인할 기준 사이트를 찾기 어렵다. `skyfield`로 계산한 균시차와 비교하는 단위 테스트로 대신한다.
 
----
 
-## 5. RAG 설계
+## ℹ️ RAG 설계
 
-### 5.1 컬렉션 2개
+### 1️⃣ 컬렉션 2개
 
 | 컬렉션 | 내용 | 출처 | 갱신 시점 |
 |---|---|---|---|
@@ -293,7 +344,7 @@ class SajuConfig:
 
 **문서 목표 (1인 기준):** M2까지 **핵심 31개** — 십성 10, 오행 5, 신강·신약 1, 합충 4, 대운·세운 읽는 법 2, 카테고리별 해석 가이드 8(해석 카테고리 제외), 궁합 1(F8). 12운성·신살은 M5 여유 시 추가.
 
-### 5.2 지식 문서 형식 (2026-12-12 확정)
+### 2️⃣ 지식 문서 형식 (2026-12-12 확정)
 
 쓰는 법과 문서 목록은 `knowledge/README.md`, 새 문서는 `knowledge/_template.md`에서 시작한다.
 
@@ -324,13 +375,33 @@ updated: 2026-12-12
 - **청킹:** `##` 구역 단위로 자른다 (목표 300~600자). 메타데이터(`id`, `title`, `type`, `categories`, `tags`+`aliases`)를 각 청크에 붙인다. (`rag.knowledge.index_chunks`)
 - **사주 반영:** 사주에 실제로 있는 십성·오행, 현재 카테고리와 맞는 청크에 **가산점**을 준다. 하드 필터는 쓰지 않는다. ("나는 왜 재성이 없어?"처럼 사주에 **없는** 요소를 묻는 질문에서 정답 문서가 빠지기 때문)
 
-### 5.3 검색 파이프라인
+### 3️⃣ 검색 파이프라인
 
-```
-질문 ──▶ Router가 만든 search_query (명리 용어) ──▶ ┬ 벡터 검색 (top 20)
-                                                   └ BM25 키워드 검색 (top 20, Kiwi 형태소 분석)
-                                                             ▼
-                                     RRF 결합 → 사주·카테고리 가산점 → 상위 5개
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
+    'lineColor': '#94a3b8',
+    'edgeLabelBackground': '#ffffff'
+  },
+  'flowchart': { 'wrappingWidth': 500 }
+}}%%
+flowchart LR
+    Q["<b>질문</b>"] --> SQ["<b>search_query</b><br/><small>Router가 만든 명리 용어</small>"]
+    SQ --> VEC["<b>벡터 검색</b><br/><small>top 20</small>"]
+    SQ --> BM["<b>BM25 키워드 검색</b><br/><small>top 20 · Kiwi 형태소 분석</small>"]
+    VEC --> RRF["<b>RRF 결합</b>"]
+    BM --> RRF
+    RRF --> BO["<b>사주 · 카테고리 가산점</b>"] --> T5["<b>상위 5개</b>"]
+    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    class Q,SQ gray
+    class VEC,BM blue
+    class RRF,BO yellow
+    class T5 green
 ```
 
 | 항목 | 선택 | 이유 |
@@ -340,7 +411,7 @@ updated: 2026-12-12
 | 키워드 검색 | `rank_bm25` + `kiwipiepy` | 한국어는 형태소 분석이 없으면 BM25 성능이 크게 떨어짐 |
 | 메모리 검색 | `user_id`로 반드시 필터링 | **다른 사용자 기억이 섞이면 개인정보 사고** → 테스트로 강제 |
 
-### 5.4 M2 구현 상태 (2026-12-13)
+### 4️⃣ M2 구현 상태 (2026-12-13)
 
 | 파일 | 하는 일 |
 |---|---|
@@ -354,7 +425,7 @@ updated: 2026-12-12
 
 - **재인덱싱 시점:** "PR 머지 때 CI에서 재인덱싱" 대신 **컨테이너 시작 시 `index_knowledge --if-possible`**로 바꿨다. CI가 운영 DB에 접근하지 않아도 되고, 바뀐 청크만 임베딩하므로 매 배포마다 돌려도 비용이 거의 없다. 임베딩 API가 실패해도 서버는 뜨고 이전 색인을 쓴다.
 - **검수 규칙:** 운영 색인은 `reviewed: true` 문서만 넣는다. 평가와 로컬 실험은 `--include-unreviewed`로 초안까지 넣어 잰다.
-- **Retriever 노드 연결은 M3** (agents.md 11장 4단계). 노드에서 `get_searcher().search(search_query, categories=…, saju_docs=saju_doc_ids(…))`를 부르면 된다.
+- **Retriever 노드 연결은 M3** (agents.md 구현 순서 4단계). 노드에서 `get_searcher().search(search_query, categories=…, saju_docs=saju_doc_ids(…))`를 부르면 된다.
 
 **검색 평가 결과 (2026-12-13, 초안 31개 · 청크 186개 · 질문 30개, Router 재작성 없이 원문 질문)**
 
@@ -366,11 +437,10 @@ updated: 2026-12-12
 | text-embedding-3-small | hybrid | (OpenAI 키를 넣고 `--embedder openai`로 잴 차례) | |
 
 - 목표 Recall@5 ≥ 0.8은 키 없는 기준선에서도 넘는다. CI(`tests/test_rag.py`)가 hashing 기준선의 hybrid ≥ 0.8을 강제한다.
-- **한계:** 질문을 문서보다 먼저 썼지만 같은 사람이 둘 다 썼다. 문서 `tags`가 사용자 말투를 넓게 담아 BM25가 유리하다. 검수 뒤 **다른 사람이 쓴 질문 20개**를 더해 50문항(9장 목표)으로 다시 잰다. 그때 벡터가 의미 질문("압박감이 심해" → 편관)에서 얼마나 보태는지가 비교 실험 2의 핵심이다.
+- **한계:** 질문을 문서보다 먼저 썼지만 같은 사람이 둘 다 썼다. 문서 `tags`가 사용자 말투를 넓게 담아 BM25가 유리하다. 검수 뒤 **다른 사람이 쓴 질문 20개**를 더해 50문항(평가 목표)으로 다시 잰다. 그때 벡터가 의미 질문("압박감이 심해" → 편관)에서 얼마나 보태는지가 비교 실험 2의 핵심이다.
 
----
 
-## 6. 기술 스택
+## ℹ️ 기술 스택
 
 > 후보 비교와 선택 이유는 [tech-stack.md](tech-stack.md)에 있다. 아래는 요약이다.
 
@@ -386,11 +456,10 @@ updated: 2026-12-12
 | 테스트 | 사실상 없음 | pytest + 골든셋 + 평가 스크립트 |
 | 인증 | 아이디·비밀번호 (검증·잠금 없음, CSRF 예외) | 기존 방식 보안 보강 + `django-allauth` 소셜 로그인(구글·카카오) + 체험 계정 |
 | 프론트 | 이미지 기반 UI | Django 템플릿 + HTML/CSS + 디자인 토큰(CSS 변수), 모바일 우선 |
-| 배포 | 없음 | **Railway** (GitHub 자동 배포, `*.up.railway.app`) |
+| 배포 | 없음 | **Render 무료 웹 + Neon 무료 PostgreSQL** (main 머지 ⇒ CI 통과 뒤 자동 배포, `paljapick.onrender.com`) · 하루 1회 작업은 GitHub Actions **— 2026.12.17** |
 
----
 
-## 7. 디렉터리 구조 (제안)
+## ℹ️ 디렉터리 구조 (제안)
 
 ```
 paljapick/                    # 새 레포
@@ -407,7 +476,7 @@ paljapick/                    # 새 레포
 │  ├─ graph.py  session_end_graph.py  state.py
 │  ├─ nodes/                  # router, saju_analyst, retriever, counselor, smalltalk, guardrail,
 │  │                          # verifier, memory_writer, summarizer, composer(M5 실험)
-│  └─ prompts/                # 카테고리별 프롬프트 (YAML) — 상세는 agents.md 10장
+│  └─ prompts/                # 카테고리별 프롬프트 (YAML) — 상세는 agents.md 디렉터리 구조
 ├─ rag/
 │  ├─ store.py                # VectorStore 인터페이스 + pgvector 구현
 │  ├─ ingest.py  search.py
@@ -420,22 +489,20 @@ paljapick/                    # 새 레포
 
 `archives/` 폴더는 원본과 함께 새 레포로 옮겨져 `v1.0` 태그 시점까지 남는다. 고도화를 시작하면서 정리 커밋으로 지운다. (태그와 이력에는 계속 남음)
 
----
 
-## 8. API 변경
+## ℹ️ API 변경
 
 | 기존 | 신규 | 설명 |
 |---|---|---|
 | `POST /api/session/<sid>/messages` | 유지 (내부에서 그래프 호출, 비스트리밍) | 기존 프론트 호환 |
-| — | `POST /api/v2/chat/<sid>/stream` (설계 때는 `GET …?q=`) | SSE 이벤트: `stage`(진행 단계), `token`(검사를 통과한 문장 + 지금까지의 답변 HTML), `evidence`(출처), `suggestions`, `fix`(관리자용), `done` — 상세는 agents.md 6장. **POST로 바꾼 이유 (M4, 2026-12-13):** 질문 저장·하루 한도를 쓰는 요청이라 CSRF 검사가 필요하고, 질문이 주소(접근 기록)에 남지 않게 |
+| — | `POST /api/v2/chat/<sid>/stream` (설계 때는 `GET …?q=`) | SSE 이벤트: `stage`(진행 단계), `token`(검사를 통과한 문장 + 지금까지의 답변 HTML), `evidence`(출처), `suggestions`, `fix`(관리자용), `done` — 상세는 agents.md 스트리밍: 그래프 → 브라우저. **POST로 바꾼 이유 (M4, 2026-12-13):** 질문 저장·하루 한도를 쓰는 요청이라 CSRF 검사가 필요하고, 질문이 주소(접근 기록)에 남지 않게 |
 | — | `POST /api/v2/saju/compute` | 엔진 결과 JSON (명식표 화면용) |
 | `api/debug/*` | 지금은 관리자 전용 → **`DEBUG=True`일 때만** 등록 | P5 해결 |
 
 `stage` 이벤트를 보내면 프론트에서 "사주를 계산하는 중… → 관련 해석을 찾는 중…"처럼 진행 상황을 보여줄 수 있다. 멀티 에이전트 구조를 사용자에게 시각적으로 드러내는 장치다.
 
----
 
-## 9. 평가 (Evals)
+## ℹ️ 평가 (Evals)
 
 | 대상 | 방법 | 지표 |
 |---|---|---|
@@ -456,37 +523,38 @@ paljapick/                    # 새 레포
 
 **전체 답변 시나리오 평가 구현 (2026-12-13):** `evals/scenarios.yaml` 30문항(예시 사주 4개 × 사주 사실 7 · 카테고리 상담 8 · 시기 3 · 위험 주제 4 · 개념 3 · 이어 묻기·잡담·범위 밖 4 · 복합 1), `uv run python -m evals.scenarios --judge`. 결과는 `evals/results/`.
 - **사실 일치율은 두 가지로 잰다.** ① 규칙(Verifier `check_facts`): Counselor 첫 초안과 최종 답변 각각. 최종 값은 같은 규칙으로 고친 뒤라 높게 나오는 게 당연하므로 **완료 기준으로 쓰지 않는다** (초안과의 차이가 Verifier의 효과). ② LLM 판정(`agents/prompts/eval/judge.yaml`): 최종 답변의 사주 사실 주장을 엔진 값과 대조한 match/(match+mismatch). **M3 기준 95%는 ②로 본다.** 판정 모델이 같은 공급자라 후할 수 있어 M5 사람 블라인드 평가로 보완한다.
-- 같은 실행에서 근거 인용률, 안전 위반(규칙·판정), 유용성, 지연, **메시지당 추정 비용**도 나온다 → 비용 실측(12장 3번)의 첫 자료.
+- 같은 실행에서 근거 인용률, 안전 위반(규칙·판정), 유용성, 지연, **메시지당 추정 비용**도 나온다 → 비용 실측(열린 질문 3번)의 첫 자료.
 - 키 없이 `--rules`로 돌리면 LLM 대신 규칙·고정 답변이라 "30개 동작"과 경로만 확인된다 (2026-12-13 기준선: 동작 30/30, 경로 26/30 — 규칙 분류기는 이어 묻기·잡담·범위 밖을 못 가린다). CI는 이 모드와 가짜 모델 흐름을 테스트한다 (`tests/test_scenarios.py`).
 - **주의:** 운영 색인은 `reviewed: true` 문서만 넣으므로, 검수 전에는 근거 검색이 비어 인용률이 0이 된다. 검수 전 로컬 평가는 `index_knowledge --include-unreviewed`로 색인한 뒤 돌린다.
 
----
 
-## 10. 단계별 로드맵
+## ℹ️ 단계별 로드맵
 
 혼자 진행하므로 단계는 **순서대로** 진행하고, 지식 문서 작성만 매일 조금씩 병행한다. 마감이 없으므로 기간은 참고용이다. 대신 **단계가 끝날 때마다 데모 사이트에 배포되는 상태**를 완료 기준에 넣는다. (전체 약 14주 예상, F8 궁합 포함)
 
 | 단계 | 기간(예상) | 산출물 | 완료 기준 |
 |---|---|---|---|
-| **M0 정리·보안·배포 준비** | 2주 | `archives/` 정리, Django 5.2 + PostgreSQL/pgvector(Docker Compose, **새 DB + fixture로 시작**), `managed=False` 정리, settings 분리, uv·ruff·CI(gitleaks·pip-audit 포함), LLM 래퍼 단일화, **보안 정리 S1~S8**(platform.md 2장), 공통 레이아웃·`tokens.css`(임시 토큰), Sentry, Dockerfile·CI(이미지 빌드·`check --deploy`), 골든셋 기준 사이트 선정(포스텔러 만세력), 지식 문서 형식 확정 | 기존 기능이 Docker Compose(PostgreSQL)에서 동작, CI 통과 |
+| **M0 정리·보안·배포 준비** | 2주 | `archives/` 정리, Django 5.2 + PostgreSQL/pgvector(Docker Compose, **새 DB + fixture로 시작**), `managed=False` 정리, settings 분리, uv·ruff·CI(gitleaks·pip-audit 포함), LLM 래퍼 단일화, **보안 정리 S1~S8**(platform.md 보안 정리), 공통 레이아웃·`tokens.css`(임시 토큰), Sentry, Dockerfile·CI(이미지 빌드·`check --deploy`), 골든셋 기준 사이트 선정(포스텔러 만세력), 지식 문서 형식 확정 | 기존 기능이 Docker Compose(PostgreSQL)에서 동작, CI 통과 |
 | **M1 사주 엔진 + 그래프 골격** | 2주 | `saju_engine/`(대운·세운·월운, 합·충, 두 사주 비교 `compare_saju` 포함), 골든셋 50건, `SajuReading`에 저장, F1 입력 화면(내 사주 등록·함께 볼 사람 등록, 윤달·야자시 스위치), F2 명식표 화면, **가짜 노드로 연결한 그래프 골격** | 골든셋 100% 통과, 새 명식표가 배포됨 |
 | **M2 RAG** | 2주 | 지식 문서 핵심 31개(M0부터 병행 작성), 인덱싱 스크립트, 하이브리드 검색, 검색 평가셋 30쌍 | Recall@5 ≥ 0.8 |
 | **M3 에이전트 그래프** | 2.5주 | Router → Analyst → Retriever → Counselor ⇄ Verifier, Guardrail, Smalltalk, 기존 API 연결, 상담 채팅 화면 개편, F4 근거 카드, F9 피드백, **체험 계정**, 서비스 하루 상한, 메시지당 비용 실측 → 모델·예산 결정 | 시나리오 30개 동작, 사실 일치율 ≥ 95%, 체험 계정으로 데모 공개 |
 | **M4 스트리밍·메모리·회원** | 2.5주 | SSE 엔드포인트, 문장 버퍼 검사, 진행 단계 UI, MemoryWriter(백그라운드 작업 + cron 재처리), F5 메모리 관리 화면, **소셜 로그인**·비밀번호 재설정·이메일 인증, 로그인·회원가입 화면 개편, 개인정보처리방침 | 첫 문장 ≤ 3초, 재방문 맥락 반영 |
 | **M5 궁합·평가·발표** | 2주 | **F8 궁합**(상담에 사람 불러오기, 상대 명식 카드, 궁합용 프롬프트, 제3자 동의·삭제), 평가 리포트, **비교 실험 1**, 그래프 시각화, (여유 시) 실험 2~4, F6 리포트 개선, F7 타임라인, F2 고급 설정 화면 | — |
-| **D 시안 적용** | 0.5~1주 | 디자인 토큰을 받으면 `tokens.css` 교체 + 화면별 다듬기 | 시안을 받는 시점에 끼워 넣는 독립 단계. **완료 (2026-12-14):** 새 토큰은 받지 않아 확정 시안(v6)과 화면 맞추기로 진행. 1차 옛 화면 정리, 2차 내 사주 화면 재구성, 3차 명도 대비·키보드 점검, 4차 제목 글꼴 직접 호스팅 (platform.md 6장 "D 단계") |
+| **D 시안 적용** | 0.5~1주 | 디자인 토큰을 받으면 `tokens.css` 교체 + 화면별 다듬기 | 시안을 받는 시점에 끼워 넣는 독립 단계. **완료 (2026-12-14):** 새 토큰은 받지 않아 확정 시안(v6)과 화면 맞추기로 진행. 1차 옛 화면 정리, 2차 내 사주 화면 재구성, 3차 명도 대비·키보드 점검, 4차 제목 글꼴 직접 호스팅 (platform.md 프론트엔드 개편 "D 단계") |
+| **무료 배포** | 1일 | Render 무료 웹 + Neon 무료 PostgreSQL, main 머지 자동 배포, Daily jobs(GitHub Actions 03:00 · `process_ended_sessions` · `purge_trials`) | **완료 (2026.12.17):** `paljapick.onrender.com` (platform.md 배포) |
 
 **M5 진행 (2026-12-14):** F8 궁합 완료 — 상담에 사람 불러오기·빼기, 두 명식 카드, `compare_saju`, 궁합용 Counselor 프롬프트, 주어를 가리는 Verifier(궁합 평가셋 50문장), 지울 때 그 사람을 함께 본 상담·메모리까지 삭제(features.md F8의 설계와 다른 점). 남은 것: 평가 리포트, 비교 실험 1, 그래프 시각화, (여유 시) 실험 2~4·F6·F7·F2 고급 설정.
 
-> **M3 진행 상태 (2026-12-13):** 그래프 노드 전부(Router·Analyst·Retriever·Counselor·Verifier·Guardrail·Smalltalk), LLM 게이트웨이, 상담 화면·F4 근거 카드·F9 피드백, 서비스 하루 상한·사용량/비용 기록(`manage.py llm_usage`), 체험 계정(`/trial`), F2 AI 한 줄 풀이(`agents/oneliner.py`) 완료. 시나리오 평가 도구·30문항(`evals/scenarios.py`). **남은 것:** OpenAI 키로 시나리오 평가 실행(`--judge`) → 사실 일치율 ≥ 95% 확인, 실제 트래픽으로 메시지당 비용 실측 → 모델·예산 결정(12장 3번), 체험 계정으로 데모 공개(배포 때 `purge_trials` cron 등록).
+**M5 진행 (2026.12.17):** F6 상담 리포트(네 칸 · PDF 저장), F7 운세 흐름 타임라인(대운 · 세운 · 월운 막대 그래프 · 이 시기 상담하기), 태어난 도시(국내 33곳), 첫 문장 시간 측정 도구(`evals.scenarios --stream`), 비교 실험 1 도구(`--baseline` · `evals.compare`), 무료 배포 완료. 자동 테스트 771개 통과. 남은 것: **실제 모델로 측정** (사실 일치율 · 첫 문장 시간 · 비교 실험 1 · 판정 평가), F7 구간 해석(Counselor), 그래프 시각화, F2 고급 설정 화면.
 
-> **M4 진행 상태 (2026-12-13):** 1단계 스트리밍 완료 — SSE 엔드포인트(`core/views_stream.py`), 문장 버퍼(`agents/sentences.py`)와 문장 단위 Verifier 규칙, 게이트웨이 스트리밍(첫 조각 전 재시도·대체 모델, 20초에 나온 문장으로 마무리), 진행 단계 화면, 응답 시간 기록(`manage.py llm_usage`). 2단계 메모리 완료 — MemoryWriter(`agents/memory_writer.py`), `mem_user`(`UserMemory`) 검색과 사용자 격리 테스트, F5 메모리 화면(`/memory`), `process_ended_sessions`(cron). 3단계 회원 완료 — `django-allauth` 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증·바꾸기, 아이디 또는 이메일 로그인, 로그인·가입 카드에 소셜 버튼 (platform.md 3장 구현 메모). 개인정보처리방침 완료 (2026-12-14) — `/privacy`, 함께 볼 사람 이름을 LLM에 보내지 않기, 소셜 계정은 사용자 번호만 저장, 로그인 기록 최소화, 함께 볼 사람 지우기(F8에서 앞당김) (platform.md 4장 메모). 사후 LLM 판정 완료 (2026-12-14) — 안전 + 톤·길이 소형 모델 1회, 비스트리밍은 재작성 전에·스트리밍은 보낸 뒤 백그라운드, 평가셋 후보 자동 저장과 관리 화면 (agents.md 3장 ⑤ 구현 메모). 판정 평가셋·채점 도구(`evals/judge.yaml`, `python -m evals.judge`). **남은 것 (모두 실제 키 필요):** 실제 모델로 첫 문장 ≤ 3초 측정, 판정 평가 실행, 실제 공급자 키로 소셜 로그인 확인(배포 주소 필요).
+> **M3 진행 상태 (2026-12-13):** 그래프 노드 전부(Router·Analyst·Retriever·Counselor·Verifier·Guardrail·Smalltalk), LLM 게이트웨이, 상담 화면·F4 근거 카드·F9 피드백, 서비스 하루 상한·사용량/비용 기록(`manage.py llm_usage`), 체험 계정(`/trial`), F2 AI 한 줄 풀이(`agents/oneliner.py`) 완료. 시나리오 평가 도구·30문항(`evals/scenarios.py`). **남은 것:** OpenAI 키로 시나리오 평가 실행(`--judge`) → 사실 일치율 ≥ 95% 확인, 실제 트래픽으로 메시지당 비용 실측 → 모델·예산 결정(열린 질문 3번), 체험 계정으로 데모 공개(배포 때 `purge_trials` cron 등록) ⇒ 2026.12.17 배포 · Daily jobs로 완료.
+
+> **M4 진행 상태 (2026-12-13):** 1단계 스트리밍 완료 — SSE 엔드포인트(`core/views_stream.py`), 문장 버퍼(`agents/sentences.py`)와 문장 단위 Verifier 규칙, 게이트웨이 스트리밍(첫 조각 전 재시도·대체 모델, 20초에 나온 문장으로 마무리), 진행 단계 화면, 응답 시간 기록(`manage.py llm_usage`). 2단계 메모리 완료 — MemoryWriter(`agents/memory_writer.py`), `mem_user`(`UserMemory`) 검색과 사용자 격리 테스트, F5 메모리 화면(`/memory`), `process_ended_sessions`(cron). 3단계 회원 완료 — `django-allauth` 소셜 로그인(구글·카카오), 비밀번호 재설정, 이메일 인증·바꾸기, 아이디 또는 이메일 로그인, 로그인·가입 카드에 소셜 버튼 (platform.md 로그인 · 회원 구현 메모). 개인정보처리방침 완료 (2026-12-14) — `/privacy`, 함께 볼 사람 이름을 LLM에 보내지 않기, 소셜 계정은 사용자 번호만 저장, 로그인 기록 최소화, 함께 볼 사람 지우기(F8에서 앞당김) (platform.md 데모 운영 규칙 · 개인정보 메모). 사후 LLM 판정 완료 (2026-12-14) — 안전 + 톤·길이 소형 모델 1회, 비스트리밍은 재작성 전에·스트리밍은 보낸 뒤 백그라운드, 평가셋 후보 자동 저장과 관리 화면 (agents.md 에이전트 명세 ⑤ 구현 메모). 판정 평가셋·채점 도구(`evals/judge.yaml`, `python -m evals.judge`). **남은 것 (모두 실제 키 필요):** 실제 모델로 첫 문장 ≤ 3초 측정, 판정 평가 실행, 실제 공급자 키로 소셜 로그인 확인(배포 주소 `paljapick.onrender.com` 준비됨).
 
 > **우선순위가 밀릴 때:** M4의 메모리(F5)와 소셜 로그인을 뒤로 미룬다. 그래도 "계산 근거 + 지식 근거 + 멀티 에이전트 + 스트리밍"은 보여줄 수 있다.
 
----
 
-## 11. 새 레포 이전 계획
+## ℹ️ 새 레포 이전 계획
 
 **원칙:** 팀 프로젝트로 함께 만든 부분은 원 팀의 작업으로 남기고, 고도화 부분은 본인 작업으로 구분한다.
 
@@ -520,20 +588,19 @@ paljapick/                    # 새 레포
 7. **원본 레포:** 그대로 둔다. 원본 README 맨 위에 "고도화 버전은 champ-py-bigdata/<새 이름>에서 진행"이라는 링크를 추가할지 원 팀원들과 정한다.
 8. 레포 이름: `paljapick` (결정)
 
----
 
-## 12. 열린 질문
+## ℹ️ 열린 질문
 
 각 항목에 v0.2 권장안을 적었다. 결정하면 "결정" 칸을 채운다.
 
 | # | 질문 | 권장안 | 결정 |
 |---|---|---|---|
-| 1 | **유파 기준** (자시, 시간 보정, 신강약, 오행 비율, 12운성) | 사용자가 고를 수 있는 설정으로 두고 기본값을 정한다 (4.1) | **결정 (2026-12-11):** 기본값은 30분 보정 / 23시 기준 자시(야자시/조자시 스위치로 변경 가능) / 위치 가중 점수(득령·득지·득세로 나눠 표시) / 8글자 단순 개수 / 양생음사. 대운수 정밀 계산과 월률분야 지장간 표는 고정. **추가 결정:** 자시는 등록 화면의 야자시/조자시 스위치(기본 꺼짐)로 고르고 미확정 상태는 두지 않음(2026-12-12, 포스텔러 방식에 맞춤) / 득령은 사령 기준 / v1 화면은 야자시/조자시 스위치·오행 토글만 노출 / 대운은 연도 + 만 나이로 표기 / 신강·신약은 "팔자픽 기준"으로 공개(골든셋 대상 아님)  **추가 결정(2026-12-12):** 시태양시·합 오행 변화·조후·궁성 스위치를 고급 설정으로 노출(기본 꺼짐, 4.3) |
-| 2 | **DB 전환** | **PostgreSQL + pgvector로 전환**하고 처음부터 벡터도 여기에 둔다. `managed=False` 정리를 어차피 해야 하고, 메모리 삭제가 트랜잭션으로 확실해진다. 기존 데이터는 옮기지 않고 fixture로 시작 | **결정:** PostgreSQL + pgvector (배포는 Railway PostgreSQL) |
-| 3 | **LLM 공급자·모델·예산** | OpenAI 유지 + `init_chat_model`. 예산 = 메시지당 호출 수(평균 3) × 평균 토큰 × 단가 × 예상 메시지 수로 추정. **OpenAI 대시보드 월 한도 + 사용자별 일일 50건 제한**을 함께 건다. 모델명은 시작 시점 단가를 보고 정한다 | **보류:** 예산 미정. M3에서 메시지당 비용을 실측한 뒤 결정. 그때까지 OpenAI 월 한도 + 서비스 하루 상한 + 체험 계정 제한으로 막음 (platform.md 4장) |
-| 4 | **지식 문서 작성·검수** | 혼자 작성. 핵심 31개를 M0부터 하루 1~2개씩. LLM 초안 허용, 직접 검수(`reviewed: true`) 필수 | **형식 확정 (2026-12-12):** 5.2 + `knowledge/README.md`, CI에서 형식 검사 |
+| 1 | **유파 기준** (자시, 시간 보정, 신강약, 오행 비율, 12운성) | 사용자가 고를 수 있는 설정으로 두고 기본값을 정한다 (유파 설정) | **결정 (2026-12-11):** 기본값은 30분 보정 / 23시 기준 자시(야자시/조자시 스위치로 변경 가능) / 위치 가중 점수(득령·득지·득세로 나눠 표시) / 8글자 단순 개수 / 양생음사. 대운수 정밀 계산과 월률분야 지장간 표는 고정. **추가 결정:** 자시는 등록 화면의 야자시/조자시 스위치(기본 꺼짐)로 고르고 미확정 상태는 두지 않음(2026-12-12, 포스텔러 방식에 맞춤) / 득령은 사령 기준 / v1 화면은 야자시/조자시 스위치·오행 토글만 노출 / 대운은 연도 + 만 나이로 표기 / 신강·신약은 "팔자픽 기준"으로 공개(골든셋 대상 아님)  **추가 결정(2026-12-12):** 시태양시·합 오행 변화·조후·궁성 스위치를 고급 설정으로 노출(기본 꺼짐, 오행 해석 보정) |
+| 2 | **DB 전환** | **PostgreSQL + pgvector로 전환**하고 처음부터 벡터도 여기에 둔다. `managed=False` 정리를 어차피 해야 하고, 메모리 삭제가 트랜잭션으로 확실해진다. 기존 데이터는 옮기지 않고 fixture로 시작 | **결정:** PostgreSQL + pgvector (배포는 Neon PostgreSQL, 2026.12.17) |
+| 3 | **LLM 공급자·모델·예산** | OpenAI 유지 + `init_chat_model`. 예산 = 메시지당 호출 수(평균 3) × 평균 토큰 × 단가 × 예상 메시지 수로 추정. **OpenAI 대시보드 월 한도 + 사용자별 일일 50건 제한**을 함께 건다. 모델명은 시작 시점 단가를 보고 정한다 | **보류:** 예산 미정. M3에서 메시지당 비용을 실측한 뒤 결정. 그때까지 OpenAI 월 한도 + 서비스 하루 상한 + 체험 계정 제한으로 막음 (platform.md 데모 운영 규칙 · 개인정보) |
+| 4 | **지식 문서 작성·검수** | 혼자 작성. 핵심 31개를 M0부터 하루 1~2개씩. LLM 초안 허용, 직접 검수(`reviewed: true`) 필수 | **형식 확정 (2026-12-12):** 지식 문서 형식 + `knowledge/README.md`, CI에서 형식 검사 |
 | 5 | **개인정보** | 메모리는 **사용자가 켜는 방식**(기본 꺼짐), 보관 1년 후 자동 삭제, 삭제는 즉시 DB에서 행 삭제 | |
 | 6 | **Langfuse 설치 위치** | **Cloud 무료 플랜** + 이름·출생 정보 마스킹. 직접 설치(v3)는 ClickHouse·Redis·S3(MinIO)까지 필요해 1인 운영에는 무거움 | **결정:** Cloud 무료 플랜 + 마스킹 |
-| 7 | **배포 환경** | VM 한 대에 Docker Compose (web + postgres) | **보류 (2026-12-11):** 1순위 후보는 Railway(설정 파일 준비됨). 기존 계정의 무료 체험이 끝나 유료 플랜이 필요해, 플랫폼·시점을 나중에 정한다. 운영 성격은 포트폴리오 데모 (platform.md) |
+| 7 | **배포 환경** | VM 한 대에 Docker Compose (web + postgres) | **결정 (2026.12.17):** Render 무료 웹 + Neon 무료 PostgreSQL + GitHub Actions 하루 1회 작업. Railway는 유료 플랜이 필요해 제외(설정은 platform.md에 보존). 운영 성격은 포트폴리오 데모 (platform.md 배포) |
 | 8 | **로그인** | 소셜 로그인 + 기존 방식 보강 | **결정:** `django-allauth` 구글·카카오 + 기존 아이디·비밀번호 유지(보안 보강) + 체험 계정 |
 | 9 | **프론트엔드** | Django 템플릿 유지, 이미지 UI → HTML/CSS, 디자인 토큰 | **결정:** 개편. 시안(디자인 토큰)은 나중에 받아 `tokens.css` 교체 |

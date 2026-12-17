@@ -1,14 +1,36 @@
-# 사주 엔진 골든셋 확인표
+<div align="center">
 
-포스텔러 만세력(pro.forceteller.com)에 아래 입력을 넣고, 결과 네 기둥이 엔진 값과 같은지 확인한다.
+# 만세력 계산 엔진 골든셋 사람 확인표
 
-- 설정: 태어난 도시 **서울**, 조후·궁성/합 보정 **끔**, 시태양시 **끔**, 야자시/조자시는 표에 **켬**이라고 적힌 사례만 켠다.
-- 이름은 아무거나(예: 테스트). 성별은 표대로.
-- 같으면 `tests/golden_saju.json`의 그 항목에 `"verified": true`, `"checked_on": "YYYY-MM-DD"`를 적는다.
-- 다르면 `expected`를 포스텔러 값으로 고치고 `note`에 무엇이 달랐는지 적는다. (테스트가 실패해 엔진을 고치게 된다)
+> 포스텔러 만세력 입력 ⇒ 네 기둥 비교 ⇒ `tests/golden_saju.json` 확인 표시<br/>
+입춘 · 절입 경계 · 자시 · 표준시 변경 · 서머타임 사례 확인용<br/>
+
+![pytest](https://img.shields.io/badge/pytest-Golden%20Set-555555?style=flat-square&logo=pytest&logoColor=white&labelColor=0A9EDC)
+![Saju Engine](https://img.shields.io/badge/Saju%20Engine-Meeus%20VSOP87-555555?style=flat-square&logo=python&logoColor=white&labelColor=3776AB)
+
+[전체 README](../README.md) · [설계 문서](design.md) · [기능 명세](features.md) · [플랫폼 및 보안](platform.md)
+
+</div>
+
+| 항목 | 내용 |
+| --- | --- |
+| 기준 사이트 | 포스텔러 만세력 (pro.forceteller.com) |
+| 대상 파일 | `tests/golden_saju.json` |
+| 확인 방법 | 아래 입력을 넣고 결과 네 기둥이 엔진 값과 같은지 비교 |
+
+## ℹ️ 확인 방법
+
+| 항목 | 내용 |
+| --- | --- |
+| 설정 | 태어난 도시 **서울** · 조후 · 궁성/합 보정 **끔** · 시태양시 **끔** · 야자시/조자시는 표에 **켬**이라고 적힌 사례만 켬 |
+| 이름 · 성별 | 이름 아무거나 (예: 테스트) · 성별은 표대로 |
+| 같을 때 | 해당 항목에 `"verified": true` · `"checked_on": "YYYY-MM-DD"` |
+| 다를 때 | `expected`를 포스텔러 값으로 수정 · `note`에 차이 기록 ⇒ 테스트 실패 ⇒ 엔진 수정 |
+
+## ℹ️ 확인표
 
 | # | id | 입력 (달력 · 날짜 · 시각 · 성별) | 야자시 | 연주 | 월주 | 일주 | 시주 | 확인 |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | ipchun-2024-before | 양력 · 2024-02-04 · 16:20 · 여 |  | 癸卯 | 乙丑 | 戊戌 | 庚申 |  |
 | 2 | ipchun-2024-after | 양력 · 2024-02-04 · 18:20 · 남 |  | 甲辰 | 丙寅 | 戊戌 | 辛酉 |  |
 | 3 | ipchun-1990-before | 양력 · 1990-02-04 · 10:10 · 남 |  | 己巳 | 丁丑 | 庚子 | 辛巳 |  |

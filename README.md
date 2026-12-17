@@ -13,9 +13,9 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-Agents-555555?style=flat-square&logo=langchain&logoColor=white&labelColor=1C3C3C)
 ![LangChain](https://img.shields.io/badge/LangChain-Gateway-555555?style=flat-square&logo=langchain&logoColor=white&labelColor=1C3C3C)
 ![OpenAI](https://img.shields.io/badge/OpenAI-gpt--4o--mini-555555?style=flat-square&logo=openai&logoColor=white&labelColor=412991)
-![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-555555?style=flat-square&logo=githubactions&logoColor=white&labelColor=2088FF)
+![Render](https://img.shields.io/badge/Render-Deploy-555555?style=flat-square&logo=render&logoColor=white&labelColor=000000)
 
-[설계 문서](docs/design.md) · [기능 명세](docs/features.md) · [에이전트](docs/agents.md) · [기술 스택](docs/tech-stack.md) · [플랫폼 · 보안](docs/platform.md) · [팀 프로젝트 v1.0](https://github.com/champ-py-bigdata/paljapick/tree/v1.0)
+[배포 사이트](https://paljapick.onrender.com) · [설계 문서](docs/design.md) · [기능 명세](docs/features.md) · [에이전트](docs/agents.md) · [기술 스택](docs/tech-stack.md) · [플랫폼 및 보안](docs/platform.md) · [팀 프로젝트 v1.0](https://github.com/champ-py-bigdata/paljapick/tree/v1.0)
 
 </div>
 
@@ -23,7 +23,8 @@
 | --- | --- |
 | 개발 기간 | 팀 프로젝트 `v1.0` \~ 2025.09 · 멀티 에이전트 + RAG 고도화 2026.12 \~ 진행 중 |
 | 개발 형태 | 팀 프로젝트 (4인) ⇒ 고도화 1인 개발 |
-| 현재 단계 | M5 궁합 · 평가 · 발표 준비 (배포 보류 · 체험 계정 준비 완료) |
+| 현재 단계 | M5 평가 · 발표 준비 · 무료 배포 완료 (2026.12.17) |
+| 배포 | [paljapick.onrender.com](https://paljapick.onrender.com) · Render 무료 웹 + Neon 무료 Postgres · 15분 유휴 후 첫 접속 약 1분 대기 |
 
 ## ℹ️ 프로젝트 소개
 
@@ -46,29 +47,84 @@
 | 사주 사실 일치 | 답변 속 일간 · 오행 · 십성 = 엔진 값 **100%** | Verifier 규칙 교정 구현 · 실제 모델 LLM 판정 실측 전 |
 | 근거 인용 | 명리 개념 설명 시 지식 문서 출처 **1개 이상** | 근거 카드 구현 · 지식 문서 검수 전 |
 | 개인화 | 재방문 사용자에게 **이전 상담 맥락** 반영 | 상담 메모리 구현 · 사용자 격리 테스트 |
-| 응답 속도 | 첫 문장 **3초 이내** · 전체 15초 이내 | 문장 단위 SSE 스트리밍 구현 · 실제 모델 측정 전 |
+| 응답 속도 | 첫 문장 **3초 이내** · 전체 15초 이내 | 문장 단위 SSE 스트리밍 구현 · `--stream` 측정 도구 완료 · 실제 모델 측정 예정 |
 
 ## ℹ️ 주요 기능
 
 | 구분 | 기능 | 설명 | 상태 |
 | --- | --- | --- | :---: |
-| 사주 | F1 출생 정보 입력 | 내 사주 · 함께 볼 사람 등록 · 윤달 · 야자시 · 출생 시간 모름 처리 | ✅ |
+| 사주 | F1 출생 정보 입력 | 내 사주 · 함께 볼 사람 등록 · 윤달 · 야자시 · 출생 시간 모름 · 태어난 도시 (국내 33곳) | ✅ |
 | | F2 만세력 명식표 | 실제 계산한 사주팔자 · 오행 · 십성 · 지장간 · 12운성 · 합충 · 대운 · 세운 + AI 한 줄 풀이 | ✅ |
 | 상담 | F3 카테고리 상담 채팅 | 9개 카테고리 · 멀티 에이전트 답변 · 진행 단계 표시 · 문장 단위 스트리밍 | ✅ |
 | | F4 근거 카드 | 답변에 쓰인 사주 근거 · 명리 지식 출처 카드 | ✅ |
 | | F5 상담 메모리 | 이전 상담 요약 기억 · 사용자가 켜기 · 보기 · 삭제 | ✅ |
 | | F8 궁합 | 상담 중 함께 볼 사람 불러오기 · 두 명식 비교 근거로 답변 | ✅ |
 | | F9 답변 피드백 | 답변별 👍 · 👎 ⇒ 평가셋 후보로 활용 | ✅ |
-| | F6 상담 요약 | 상담별 요약 저장 · 확인된 이메일로 발송 · 구조화 리포트 · PDF는 예정 | 🛠️ |
-| | F7 운세 흐름 타임라인 | 대운 · 세운 · 월운 그래프와 해석 | 📅 |
+| | F6 상담 리포트 | 고민 · 핵심과 근거 · 시기 · 실천 과제 네 칸 · PDF 저장 · 확인된 이메일로 발송 | ✅ |
+| | F7 운세 흐름 타임라인 | 대운 · 세운 · 월운 막대 그래프 · 확장 / 유지 / 정비 · 이 시기 상담하기 | ✅ |
 | 회원 | 체험 계정 | 예시 사주로 가입 없이 상담 · 하루 20건 · 7일 뒤 삭제 | ✅ |
 | | 회원 기능 | 구글 · 카카오 소셜 로그인 · 비밀번호 재설정 · 이메일 인증 | ✅ |
 | | 개인정보 보호 | `/privacy` · 함께 볼 사람 이름 LLM 미전송 · 소셜 계정은 사용자 번호만 저장 | ✅ |
 | 운영 | 사용량 관리 | 서비스 하루 LLM 호출 상한 · 메시지당 사용량 · 비용 기록 | ✅ |
+| | 하루 1회 작업 | GitHub Actions 매일 03:00 ⇒ 끝난 상담 메모리 저장 · 만료 체험 계정 삭제 | ✅ |
 
 > 상담 카테고리: 연애/인간관계 · 금전/재물 · 진로/학업 · 건강/생활습관 · 성격/자아성찰 · 심리/감정관리 · 미래예측 · 결정도우미 · 사주풀이
 
-<!-- 화면 캡처 자리: docs/images/ 에 명식표 · 상담 채팅 · 근거 카드 캡처를 넣은 뒤 "대표 화면" 구역 추가 -->
+## ℹ️ 대표 화면
+
+### 1️⃣ 운세 흐름 타임라인 (F7)
+
+<div align="center">
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/images/flow-daeun-link.png" width="320" alt="명식표 대운 칸과 운세 흐름 보기 링크" /></td>
+<td align="center" valign="top"><img src="docs/images/flow-timeline.png" width="300" alt="대운 · 세운 · 월운 막대 그래프" /></td>
+</tr>
+<tr>
+<td align="center"><sub>명식표 대운 칸 ⇒ 운세 흐름 보기</sub></td>
+<td align="center"><sub>대운 · 세운 · 월운 막대 그래프 · 구간별 풀이 · 이 시기 상담하기</sub></td>
+</tr>
+</table>
+</div>
+
+- 막대 높이: 확장 / 유지 / 정비 · LLM 없이 계산 규칙 (신강약 + 천간 · 지지 십성)
+- 지나지 않은 시기마다 상담 버튼 ⇒ 그 시기를 넣은 미래예측 상담 시작
+
+### 2️⃣ 상담 리포트 (F6)
+
+<div align="center">
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/images/report.png" width="300" alt="상담 리포트 네 칸 화면" /></td>
+<td align="center" valign="top"><img src="docs/images/report-print.png" width="300" alt="PDF 저장용 인쇄 화면" /></td>
+</tr>
+<tr>
+<td align="center"><sub>고민 · 핵심과 근거 · 시기별 조언 · 실천 과제</sub></td>
+<td align="center"><sub>PDF로 저장 (메뉴 · 버튼 뺀 인쇄 화면)</sub></td>
+</tr>
+</table>
+</div>
+
+- 근거 카드: 상담 답변 아래 카드 문구 그대로 · LLM은 카드 번호만 선택
+- 모든 칸 위험 표현 검사 (상담 답변과 같은 규칙)
+
+### 3️⃣ 태어난 도시 (시태양시)
+
+<div align="center">
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/images/register-city.png" width="230" alt="사주 등록 화면의 태어난 도시 선택" /></td>
+<td align="center" valign="top"><img src="docs/images/saju-card-city.png" width="300" alt="명식표 프로필의 출생지 표시" /><br/><br/><img src="docs/images/saju-settings-city.png" width="300" alt="명식표 계산 설정의 출생지 변경" /></td>
+</tr>
+<tr>
+<td align="center"><sub>사주 등록 · 국내 33개 시 · 군 선택</sub></td>
+<td align="center"><sub>명식표 출생지 표시 · 계산 설정에서 도시 변경</sub></td>
+</tr>
+</table>
+</div>
+
+- 시태양시 켬 ⇒ 도시 경도로 시간 보정 (서울 · 울릉 약 16분 차이 ⇒ 시주가 바뀔 수 있음)
+- 기본 계산 (30분 보정)은 도시와 무관
 
 ## ℹ️ 시스템 구성
 
@@ -224,6 +280,44 @@ flowchart LR
 
 </details>
 
+### 5️⃣ 배포 구성
+
+```mermaid
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
+    'lineColor': '#94a3b8',
+    'edgeLabelBackground': '#ffffff'
+  },
+  'flowchart': { 'wrappingWidth': 500 }
+}}%%
+flowchart LR
+    P["<b>main push</b><br/><small>PR 병합</small>"]
+    CI["<b>GitHub Actions CI</b><br/><small>test · secrets · docker</small>"]
+    RW["<b>Render 무료 웹</b><br/><small>Docker · 싱가포르 · 512MB<br/>CI 통과 커밋만 자동 배포</small>"]
+    NE[("<b>Neon 무료 Postgres</b><br/><small>pgvector · 싱가포르</small>")]
+    DJ["<b>Daily jobs</b><br/><small>GitHub Actions · 매일 03:00<br/>상담 메모리 · 체험 계정 정리</small>"]
+    U["<b>사용자</b><br/><small>paljapick.onrender.com</small>"]
+    P --> CI -->|통과| RW
+    RW <--> NE
+    DJ --> NE
+    U --> RW
+    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    class P,U,NE gray
+    class CI,RW,DJ blue
+```
+
+| 항목 | 내용 |
+| --- | --- |
+| 웹 | Render 무료 웹 서비스 (`render.yaml` Blueprint) · `/healthz` 헬스 체크 · 시작 시 `migrate` |
+| DB | Neon 무료 Postgres + pgvector (만료 없음 · 카드 등록 없음) |
+| 하루 1회 작업 | `.github/workflows/cron.yml` · `process_ended_sessions` · `purge_trials` · 레포 Secrets 없으면 건너뜀 |
+| 비밀값 | Render 환경 변수 · GitHub Secrets (레포에 키 없음) |
+| 비용 | 플랫폼 0원 · LLM API 사용료 별도 (서비스 하루 호출 상한으로 제한) |
+| 한계 | 15분 유휴 후 잠듦 ⇒ 첫 접속 약 1분 · Railway 설정 (`railway.json`)은 유료 전환 대비 보존 |
+
 ## ℹ️ 기술 스택
 
 | 구분 | 기술 |
@@ -234,18 +328,19 @@ flowchart LR
 | 사주 엔진 | ![Pure Python](https://img.shields.io/badge/Pure%20Python-Engine-555555?style=flat-square&logo=python&logoColor=white&labelColor=3776AB) ![korean-lunar-calendar](https://img.shields.io/badge/korean--lunar--calendar-음양력-555555?style=flat-square&logo=python&logoColor=white&labelColor=3776AB) ![tzdata](https://img.shields.io/badge/tzdata-표준시%20·%20서머타임-555555?style=flat-square&logo=python&logoColor=white&labelColor=3776AB) |
 | 데이터베이스 | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-555555?style=flat-square&logo=postgresql&logoColor=white&labelColor=4169E1) ![SQLite](https://img.shields.io/badge/SQLite-Local%20Dev-555555?style=flat-square&logo=sqlite&logoColor=white&labelColor=003B57) |
 | 프론트엔드 | ![HTML5](https://img.shields.io/badge/HTML5-Template-555555?style=flat-square&logo=html5&logoColor=white&labelColor=E34F26) ![CSS3](https://img.shields.io/badge/CSS3-Design%20Token-555555?style=flat-square&logo=css3&logoColor=white&labelColor=1572B6) ![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-555555?style=flat-square&logo=javascript&logoColor=black&labelColor=F7DF1E) |
-| 인프라 · 도구 | ![Docker](https://img.shields.io/badge/Docker-Compose-555555?style=flat-square&logo=docker&logoColor=white&labelColor=2496ED) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-555555?style=flat-square&logo=githubactions&logoColor=white&labelColor=2088FF) ![Sentry](https://img.shields.io/badge/Sentry-Error%20Tracking-555555?style=flat-square&logo=sentry&logoColor=white&labelColor=362D59) ![uv](https://img.shields.io/badge/uv-Package-555555?style=flat-square&logo=uv&logoColor=white&labelColor=DE5FE9) ![Ruff](https://img.shields.io/badge/Ruff-Lint-555555?style=flat-square&logo=ruff&logoColor=black&labelColor=D7FF64) ![pytest](https://img.shields.io/badge/pytest-Test-555555?style=flat-square&logo=pytest&logoColor=white&labelColor=0A9EDC) |
+| 인프라 · 도구 | ![Render](https://img.shields.io/badge/Render-Free%20Web-555555?style=flat-square&logo=render&logoColor=white&labelColor=000000) ![Neon](https://img.shields.io/badge/Neon-Postgres-555555?style=flat-square&logo=postgresql&logoColor=white&labelColor=00E599) ![Docker](https://img.shields.io/badge/Docker-Compose-555555?style=flat-square&logo=docker&logoColor=white&labelColor=2496ED) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI%20·%20Cron-555555?style=flat-square&logo=githubactions&logoColor=white&labelColor=2088FF) ![Sentry](https://img.shields.io/badge/Sentry-Error%20Tracking-555555?style=flat-square&logo=sentry&logoColor=white&labelColor=362D59) ![uv](https://img.shields.io/badge/uv-Package-555555?style=flat-square&logo=uv&logoColor=white&labelColor=DE5FE9) ![Ruff](https://img.shields.io/badge/Ruff-Lint-555555?style=flat-square&logo=ruff&logoColor=black&labelColor=D7FF64) ![pytest](https://img.shields.io/badge/pytest-Test-555555?style=flat-square&logo=pytest&logoColor=white&labelColor=0A9EDC) |
 
 ## ℹ️ 평가
 
 | 대상 | 방법 | 목표 | 결과 | 판정 |
 | --- | --- | --- | --- | :---: |
 | 1️⃣ 사주 엔진 | 골든셋 54건 · 천문연 음양력 92일 · 절기 시각 | 100% 일치 | 전부 통과 (골든셋은 엔진 결과 기준 회귀 테스트) | ✅ |
-| 2️⃣ 검색 | 질문 · 정답 문서 30쌍 | Recall@5 ≥ 0.8 | hybrid Recall@5 **0.967** · MRR **0.919** | ✅ |
+| 2️⃣ 검색 | 질문 · 정답 문서 30쌍 · 해시 임베딩 오프라인 평가 | Recall@5 ≥ 0.8 | hybrid Recall@5 **0.967** · MRR **0.919** | ✅ |
 | 3️⃣ 시나리오 | 예시 사주 4개 · 30문항 (규칙 모드) | 30개 동작 | 동작 **30/30** · 경로 26/30 | ⚠️ |
-| 4️⃣ 사실 일치 | 30문항 × LLM 판정 | ≥ 95% | 실제 모델 실행 전 | 📅 |
-| 5️⃣ 비교 실험 | 기존 단일 호출 vs 신규 파이프라인 | 사실 일치 · 근거 인용 · 지연 · 비용 | M5 예정 | 📅 |
-| 자동 테스트 | `uv run pytest` | 전부 통과 | **737개 통과** (2026.12.16) | ✅ |
+| 4️⃣ 사실 일치 | 30문항 × LLM 판정 | ≥ 95% | 측정 예정 (실제 모델) | 📅 |
+| 5️⃣ 첫 문장 시간 | 30문항 스트리밍 경로 (`--stream`) | 3초 이내 | 측정 도구 완료 · 측정 예정 | 📅 |
+| 6️⃣ 비교 실험 | v1.0 단일 호출 기준선 vs 신규 파이프라인 (`--baseline` · `evals.compare`) | 사실 일치 · 안전 · 지연 · 비용 | 기준선 · 비교표 도구 완료 · 측정 예정 | 📅 |
+| 자동 테스트 | `uv run pytest` | 전부 통과 | **771개 통과** (2026.12.17) | ✅ |
 
 <details>
 <summary><b>2️⃣ 검색 평가</b></summary>
@@ -290,7 +385,8 @@ xychart-beta
 | 위험 주제 (의료 · 투자 · 법률 · 자해) | 4 |
 | 개념 · 이어 묻기 · 잡담 · 범위 밖 · 복합 | 8 |
 
-- 실행: `uv run python -m evals.scenarios --judge` · 결과 `evals/results/`
+- 실행: `uv run python -m evals.scenarios --judge` (첫 문장 시간까지 `--stream`) · 결과 `evals/results/`
+- 비교 실험: `--baseline --judge` 결과와 신규 결과를 `uv run python -m evals.compare <기준선> <신규>`로 한 표 비교 (좋아짐 ▲ · 나빠짐 ▼)
 - 규칙 모드 결과 (2026.12.13): 규칙 분류기가 이어 묻기 · 잡담 · 범위 밖 4문항 구분 실패 ⇒ 실제 Router 모델로 재측정 필요
 - 사실 일치율 측정 2가지: 규칙 (Counselor 첫 초안 vs 최종) · LLM 판정 (최종 답변 주장 vs 엔진 값)
 
@@ -330,7 +426,7 @@ uv run ruff check .
 | `paljapick.settings.test` | 테스트 (pytest) |
 | `paljapick.settings.prod` | 운영 · `SECRET_KEY` · `DATABASE_URL` 없으면 시작 안 함 |
 
-> 배포 = Railway 1순위 후보 · `Dockerfile` · `railway.json` · 운영 설정 준비 완료 · 시점은 보류 ([platform.md](docs/platform.md))
+> 배포 = Render 무료 웹 + Neon + GitHub Actions (`render.yaml` · `.github/workflows/cron.yml`) · 순서 · 한계는 [platform.md](docs/platform.md)
 
 ## ℹ️ 프로젝트 구조
 
@@ -355,7 +451,8 @@ paljapick/
 | [`docs/design.md`](docs/design.md) | 고도화 설계 · 엔진 · RAG · 평가 · 로드맵 |
 | [`docs/agents.md`](docs/agents.md) | 공유 상태 · 그래프 · 에이전트별 상세 (기준 문서) |
 | [`docs/features.md`](docs/features.md) | 사용자 기능 F1 \~ F9 · 관리자 기능 · 비기능 요구사항 |
-| [`docs/platform.md`](docs/platform.md) | 배포 · 보안 · 소셜 로그인 · 개인정보 · 프론트엔드 |
+| [`docs/platform.md`](docs/platform.md) | 플랫폼 및 보안 · 배포 · 소셜 로그인 · 개인정보 · 프론트엔드 |
+| [`docs/golden-checklist.md`](docs/golden-checklist.md) | 사주 엔진 골든셋 54건 사람 확인표 |
 | [`docs/tech-stack.md`](docs/tech-stack.md) | 기술 선택 이유 |
 | [`knowledge/README.md`](knowledge/README.md) | 지식 문서 형식 · 검수 규칙 |
 
@@ -373,10 +470,10 @@ paljapick/
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
 flowchart LR
-    M0["<b>M0</b><br/><small>정리 · 보안 · 배포 준비</small>"] --> M1["<b>M1</b><br/><small>사주 엔진 · 그래프 골격</small>"] --> M2["<b>M2</b><br/><small>RAG</small>"] --> M3["<b>M3</b><br/><small>에이전트 그래프</small>"] --> M4["<b>M4</b><br/><small>스트리밍 · 메모리 · 회원</small>"] --> D["<b>D</b><br/><small>시안 적용</small>"] --> M5["<b>M5</b><br/><small>궁합 · 평가 · 발표</small>"]
+    M0["<b>M0</b><br/><small>정리 · 보안 · 배포 준비</small>"] --> M1["<b>M1</b><br/><small>사주 엔진 · 그래프 골격</small>"] --> M2["<b>M2</b><br/><small>RAG</small>"] --> M3["<b>M3</b><br/><small>에이전트 그래프</small>"] --> M4["<b>M4</b><br/><small>스트리밍 · 메모리 · 회원</small>"] --> D["<b>D</b><br/><small>시안 적용</small>"] --> DP["<b>배포</b><br/><small>Render + Neon</small>"] --> M5["<b>M5</b><br/><small>궁합 · 평가 · 발표</small>"]
     classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
     classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
-    class M0,M1,M2,D green
+    class M0,M1,M2,D,DP green
     class M3,M4,M5 yellow
 ```
 
@@ -388,12 +485,15 @@ flowchart LR
 | M3 에이전트 그래프 | 전체 노드 · 상담 화면 · 근거 카드 · 피드백 · 체험 계정 · 시나리오 평가 | 🛠️ 실제 모델 평가 · 비용 실측 남음 |
 | M4 스트리밍 · 메모리 · 회원 | SSE · 진행 단계 UI · 상담 메모리 · 소셜 로그인 · 개인정보처리방침 · 사후 LLM 판정 | 🛠️ 첫 문장 3초 측정 · 소셜 로그인 실제 확인 남음 |
 | D 시안 적용 | 옛 화면 정리 · 내 사주 화면 재구성 · 명도 대비 · 키보드 점검 · 제목 글꼴 직접 호스팅 | ✅ |
-| M5 궁합 · 평가 · 발표 | F8 궁합 · 비교 실험 · 평가 리포트 · 그래프 시각화 | 🛠️ F8 궁합 완료 |
+| 배포 | Render 무료 웹 + Neon 무료 Postgres · CI 통과 커밋 자동 배포 · GitHub Actions 하루 1회 작업 | ✅ |
+| M5 궁합 · 평가 · 발표 | F8 궁합 · F6 리포트 · F7 타임라인 · 태어난 도시 · 비교 실험 도구 · 실측 · 발표 | 🛠️ 기능 완료 · 실측 예정 |
 
 ### 2️⃣ 주요 결정
 
 | 결정 | 이유 |
 | --- | --- |
+| 배포 = Render 무료 웹 + Neon (Railway 대신) | Railway 무료 체험 종료 ⇒ 월 $5 이상 · Render 무료 DB는 30일 만료 ⇒ DB만 Neon |
+| PDF = 브라우저 인쇄 (`@media print`) | WeasyPrint 등은 시스템 라이브러리 필요 ⇒ Docker 이미지 증가 |
 | 만세력 엔진 직접 구현 (순수 파이썬 · Django 의존 없음) | 자시 처리 · 신강약 가중치 등 명리 규칙 직접 통제 · 외부 라이브러리는 기준 불명확 |
 | 유파 차이를 `SajuConfig` 사용자 설정으로 | 자시 처리 · 신강약 판정에 정해진 표준 없음 · 만세력 서비스마다 처리가 다름 |
 | 골든셋 주 기준 = 포스텔러 만세력 · 보조 기준 = 한국천문연구원 자료 | 기본 자시 처리가 같고 야자시 스위치 제공 |
@@ -411,6 +511,7 @@ flowchart LR
 | PR | 제목은 바뀌는 내용 한 줄 · 종류 라벨 (`feat` · `fix` · `design` · `docs` · `chore`) + 단계 라벨 (`M0` \~ `M5` · `D`) |
 | 머지 | merge commit (Squash X) · 머지한 브랜치는 작업 기록으로 보존 |
 | CI | 린트 · 마이그레이션 확인 · PostgreSQL 테스트 · 배포 설정 점검 · pip-audit · gitleaks · 이미지 빌드 |
+| 배포 | main 병합 ⇒ CI 통과 ⇒ Render 자동 배포 (수동 배포 없음) |
 | 비밀 정보 | `.env` 커밋 금지 · `.env.example`만 관리 |
 
 ## ℹ️ 팀원
@@ -434,9 +535,10 @@ flowchart LR
 | 영역 | 한계 | 현재 대응 | 향후 개선 |
 | --- | --- | --- | --- |
 | 엔진 | 골든셋 54건 포스텔러 사람 확인 전 | 엔진 결과 기준 회귀 테스트 · 절기 · 일진은 천문연 자료로 확인 | 확인표(`docs/golden-checklist.md`)로 사람 확인 후 `verified` 표시 |
-| | 시태양시 출생지는 국내 도시만 | 기본값은 30분 보정 · 태어난 도시(국내 33곳) 경도로 시태양시 | 해외 출생(시간대 · 경도) |
+| | 시태양시 출생지는 국내 도시만 | 기본값은 30분 보정 · 태어난 도시 (국내 33곳) 경도로 시태양시 | 해외 출생 (시간대 · 경도) |
 | RAG | 지식 문서 31개 모두 검수 전 | 평가 · 로컬 실험만 초안 포함 색인 | 검수 후 운영 색인 · 근거 인용률 측정 |
 | | 검색 평가 질문을 문서 작성자가 작성 | BM25 유리 한계 명시 | 다른 사람이 쓴 질문 포함 50문항 · OpenAI 임베딩 비교 |
 | 평가 | 실제 모델 사실 일치율 · 첫 문장 시간 · 비용 실측 전 | 규칙 모드 · 가짜 모델 흐름을 CI에서 검증 | API 키로 `--judge` 실행 · 비교 실험 1 |
-| 운영 | 배포 보류 · 실제 공급자 소셜 로그인 미확인 | Docker · Railway 설정 · 운영 설정 점검을 CI에서 매번 실행 | 배포 후 체험 계정으로 데모 공개 |
-| 기능 | F6 구조화 리포트 · F7 운세 타임라인 미구현 | F6 요약 · 이메일 발송 유지 | M5 여유 시 구현 |
+| 운영 | 무료 플랜 잠듦 (15분 유휴 ⇒ 첫 접속 약 1분) | 헬스 체크 · CI 통과 커밋만 배포 | 사용자 증가 시 유료 플랜 · Railway 이전 |
+| | 운영 OpenAI 키 · 문의 이메일 입력 전 · 실제 공급자 소셜 로그인 미확인 | 키 없으면 고정 답변 · 체험 계정으로 화면 확인 | 키 입력 후 체험 계정 데모 공개 |
+| 기능 | F7 구간 해석이 규칙 기반 한 줄 | 십성 핵심어 · 확장 / 유지 / 정비 규칙 | Counselor 구간 해석 (캐시 포함) |
