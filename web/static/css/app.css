@@ -1565,4 +1565,83 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .summary[aria-busy="true"] { opacity: 0.6; }
 
 /* 출생지 폼: 계산 설정 폼과 줄로 나눈다 (design.md 4.3) */
-.city-form { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
+.city-form { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--color-divider); }
+
+/* F6 상담 리포트 — 고민 · 핵심과 근거 · 시기 · 실천 과제 네 칸 */
+.report { display: grid; gap: var(--space-5); }
+.report__block { padding-top: var(--space-4); border-top: 1px solid var(--color-divider); }
+.report__block:first-child { padding-top: 0; border-top: 0; }
+.report__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--text-lg); }
+.report__num {
+  display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-seal);
+  background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--text-sm);
+}
+.report__concern { margin: 0; font-size: var(--text-lg); line-height: var(--leading-normal); }
+.report__points { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-4); }
+.report__point { margin: 0 0 var(--space-2); line-height: var(--leading-normal); }
+.report__basis { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.report__card {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  background: var(--color-surface-muted); border-left: 3px solid var(--color-border-strong);
+}
+.report__card--saju { border-left-color: var(--color-primary); }
+.report__card--knowledge { border-left-color: var(--color-info); }
+.report__card-kind { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }
+.report__card-desc { color: var(--color-text-secondary); }
+.report__timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+.report__timeline li {
+  display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: var(--space-3);
+  padding-left: var(--space-3); border-left: 2px solid var(--color-primary);
+}
+.report__when { font-weight: var(--weight-bold); color: var(--color-primary-text); }
+.report__actions { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.report__actions li { display: flex; gap: var(--space-2); align-items: baseline; }
+.report__print-note { display: none; }
+.report__actions li::before {
+  content: ""; flex: none; width: 0.9rem; height: 0.9rem; border: 2px solid var(--color-border-strong);
+  border-radius: 3px; transform: translateY(0.15rem);
+}
+
+/* 리포트 PDF 저장 (브라우저 인쇄): 메뉴·버튼·안내를 빼고 리포트만 */
+@media print {
+  .site-header, .site-footer, .trial-bar, .back-link, .summary__links, .summary__print-hint,
+  [data-summary-make], [data-summary-status], [aria-labelledby="summary-share-title"], .summary__fine { display: none !important; }
+  body, .site-main { background: #fff; }
+  .panel { box-shadow: none; border: 0; padding: 0; }
+  .report__block, .report__card { break-inside: avoid; }
+  .report__print-note { display: block; margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+}
+
+/* ── F7 운세 흐름 타임라인 ──────────────────────────────────────── */
+.flow__legend { display: flex; gap: var(--space-4); margin: var(--space-3) 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.flow__legend li { display: flex; align-items: center; gap: var(--space-2); }
+.flow__swatch { display: inline-block; width: 0.875rem; height: 0.875rem; border-radius: 3px; }
+.flow__swatch--up, .flow__bar--up { background: var(--color-success); }
+.flow__swatch--keep, .flow__bar--keep { background: var(--color-info); }
+.flow__swatch--down, .flow__bar--down { background: var(--color-warning); }
+.flow__bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(4.25rem, 1fr); gap: var(--space-2); margin: 0; padding: 0 0 var(--space-2); overflow-x: auto; list-style: none; }
+.flow__col { text-align: center; }
+.flow__col--past { opacity: 0.55; }
+.flow__bar-link { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-sm, 6px); color: var(--color-text); text-decoration: none; }
+.flow__bar-link:hover { background: var(--color-surface-muted); }
+.flow__col--now .flow__bar-link { box-shadow: 0 0 0 1px var(--color-primary); background: var(--color-primary-soft); }
+.flow__track { display: flex; align-items: flex-end; width: 1.25rem; height: 4.5rem; border-radius: 4px; background: var(--color-surface-muted); }
+.flow__bar { display: block; width: 100%; border-radius: 4px; }
+.flow__bar--up { height: 100%; }
+.flow__bar--keep { height: 60%; }
+.flow__bar--down { height: 30%; }
+.flow__chars { font-family: var(--font-display); font-size: 1.125rem; font-weight: var(--weight-bold); line-height: 1.1; }
+.flow__chars > span, .flow__item-chars > span { color: var(--pillar-text); }
+.flow__when { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.flow__list { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.flow__item { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md, 10px); scroll-margin-top: var(--space-6); }
+.flow__item:target, .flow__item--now { border-color: var(--color-primary); }
+.flow__item p { margin: var(--space-1) 0; }
+.flow__item form { margin-top: var(--space-2); }
+.flow__item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.flow__item-chars { font-family: var(--font-display); font-weight: var(--weight-bold); }
+.flow__gods { color: var(--color-text-secondary); font-size: var(--text-sm); }
+.flow__phase { padding: 0 var(--space-2); border-radius: 999px; font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.flow__phase--up { background: var(--color-success-soft); color: var(--color-success); }
+.flow__phase--keep { background: var(--color-info-soft); color: var(--color-info); }
+.flow__phase--down { background: var(--color-warning-soft); color: var(--color-warning); }

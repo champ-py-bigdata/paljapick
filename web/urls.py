@@ -33,6 +33,7 @@ urlpatterns = [
     path("reading/<int:rid>", views.reading_detail, name="reading_detail"),
     path("reading/<int:rid>/city", views.reading_city, name="reading_city"),
     path("reading/<int:rid>/settings", views.reading_settings, name="reading_settings"),
+    path("reading/<int:rid>/flow", views.reading_flow, name="reading_flow"),
     path("reading/<int:rid>/oneliner", views.reading_oneliner, name="reading_oneliner"),
     path("reading/<int:rid>/delete", views.reading_delete, name="reading_delete"),
     path("privacy", views.privacy, name="privacy"),

@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from agents import report
 from consult.services.prompts_consult import build_prompt
 from core.limits import daily_limit_reached
 from core.models import ConversationMessage, ConversationSession
@@ -18,7 +19,6 @@ from llm import gateway
 
 logger = logging.getLogger(__name__)
 
-SUMMARY_PROMPT = "다음 대화 내용을 3~6개의 불릿으로 요약하고, 마지막에 '한 줄 정리:'를 붙여줘.\n\n"
 DEFAULT_SYSTEM = "너는 공손한 한국어 상담가다. 모르면 모른다고 말하고, 과장/단정은 피하라."
 LLM_DOWN = {
     "error": "llm_unavailable",
@@ -81,22 +81,28 @@ def api_consult(request):
     if data.get("summarize"):
         if not session:
             return j({"error": "session_required"}, status=400)
-        history = (
-            dialog(session.messages.filter(is_deleted=False)).order_by("created_at").values("role", "content")
+        rows = list(
+            dialog(session.messages.filter(is_deleted=False))
+            .order_by("created_at")
+            .values("role", "content", "cards")
         )
-        convo = "\n".join(f"{m['role']}: {m['content']}" for m in history)
-        if not convo:
+        if not rows:
             return j({"summary": ""})
         try:
-            out = _complete_recorded(DEFAULT_SYSTEM, SUMMARY_PROMPT + convo[-12000:], label="consult/summary")
+            with gateway.message_budget() as budget:
+                try:
+                    out = report.build(session.category.label, rows, [r["cards"] for r in rows])
+                finally:
+                    record_usage(budget.usage())
         except Exception:
             logger.exception("summary: LLM failed")
             return j(LLM_DOWN, status=503)
-        # 상담 기록 화면에서 다시 볼 수 있게 저장한다 (F6)
-        session.summary = out.text.strip()
+        # 상담 기록 화면에서 다시 볼 수 있게 저장한다 (F6). 글은 복사·텍스트 저장·메일에 쓴다
+        session.report = out.data
+        session.summary = out.text
         session.summary_updated_at = timezone.now()
-        session.save(update_fields=["summary", "summary_updated_at"])
-        return j({"summary": session.summary, "model": out.model})
+        session.save(update_fields=["report", "summary", "summary_updated_at"])
+        return j({"summary": session.summary, "report": session.report, "model": out.model})
 
     question = (data.get("question") or data.get("message") or "").strip()
     if not question:

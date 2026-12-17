@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}{{ reading.display_name }} 운세 흐름 — 팔자픽{% endblock %}
+
+{# F7 운세 흐름 타임라인: 대운 → 세운 → 월운. 막대 높이 = 확장·유지·정비, 막대를 누르면 아래 풀이로 이동 #}
+{% block content %}
+<div class="saju flow">
+  <header class="panel">
+    <p><a href="{% url 'web:reading_detail' reading.id %}">← {{ reading.display_name }} 명식으로</a></p>
+    <h1 class="section-head__title">운세 흐름</h1>
+    <p class="section-head__desc">
+      {{ flow.day_master }}({{ flow.day_master_ko }}) 일간 · {{ flow.strength|default:"강약 미상" }}
+      {% if not flow.balanced %} · 올해 앞뒤와 올해 열두 달 중 확장 {{ flow.counts.확장 }} · 유지 {{ flow.counts.유지 }} · 정비 {{ flow.counts.정비 }}{% endif %}
+    </p>
+    <ul class="flow__legend" aria-label="막대 뜻">
+      <li><span class="flow__swatch flow__swatch--up" aria-hidden="true"></span>확장</li>
+      <li><span class="flow__swatch flow__swatch--keep" aria-hidden="true"></span>유지</li>
+      <li><span class="flow__swatch flow__swatch--down" aria-hidden="true"></span>정비</li>
+    </ul>
+    <p class="field__help">
+      {% if flow.balanced %}중화 사주는 모든 구간을 유지로 보여 드려요.{% else %}{{ flow.strength }}이라 {% if flow.strength == "신약" %}힘을 보태는 기운(비겁·인성){% else %}힘을 빼 쓰는 기운(식상·재성·관성){% endif %}이 오는 때를 확장으로 봤어요.{% endif %}
+      천간과 지지가 갈리면 유지예요. 팔자픽의 단순한 기준이라 참고로만 봐 주세요.
+    </p>
+  </header>
+
+
+  {% include "saju/_flow_row.html" with title="대운" desc="10년마다 바뀌는 큰 흐름" items=flow.daeun row="daeun" empty="성별을 입력하면 대운을 볼 수 있어요." %}
+  {% include "saju/_flow_row.html" with title="세운" desc="올해와 앞뒤 2년" items=flow.seun row="seun" %}
+  {% include "saju/_flow_row.html" with title="월운" desc=flow.year|stringformat:"d"|add:"년 열두 달" items=flow.wolun row="wolun" %}
+</div>
+{% endblock %}

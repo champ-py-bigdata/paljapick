@@ -1,0 +1,44 @@
+<section class="panel" aria-labelledby="flow-{{ row }}">
+  <div class="section-head">
+    <div>
+      <h2 id="flow-{{ row }}" class="section-head__title">{{ title }}</h2>
+      <p class="section-head__desc">{{ desc }}</p>
+    </div>
+  </div>
+  {% if items %}
+    <ol class="flow__bars flow__bars--{{ row }}" aria-label="{{ title }} 흐름 그래프">
+      {% for p in items %}
+        <li class="flow__col{% if p.now %} flow__col--now{% endif %}{% if p.past %} flow__col--past{% endif %}">
+          <a class="flow__bar-link" href="#{{ p.key }}" aria-label="{{ p.when }} {{ p.stem }}{{ p.branch }} {{ p.phase }}">
+            <span class="flow__track" aria-hidden="true"><span class="flow__bar flow__bar--{{ p.phase_css }}"></span></span>
+            <span class="flow__chars" aria-hidden="true"><span class="{{ p.stem_char.css }}">{{ p.stem }}</span><span class="{{ p.branch_char.css }}">{{ p.branch }}</span></span>
+            <span class="flow__when">{% if p.now %}<strong>{% if row == "daeun" %}지금{% elif row == "seun" %}올해{% else %}이번 달{% endif %}</strong>{% else %}{{ p.when }}{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+    <ol class="flow__list">
+      {% for p in items %}
+        <li id="{{ p.key }}" class="flow__item{% if p.now %} flow__item--now{% endif %}">
+          <div class="flow__item-head">
+            <strong>{{ p.when }}{% if row == "daeun" %} · 만 {{ p.age }}세~{% endif %}</strong>
+            <span class="flow__item-chars"><span class="{{ p.stem_char.css }}">{{ p.stem }}</span><span class="{{ p.branch_char.css }}">{{ p.branch }}</span></span>
+            <span class="flow__phase flow__phase--{{ p.phase_css }}">{{ p.phase }}</span>
+          </div>
+          <p class="flow__gods">천간 {{ p.stem_god }} · 지지 {{ p.branch_god }} — {{ p.keyword }}</p>
+          <p>{{ p.text }}</p>
+          {% if can_consult and not p.past %}
+            <form method="post" action="{% url 'web:start_consult' %}">
+              {% csrf_token %}
+              <input type="hidden" name="category" value="future">
+              <input type="hidden" name="question" value="{{ p.question }}" maxlength="{{ max_question_length }}">
+              <button type="submit" class="btn btn--secondary">이 시기 상담하기</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="field__help">{{ empty }}</p>
+  {% endif %}
+</section>

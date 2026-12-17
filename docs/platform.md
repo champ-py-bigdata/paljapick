@@ -13,7 +13,7 @@
 |---|---|
 | 운영 성격 | **포트폴리오 데모.** 누구나 들어와 체험할 수 있지만 규모는 작게, 개인정보는 최소한으로 받는다 |
 | 마감 | 없음. 주 단위 일정 대신 **단계마다 배포 가능한 상태**(CI에서 이미지 빌드·운영 설정 점검 통과)를 유지한다 |
-| 배포 | **보류.** 1순위 후보는 Railway (GitHub 연동 자동 배포, `*.up.railway.app` HTTPS 주소). 기존 계정의 무료 체험이 끝나 유료 플랜이 필요해 시점·플랫폼을 나중에 정한다 |
+| 배포 | **무료 구성 우선 (1-1장):** Render 무료 웹 + Neon 무료 Postgres + GitHub Actions 하루 1회 작업. Railway(1장)는 유료 플랜(월 $5~)이 필요해 사용자가 늘면 옮긴다 |
 | DB | Railway PostgreSQL + pgvector |
 | 로그인 | **소셜 로그인(구글·카카오) 추가 + 기존 아이디·비밀번호 유지(보안 보강)** |
 | 결제 | 없음. 추가하지 않는다 (원본에도 결제 기능 없음) |
@@ -57,6 +57,34 @@ Railway 프로젝트 (private network로 연결)
 - 원래 계획은 M0 끝에 먼저 올리는 것이었지만, 플랫폼 비용을 정할 때까지 미룬다.
 - 그동안 CI가 매번 Docker 이미지 빌드와 `check --deploy`를 돌려, 결정하면 바로 올릴 수 있는 상태를 유지한다.
 - 소셜 로그인(M4)은 리디렉트 주소가 필요하므로, 그 전에는 배포 주소를 정해야 한다. 로컬 개발용 주소로 먼저 붙일 수는 있다.
+
+### 1-1. 무료 구성: Render + Neon + GitHub Actions (2026-12-17)
+
+Railway는 무료 체험이 끝나 월 $5부터 든다. 데모 단계에서는 아래 무료 조합으로 먼저 올린다. 설정은 `render.yaml`·`.github/workflows/cron.yml`·`settings/prod.py`에 있다.
+
+```
+GitHub main push → CI 통과 → Render가 Dockerfile 빌드·배포 (autoDeployTrigger: checksPass)
+
+Render 무료 웹 (싱가포르, 512MB)  ──  Neon 무료 Postgres + pgvector (싱가포르)
+                                        ↑
+GitHub Actions (매일 03:00) ─ process_ended_sessions · purge_trials 를 Neon에 직접 실행
+```
+
+| 항목 | 내용 | 한계 |
+|---|---|---|
+| 웹 | Render 무료 웹 서비스, `*.onrender.com` HTTPS 주소, 카드 없이 시작 가능 (본인 확인용 카드를 요구받았다는 사례는 있음) | 15분 동안 요청이 없으면 잠들고, 깨어나는 데 약 1분 |
+| DB | Neon 무료 (프로젝트당 1GB 저장, 월 100 CU-시간, pgvector 지원, 카드 등록 없음) | 5분 쉬면 멈췄다가 첫 쿼리에서 수백 ms 안에 깨어남. Render 무료 DB는 30일 뒤 만료라 쓰지 않는다 |
+| 하루 1회 작업 | 공개 레포라 GitHub Actions가 무료. 레포 Secrets에 `DATABASE_URL`·`SECRET_KEY`·`OPENAI_API_KEY` | 비밀값이 없으면 건너뜀. 예약 실행은 몇 분 늦을 수 있음 |
+| 헬스체크 | Render는 `Host: localhost:<PORT>`로 `/healthz`를 부른다 → `RENDER`가 있을 때만 `localhost` 허용 | |
+| 비용 | 플랫폼 0원. **LLM API 사용료는 따로** (M3 측정값 기준) | 서비스 하루 상한 `SERVICE_DAILY_LLM_CALLS`로 막는다 |
+
+**올리는 순서 (계정 만들기·키 입력은 사용자가 직접):**
+1. Neon에서 프로젝트 만들기 (지역: 싱가포르) → 직접 연결(pooler 아님) 문자열 복사
+2. Render에서 New → Blueprint → 이 레포 선택 → `DATABASE_URL`·`OPENAI_API_KEY`·`PRIVACY_CONTACT_EMAIL`·`SENTRY_DSN` 입력
+3. GitHub 레포 Settings → Secrets에 `DATABASE_URL`·`SECRET_KEY`(아무 긴 무작위 값)·`OPENAI_API_KEY` 등록 → Actions에서 Daily jobs 한 번 수동 실행
+4. 배포 직후 M0 체크리스트: 첫 문장이 실시간으로 나오는지, `/healthz` 200인지
+
+**주의:** 배포 시작 명령의 `index_knowledge --if-possible`은 검수된 지식 문서만 색인한다. 지금은 31개 모두 검수 전이라 운영에서는 근거 검색이 비어 있다. 문서 검수(`reviewed: true`)를 먼저 끝내야 한다.
 
 ---
 

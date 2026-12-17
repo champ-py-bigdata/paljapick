@@ -60,6 +60,7 @@ from saju_engine.engine import STRONG_AT as E_STRONG_AT
 from saju_engine.engine import WEAK_AT as E_WEAK_AT
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
 from saju_engine.tables import ELEMENTS as T_ELEMENTS
+from web.flow import TEN_GOD_KEYWORDS, flow_for
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -514,6 +515,7 @@ def session_summary(request, sid):
     """상담 요약 (F6, features.md F3 "요약은 상담 기록 화면에서 본다").
 
     요약은 화면의 버튼이 /api/consult(summarize)로 만들어 세션에 저장하고, 여기서는 저장된 것을 보여 준다.
+    구조화 리포트(`session.report`)가 있으면 네 칸으로, 옛 요약은 글 그대로 보여 준다. PDF는 브라우저 인쇄로 저장한다.
     """
     session = _own_session_or_404(request, sid)
     talk = dialog(session.messages.filter(is_deleted=False))  # 함께 보기 알림·카드는 세지 않는다 (F8)
@@ -524,6 +526,7 @@ def session_summary(request, sid):
         "glyph": CATEGORY_GLYPHS.get(session.category.key, "八"),
         "message_count": message_count,
         "summary_html": render_markdown(session.summary, citations=False),
+        "report": session.report if session.summary and session.report else None,
         "stale": bool(
             session.summary
             and session.summary_updated_at
@@ -563,7 +566,9 @@ def session_summary_email(request, sid):
         "사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.\n— 팔자픽"
     )
     try:
-        EmailMessage("[팔자픽] 상담 요약", body, to=[to_email]).send()
+        EmailMessage(
+            "[팔자픽] 상담 리포트" if session.report else "[팔자픽] 상담 요약", body, to=[to_email]
+        ).send()
     except Exception:
         logger.exception("summary email failed")
         messages.error(request, "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")
@@ -724,6 +729,31 @@ def reading_detail(request, rid: int):
 
 
 @login_required
+def reading_flow(request, rid: int):
+    """F7 운세 흐름 타임라인. 구간마다 확장·유지·정비와 한 줄 설명, 본인 사주면 "이 시기 상담하기"."""
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user)
+    raw = ensure_analysis(reading)
+    if raw is None:
+        messages.error(request, "출생 정보로 사주를 계산할 수 없어 운세 흐름을 보여 드릴 수 없어요.")
+        return redirect("web:reading_detail", rid=reading.id)
+    flow = flow_for(raw, timezone.localdate())
+    for row in ("daeun", "seun", "wolun"):
+        for p in flow[row]:
+            p["stem_char"] = _char(p["stem"], p["stem_god"])
+            p["branch_char"] = _char(p["branch"], p["branch_god"])
+    return render(
+        request,
+        "saju/flow.html",
+        {
+            "reading": reading,
+            "flow": flow,
+            "can_consult": reading.target_type == "SELF",
+            "max_question_length": MAX_QUESTION_LENGTH,
+        },
+    )
+
+
+@login_required
 @require_POST
 def reading_delete(request, rid: int):
     """함께 볼 사람의 사주를 지운다 (개인정보처리방침, F8 "제3자 삭제"). 그 사람을 불러온 상담과 그 상담에서 만든
@@ -856,18 +886,6 @@ ELEMENT_KEYWORDS = {
     "토": "안정 · 중재",
     "금": "결단 · 원칙",
     "수": "지혜 · 유연함",
-}
-TEN_GOD_KEYWORDS = {
-    "비견": "자립 · 주관",
-    "겁재": "경쟁 · 승부",
-    "식신": "표현 · 여유",
-    "상관": "재능 · 변화",
-    "편재": "기회 · 활동",
-    "정재": "안정 · 관리",
-    "편관": "도전 · 압박",
-    "정관": "책임 · 자리",
-    "편인": "직관 · 탐구",
-    "정인": "배움 · 도움",
 }
 SEUN_YEARS = 5  # 세운: 올해부터 5년 (design v4)
 
