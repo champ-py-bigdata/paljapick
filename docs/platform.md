@@ -44,9 +44,11 @@
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -59,8 +61,8 @@ flowchart LR
     P --> CI -->|통과 커밋만| RW
     RW <--> NE
     DJ -->|직접 실행| NE
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
     class P,NE gray
     class CI,RW,DJ blue
 ```
@@ -81,14 +83,16 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
 flowchart LR
     A["<b>① Neon</b><br/><small>프로젝트 생성 (싱가포르)<br/>직접 연결 문자열</small>"] --> B["<b>② Render</b><br/><small>New ⇒ Blueprint<br/>환경 변수 입력</small>"] --> C["<b>③ GitHub Secrets</b><br/><small>DATABASE_URL · SECRET_KEY<br/>OPENAI_API_KEY</small>"] --> D["<b>④ Daily jobs</b><br/><small>수동 1회 실행</small>"] --> E["<b>⑤ 점검</b><br/><small>/healthz 200<br/>첫 문장 실시간 표시</small>"]
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
     class A,B,C,D,E gray
 ```
 
@@ -325,14 +329,16 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
 flowchart LR
     A["<b>1차</b><br/><small>옛 화면 정리</small>"] --> B["<b>2차</b><br/><small>화면별 시안 맞추기</small>"] --> C["<b>3차</b><br/><small>명도 대비 · 키보드</small>"] --> D["<b>4차</b><br/><small>제목 글꼴 직접 호스팅</small>"]
-    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e5f1e9,stroke:#3f8f5b,stroke-width:1.5px,color:#24211d
     class A,B,C,D green
 ```
 

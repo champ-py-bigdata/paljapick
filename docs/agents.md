@@ -66,9 +66,11 @@ Router ⇒ SajuAnalyst ⇒ Retriever ⇒ Counselor ⇄ Verifier · 세션 종료
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -85,10 +87,10 @@ flowchart TB
     V --> EN(["END"])
     SM --> EN
     GR --> EN
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
-    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
-    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
+    classDef yellow fill:#f6eed9,stroke:#b8860b,stroke-width:1.5px,color:#24211d
+    classDef green fill:#e5f1e9,stroke:#3f8f5b,stroke-width:1.5px,color:#24211d
     class ST,EN gray
     class R,SA,RT,C,V blue
     class SM,GR yellow
