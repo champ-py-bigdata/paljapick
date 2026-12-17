@@ -1,4 +1,4 @@
-"""운영(Railway) 설정. 필수 환경 변수가 없으면 시작하지 않는다."""
+"""운영(Railway · Render) 설정. 필수 환경 변수가 없으면 시작하지 않는다."""
 
 import os
 
@@ -14,15 +14,15 @@ if not SECRET_KEY or SECRET_KEY.startswith(("dev-", "change-me")):
 if not os.getenv("DATABASE_URL"):
     raise ImproperlyConfigured("운영 환경에는 DATABASE_URL 환경 변수가 필요합니다.")
 
-# Railway가 넣어 주는 공개 도메인을 자동으로 허용
+# 플랫폼이 넣어 주는 공개 도메인을 자동으로 허용
 _railway_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "")
+_render_domain = os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
+_public_domains = [d for d in (_railway_domain, _render_domain) if d]
 # healthcheck.railway.app: Railway 배포 헬스체크가 보내는 Host
-ALLOWED_HOSTS = (
-    env_list("ALLOWED_HOSTS") + ["healthcheck.railway.app"] + ([_railway_domain] if _railway_domain else [])
-)
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS") + (
-    [f"https://{_railway_domain}"] if _railway_domain else []
-)
+# localhost: Render 헬스체크는 컨테이너 안에서 Host: localhost:<PORT>로 보낸다 (RENDER=true일 때만)
+_platform_hosts = ["healthcheck.railway.app"] + (["localhost"] if os.getenv("RENDER") else [])
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS") + _platform_hosts + _public_domains
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS") + [f"https://{d}" for d in _public_domains]
 
 # ── HTTPS·쿠키·보안 헤더 (platform.md 2장 S6) ───────────────────────
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -36,7 +36,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
-# *.up.railway.app의 하위 도메인은 우리가 관리하지 않으므로 includeSubDomains·preload를 켜지 않는다.
+# *.up.railway.app · *.onrender.com의 하위 도메인은 우리가 관리하지 않으므로 includeSubDomains·preload를 켜지 않는다.
 SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 
 AXES_IPWARE_PROXY_COUNT = int(os.getenv("AXES_PROXY_COUNT", "1"))
