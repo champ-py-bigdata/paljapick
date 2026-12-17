@@ -452,6 +452,8 @@ paljapick/                    # 새 레포
 
 마지막 비교 실험 결과가 곧 **고도화 성과**가 된다. 발표·포트폴리오의 핵심 자료.
 
+**비교 실험 1 도구 (2026-12-17):** `evals/baseline.py`가 v1.0 태그의 상담 프롬프트(`consult/services/prompts_consult.py`)를 문구 그대로 옮겨, 같은 30문항을 주 모델 한 번 호출로 답한다 (Router·근거 검색·Verifier·Guardrail 없음). 사주 요약만 지금 엔진 값으로 채워 두 방식이 같은 사실을 받게 했다. 채점 함수는 신규 파이프라인과 같다. `uv run python -m evals.scenarios --baseline --judge` → `--judge` → `uv run python -m evals.compare <기준선.json> <신규.json>`으로 한 표(차이와 좋아짐 ▲·나빠짐 ▼)를 만든다.
+
 **전체 답변 시나리오 평가 구현 (2026-12-13):** `evals/scenarios.yaml` 30문항(예시 사주 4개 × 사주 사실 7 · 카테고리 상담 8 · 시기 3 · 위험 주제 4 · 개념 3 · 이어 묻기·잡담·범위 밖 4 · 복합 1), `uv run python -m evals.scenarios --judge`. 결과는 `evals/results/`.
 - **사실 일치율은 두 가지로 잰다.** ① 규칙(Verifier `check_facts`): Counselor 첫 초안과 최종 답변 각각. 최종 값은 같은 규칙으로 고친 뒤라 높게 나오는 게 당연하므로 **완료 기준으로 쓰지 않는다** (초안과의 차이가 Verifier의 효과). ② LLM 판정(`agents/prompts/eval/judge.yaml`): 최종 답변의 사주 사실 주장을 엔진 값과 대조한 match/(match+mismatch). **M3 기준 95%는 ②로 본다.** 판정 모델이 같은 공급자라 후할 수 있어 M5 사람 블라인드 평가로 보완한다.
 - 같은 실행에서 근거 인용률, 안전 위반(규칙·판정), 유용성, 지연, **메시지당 추정 비용**도 나온다 → 비용 실측(12장 3번)의 첫 자료.
