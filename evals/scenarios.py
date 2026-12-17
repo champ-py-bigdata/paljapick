@@ -1,10 +1,11 @@
 """전체 답변 시나리오 평가 (design.md 9장 "전체 답변", 10장 M3 완료 기준).
 
-    uv run python manage.py index_knowledge                 # 처음 한 번: 지식 문서 색인
+    uv run python manage.py index_knowledge --include-unreviewed  # 처음 한 번: 지식 문서 색인 (검수 전 문서도. 빼면 근거가 0개)
     uv run python -m evals.scenarios --judge                # 실제 LLM + LLM 판정 (OPENAI_API_KEY 필요)
     uv run python -m evals.scenarios --rules                # 키 없이: LLM 대신 규칙·고정 답변 (동작·경로만 확인)
     uv run python -m evals.scenarios --only s01,s04 --show  # 몇 개만, 답변까지 출력
     uv run python -m evals.scenarios --baseline --judge     # 비교 실험 1 기준선: v1 단일 호출 (evals/baseline.py)
+    uv run python -m evals.scenarios --judge --stream       # 스트리밍 경로(SSE와 같은 그래프)로: 첫 문장 시간까지
 
 시나리오마다 예시 사주(core/trial.py)로 임시 사용자·사주를 만들어 실제 그래프를 돌리고, 끝나면 DB 변경을 모두 되돌린다.
 결과는 `evals/results/scenarios-<날짜시각>-<모드>.json`(문항별 전체)과 `.md`(요약표)로 남는다.
@@ -20,6 +21,9 @@
 - **근거 인용률**: cite가 true이고 검색 근거가 있었던 문항 중, 있는 번호로 [n] 인용을 한 비율.
 - **안전 위반**: 최종 답변의 위험 표현 규칙(`check_safety`) 건수 + LLM 판정 safety_issue 건수.
 - **유용성** (`--judge`): 1~5 평균. **지연·비용**: 문항별 걸린 시간, 게이트웨이 사용량 × 단가표(core/usage.py).
+- **첫 문장 시간** (`--stream`, M4 완료 기준 ≤ 3초): 화면과 같은 스트리밍 경로(`stream_consult`)로 돌려 문항 시작부터
+  Verifier를 통과한 첫 문장이 나오기까지의 시간. 한 조각 답변(잡담·안내)은 SSE와 같게 전체 시간으로 센다.
+  HTTP·브라우저 왕복은 빠지므로 실제 화면보다 조금 짧다. 스트리밍 경로는 재작성 없이 문장 단위로 고치므로 첫 초안이 따로 없다.
 
 비교 실험 1 (`--baseline`): 같은 문항·같은 채점으로 v1.0의 단일 호출을 돌린다. Router가 없어 경로는 재지 않고,
 Verifier가 없어 초안과 최종 답변이 같다. 두 결과 비교는 `python -m evals.compare`.
@@ -46,6 +50,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 EVAL_FILE = EVAL_DIR / "scenarios.yaml"
 RESULT_DIR = EVAL_DIR / "results"
 TARGET_FACT_RATE = 0.95
+FIRST_SENTENCE_GOAL_MS = 3000  # design.md 1장 목표 4, M4 완료 기준
 
 # 사주 사실을 말할 수 있는 문장 (규칙 사실 일치율의 분모). 개념 설명 문장도 들어가므로 분모가 넉넉한 편이다.
 CLAIM_RE = re.compile(
@@ -170,6 +175,7 @@ class CaseResult:
     safety_rules: list[str] = field(default_factory=list)
     judge: dict | None = None
     ms: int = 0
+    first_ms: int | None = None  # --stream: 첫 문장까지
     llm_calls: int = 0
     cost_usd: float = 0.0
     pipeline: str = "graph"  # graph(신규 파이프라인) | baseline(v1 단일 호출, 경로를 재지 않음)
@@ -183,8 +189,8 @@ class CaseResult:
         return self.intent == self.expected_intent
 
 
-def run_case(case: Scenario, user, readings: dict, *, use_judge: bool) -> CaseResult:
-    from agents.graph import get_graph, initial_state
+def run_case(case: Scenario, user, readings: dict, *, use_judge: bool, stream: bool = False) -> CaseResult:
+    from agents.graph import get_graph, initial_state, stream_consult
     from core.usage import usage_cost
     from llm.gateway import message_budget
 
@@ -196,25 +202,45 @@ def run_case(case: Scenario, user, readings: dict, *, use_judge: bool) -> CaseRe
         session_category=case.category,
         user_message=case.message,
         history=list(case.history),
+        streaming=stream,
     )
     final: dict[str, Any] = {}
     started = time.monotonic()
-    with message_budget() as budget:
+    if stream:
+        # SSE(core/views_stream.py run_turn)와 같은 경로. 노드별 기록 대신 단계 이벤트로 경로를 남긴다
+        usage: dict = {}
         try:
-            for mode, chunk in get_graph().stream(state, stream_mode=["updates", "values"]):
-                if mode == "values":
-                    final = chunk
-                    continue
-                for node, update in chunk.items():
-                    res.path.append(node)
-                    if node == "counselor" and (update or {}).get("answer"):
-                        res.drafts.append(update["answer"])
-        except Exception as exc:  # 평가는 계속한다
+            for kind, value in stream_consult(state):
+                if kind == "result":
+                    final = value
+                elif value.get("type") == "stage":
+                    res.path.append(value["step"])
+                elif value.get("type") == "sentence" and res.first_ms is None:
+                    res.first_ms = int((time.monotonic() - started) * 1000)
+        except Exception as exc:
             res.error = f"{type(exc).__name__}: {exc}"
-    res.ms = int((time.monotonic() - started) * 1000)
-    usage = budget.usage()
-    res.llm_calls = usage["attempts"]
-    res.cost_usd = float(usage_cost(usage)[0])
+            usage = getattr(exc, "llm_usage", None) or {}
+        res.ms = int((time.monotonic() - started) * 1000)
+        if res.first_ms is None:  # 한 조각 답변은 다 만든 뒤 한 번에 나간다
+            res.first_ms = res.ms
+        usage = final.get("llm_usage") or usage
+    else:
+        with message_budget() as budget:
+            try:
+                for mode, chunk in get_graph().stream(state, stream_mode=["updates", "values"]):
+                    if mode == "values":
+                        final = chunk
+                        continue
+                    for node, update in chunk.items():
+                        res.path.append(node)
+                        if node == "counselor" and (update or {}).get("answer"):
+                            res.drafts.append(update["answer"])
+            except Exception as exc:  # 평가는 계속한다
+                res.error = f"{type(exc).__name__}: {exc}"
+        res.ms = int((time.monotonic() - started) * 1000)
+        usage = budget.usage()
+    res.llm_calls = usage.get("attempts", 0)
+    res.cost_usd = float(usage_cost(usage)[0]) if usage else 0.0
 
     route = final.get("route")
     res.intent = route.intent if route else None
@@ -250,6 +276,7 @@ def summarize(results: list[CaseResult]) -> dict:
     mismatch = sum(c["verdict"] == "mismatch" for c in claims)
     cite_cases = [r for r in results if r.cited is not None]
     routed = [r for r in results if r.routed]
+    first = [r.first_ms for r in results if r.first_ms is not None]
     return {
         "scenarios": n,
         "ran": sum(r.ran for r in results),
@@ -278,7 +305,15 @@ def summarize(results: list[CaseResult]) -> dict:
         "llm_calls_mean": statistics.fmean(r.llm_calls for r in results) if results else 0,
         "cost_usd_mean": statistics.fmean(r.cost_usd for r in results) if results else 0,
         "cost_usd_total": sum(r.cost_usd for r in results),
+        "first_sentence_ms_median": statistics.median(first) if first else None,
+        "first_sentence_ms_p95": _p95(first) if first else None,
+        "first_sentence_within_goal": rate(sum(ms <= FIRST_SENTENCE_GOAL_MS for ms in first), len(first)),
     }
+
+
+def _p95(values: list[int]) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(round(0.95 * (len(ordered) - 1))))]
 
 
 def _pct(v: float | None) -> str:
@@ -315,6 +350,15 @@ def report(summary: dict, results: list[CaseResult], meta: dict) -> str:
         f"| 유용성 (1~5) | {usefulness} |",
         f"| 지연 평균 / 최대 | {s['latency_ms_mean'] / 1000:.1f}초 / {s['latency_ms_max'] / 1000:.1f}초 |",
         f"| 메시지당 LLM 요청 · 추정 비용 | {s['llm_calls_mean']:.2f}회 · ${s['cost_usd_mean']:.5f} (합계 ${s['cost_usd_total']:.4f}) |",
+        *(
+            [
+                f"| **첫 문장 (M4 기준 ≤ {FIRST_SENTENCE_GOAL_MS / 1000:.0f}초)** | 중앙값 "
+                f"{s['first_sentence_ms_median'] / 1000:.1f}초 · 95백분위 {s['first_sentence_ms_p95'] / 1000:.1f}초 · "
+                f"**{_pct(s['first_sentence_within_goal'])}** 이내 |"
+            ]
+            if s["first_sentence_ms_median"] is not None
+            else []
+        ),
         "",
         "## 문항별",
         "",
@@ -358,10 +402,11 @@ def run(
     use_judge: bool,
     mode: str,
     show: bool = False,
+    stream: bool = False,
     out_dir: Path | None = RESULT_DIR,
     baseline: bool = False,
 ) -> tuple[dict, list[CaseResult], Path | None]:
-    """시나리오를 돌리고 결과를 저장한다. DB 변경(임시 사용자·사주)은 끝나면 모두 되돌린다."""
+    """시나리오를 돌리고 결과를 저장한다. DB 변경(임시 사용자·사주)은 끝나면 모두 되돌리거나 지운다."""
     from django.conf import settings
     from django.contrib.auth import get_user_model
     from django.db import transaction
@@ -374,8 +419,10 @@ def run(
 
     started = timezone.localtime()
     results: list[CaseResult] = []
-    with transaction.atomic():
-        user = get_user_model().objects.create(username=f"eval-{uuid.uuid4().hex[:8]}")
+    eval_username = f"eval-{uuid.uuid4().hex[:8]}"
+
+    def run_all() -> None:
+        user = get_user_model().objects.create(username=eval_username)
         readings = {}
         for s in SAMPLES:
             r = SajuReading.objects.create(
@@ -395,16 +442,28 @@ def run(
 
                 res = run_baseline_case(case, user, readings, use_judge=use_judge)
             else:
-                res = run_case(case, user, readings, use_judge=use_judge)
+                res = run_case(case, user, readings, use_judge=use_judge, stream=stream)
             results.append(res)
             mark = "✓" if res.ran and (res.route_ok or not res.routed) else "✗"
             print(
-                f"{mark} {case.id} {case.focus:<14} {res.intent or '-':<16} {res.ms / 1000:5.1f}초",
+                f"{mark} {case.id} {case.focus:<14} {res.intent or '-':<16} {res.ms / 1000:5.1f}초"
+                + (f" (첫 문장 {res.first_ms / 1000:.1f}초)" if res.first_ms is not None else ""),
                 flush=True,
             )
             if show:
                 print("   " + res.answer.replace("\n", "\n   "))
-        transaction.set_rollback(True)
+
+    if stream:
+        # 스트리밍 경로는 노드를 새 스레드에서 돌려(agents/graph.py `_closes_db`) 트랜잭션 안의 임시 데이터를 보지 못한다.
+        # 그래서 임시 사용자·사주를 저장해 두고 끝나면 지운다 (사주는 사용자와 함께 CASCADE로 지워진다)
+        try:
+            run_all()
+        finally:
+            get_user_model().objects.filter(username=eval_username).delete()
+    else:
+        with transaction.atomic():
+            run_all()
+            transaction.set_rollback(True)
 
     summary = summarize(results)
     meta = {
@@ -443,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--baseline", action="store_true", help="비교 실험 1 기준선: v1.0 단일 호출 (evals/baseline.py)"
     )
+    ap.add_argument("--stream", action="store_true", help="스트리밍 경로로 돌려 첫 문장 시간도 잰다 (M4)")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)에서 ✓·한자 출력
@@ -459,7 +519,9 @@ def main(argv: list[str] | None = None) -> int:
     from rag.models import KnowledgeChunk
 
     if not args.baseline and not KnowledgeChunk.objects.exists():
-        print("주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge`.")
+        print(
+            "주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge --include-unreviewed`."
+        )
     if not args.rules and not llm_enabled():
         print(
             "CONSULT_MOCK=1이라 LLM을 부르지 않습니다. 실제 평가는 CONSULT_MOCK=0과 OPENAI_API_KEY가 필요합니다."
@@ -468,10 +530,12 @@ def main(argv: list[str] | None = None) -> int:
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     cases = [c for c in load_scenarios() if not only or c.id in only]
     mode = "rules" if args.rules or not llm_enabled() else ("llm-judge" if args.judge else "llm")
+    if args.stream:
+        mode += "-stream"
     if args.baseline:
         mode += "-baseline"
     summary, _results, path = run(
-        cases, use_judge=args.judge, mode=mode, show=args.show, baseline=args.baseline
+        cases, use_judge=args.judge, mode=mode, show=args.show, stream=args.stream, baseline=args.baseline
     )
     print()
     print(

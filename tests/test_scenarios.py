@@ -126,3 +126,39 @@ def test_summarize_counts_judge_mismatch():
     }
     s = summarize([a])
     assert s["fact_rate_judge"] == 0.95 and s["safety_judge"] == 1
+
+
+# 스트리밍 경로는 노드를 새 스레드에서 돌려 테스트 트랜잭션 안의 데이터를 보지 못하므로 transaction=True
+@pytest.mark.django_db(transaction=True)
+def test_stream_mode_measures_first_sentence(tmp_path):
+    """--stream: 화면과 같은 스트리밍 경로로 돌려 첫 문장 시간을 잰다. 틀린 일간은 문장 단위로 고쳐져 나간다."""
+    case = next(c for c in load_scenarios() if c.id == "s01")  # spring: 일간 戊
+    wrong = "너의 일간은 갑목이야. 그래서 곧게 뻗어 가는 성향이 있어."
+    main = FakeChat(responses=[wrong])
+    small = FakeChat(responses=[_router()])
+    users_before = get_user_model().objects.count()
+
+    with override_models(main=main, small=small):
+        summary, results, path = run(
+            [case], use_judge=False, mode="test-stream", stream=True, out_dir=tmp_path
+        )
+
+    r = results[0]
+    assert r.ran and r.route_ok and not r.error, (r.error, r.path)
+    assert r.first_ms is not None and r.first_ms <= r.ms
+    assert r.drafts == [] and r.rewrites == 0  # 스트리밍 경로는 재작성하지 않는다
+    assert r.final_violations == 0 and r.fixes >= 1
+    assert r.llm_calls == 2  # 라우터 1 + 상담 1
+    assert summary["first_sentence_ms_median"] == r.first_ms
+    assert summary["first_sentence_within_goal"] == 1.0
+    assert "첫 문장 (M4 기준" in path.read_text(encoding="utf-8")
+    # 임시 사용자·사주는 끝나면 지운다
+    assert get_user_model().objects.count() == users_before
+    assert not SajuReading.objects.exists()
+
+
+def test_non_stream_summary_has_no_first_sentence():
+    from evals.scenarios import CaseResult
+
+    s = summarize([CaseResult("a", "", "", "saju_question", intent="saju_question", ran=True, ms=1200)])
+    assert s["first_sentence_ms_median"] is None and s["first_sentence_within_goal"] is None
