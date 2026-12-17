@@ -31,6 +31,7 @@
         {{ reading.birth_date_input|date:"Y년 n월 j일" }}
         ({{ reading.get_calendar_type_display }}{% if reading.is_leap_month %}·윤달{% endif %})
         · {% if reading.birth_time_input %}{{ reading.birth_time_input|time:"H:i" }}{% else %}태어난 시간 모름{% endif %}
+        {% if reading.birth_city %}· {{ reading.birth_city }}{% endif %}
         {% if reading.gender %}· {{ reading.get_gender_display }}{% endif %}
       </p>
       {% if facts %}
@@ -305,6 +306,13 @@
       <p class="field__help">함께 볼 사람들도 이 설정으로 다시 계산해요.</p>
     {% else %}
       <p class="field__help">함께 볼 사람은 내 사주의 계산 설정을 따라요. 바꾸려면 내 사주 화면에서 바꿔 주세요.</p>
+    {% endif %}
+    {% if reading.birth_time_input %}
+      <form method="post" action="{% url 'web:reading_city' reading.id %}" class="city-form">
+        {% csrf_token %}
+        {% include "saju/_city_select.html" with selected=reading.birth_city %}
+        <button class="btn btn--secondary" type="submit">태어난 도시 저장</button>
+      </form>
     {% endif %}
   </section>
   {% if reading.target_type == "OTHER" %}

@@ -7,6 +7,7 @@ calc_json["raw"]에 엔진 결과 전체(SajuFacts.to_json)를 저장하고, 캐
 from __future__ import annotations
 
 from saju_engine import ENGINE_VERSION, BirthInput, SajuConfig, SajuFacts, compute
+from saju_engine.cities import CITIES, DEFAULT_CITY
 from saju_engine.tables import ELEMENT_HANJA, ELEMENTS, STEM_ELEMENT
 
 from .models import SajuReading
@@ -22,9 +23,16 @@ def self_reading(user) -> SajuReading | None:
     return SajuReading.objects.filter(user=user, target_type="SELF").order_by("-created_at").first()
 
 
+def _longitude(city: str) -> float | None:
+    """서울·빈 값·모르는 도시는 None (엔진 기본 서울 경도)."""
+    return None if city == DEFAULT_CITY else CITIES.get(city)
+
+
 def config_for(reading: SajuReading) -> SajuConfig:
     return SajuConfig(
         time_correction="true_solar" if reading.true_solar else "kr_30min",
+        # 시태양시는 태어난 도시의 경도로. 서울·빈 값은 None(엔진 기본 서울)이라 기존 계산 해시가 그대로다
+        birth_longitude=_longitude(reading.birth_city) if reading.true_solar else None,
         day_boundary="yajasi_split" if reading.yajasi_split else "jasi_23",
         hap_transform=reading.hap_transform,
         johu_gungseong=reading.johu_gungseong,

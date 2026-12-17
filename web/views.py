@@ -55,6 +55,7 @@ from core.privacy import forget_login_records, policy_context
 from core.saju import SETTING_FIELDS, apply_analysis, ensure_analysis, self_reading
 from core.trial import SAMPLES, TrialUnavailable, create_trial, is_trial
 from saju_engine import SajuConfig, seun
+from saju_engine.cities import CITIES, DEFAULT_CITY
 from saju_engine.engine import STRONG_AT as E_STRONG_AT
 from saju_engine.engine import WEAK_AT as E_WEAK_AT
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
@@ -603,6 +604,7 @@ def reading_new(request):
         "minutes": range(60),
         "genders": GENDER_CHOICES,
         "relations": RELATION_CHOICES,
+        "cities": list(CITIES),
         "has_my_reading": bool(my_reading),
     }
 
@@ -642,6 +644,14 @@ def reading_new(request):
     return render(request, "saju/register.html", ctx)
 
 
+def _parse_city(post) -> str | None:
+    """태어난 도시. 빈 값·서울은 ""(기본 서울), 목록에 없으면 None."""
+    city = (post.get("birth_city") or "").strip()
+    if not city or city == DEFAULT_CITY:
+        return ""
+    return city if city in CITIES else None
+
+
 def _parse_profile(post, target_type: str) -> tuple[dict, str | None]:
     """등록 화면의 이름·성별·윤달·관계·계산 설정을 읽는다. 오류가 있으면 ({}, 메시지)."""
     name = (post.get("name") or "").strip()
@@ -654,10 +664,14 @@ def _parse_profile(post, target_type: str) -> tuple[dict, str | None]:
         return {}, "성별을 골라 주세요."
     if not post.get("unknown_birth_time") and not (post.get("birth_hour") or post.get("birth_time")):
         return {}, "태어난 시간을 고르거나 '시간을 몰라요'를 켜 주세요."
+    city = _parse_city(post)
+    if city is None:
+        return {}, "태어난 도시를 목록에서 골라 주세요."
     fields = {
         "name": name,
         "gender": gender,
         "is_leap_month": _calendar_type(post) == "LUNAR" and bool(post.get("is_leap_month")),
+        "birth_city": city,
     }
     if target_type == "OTHER":
         relation = (post.get("relation") or "").upper()
@@ -692,6 +706,7 @@ def reading_detail(request, rid: int):
     ctx = {
         "reading": reading,
         "people": people,
+        "cities": list(CITIES),
         "session_count": sessions_with(reading).count() if reading.target_type == "OTHER" else 0,
         "facts": raw,
         "elements": [
@@ -705,6 +720,8 @@ def reading_detail(request, rid: int):
     }
     if raw:
         ctx.update(_chart_context(raw))
+        if reading.true_solar:
+            ctx["config_line"] += f" · 출생지 {reading.birth_city or DEFAULT_CITY}"
         ctx.update(_element_views(raw, ratio))
         # F2 한 줄 풀이: 저장된 것이 없으면 화면을 먼저 보여 주고 스크립트가 따로 만들어 온다 (LLM 기다림 없이)
         ctx["oneliner"] = get_oneliner(reading, generate=False)
@@ -763,6 +780,42 @@ def reading_oneliner(request, rid: int):
     if line is None:
         return JsonResponse({"error": "no_facts"}, status=404)
     return JsonResponse({"text": line.text, "source": line.source})
+
+
+@login_required
+@require_POST
+def reading_city(request, rid: int):
+    """태어난 도시 바꾸기 (사람마다). 시태양시를 켠 경우에만 계산이 달라지므로 그때만 다시 계산한다."""
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user)
+    city = _parse_city(request.POST)
+    back = redirect(reverse("web:reading_detail", args=[reading.id]) + "#settings")
+    if city is None:
+        messages.error(request, "태어난 도시를 목록에서 골라 주세요.")
+        return back
+    if city == reading.birth_city:
+        return back
+    old_hour = ((reading.raw_result or {}).get("hour") or {}).get("text")
+    reading.birth_city = city
+    reading.save(update_fields=["birth_city"])
+    shown = city or DEFAULT_CITY
+    if not reading.true_solar:
+        messages.success(
+            request, f"태어난 도시를 {shown}(으)로 바꿨어요. 시태양시를 켜면 이 도시로 계산해요."
+        )
+        return back
+    try:
+        apply_analysis(reading)
+    except ValueError:
+        logger.warning("reading_city: cannot compute reading %s", reading.id)
+    new_hour = ((reading.raw_result or {}).get("hour") or {}).get("text")
+    if old_hour and new_hour and old_hour != new_hour:
+        messages.warning(
+            request,
+            f"태어난 도시를 {shown}(으)로 바꿨어요. 시주가 {old_hour}에서 {new_hour}(으)로 바뀌었어요.",
+        )
+    else:
+        messages.success(request, f"태어난 도시를 {shown}(으)로 바꿨어요. 시주는 그대로예요.")
+    return back
 
 
 @login_required

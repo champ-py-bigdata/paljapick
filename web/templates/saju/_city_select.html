@@ -1,0 +1,12 @@
+{# 태어난 도시 고르기 (등록 화면·명식표). selected: 지금 값 (빈 값 = 서울) #}
+<div class="field">
+  <label for="id_birth_city">태어난 도시</label>
+  <select id="id_birth_city" class="input" name="birth_city" aria-describedby="id_birth_city_help">
+    {% for c in cities %}
+      <option value="{{ c }}"{% if c == selected or not selected and forloop.first %} selected{% endif %}>{{ c }}</option>
+    {% endfor %}
+  </select>
+  <p id="id_birth_city_help" class="field__help">
+    시태양시를 켜면 이 도시의 경도로 시간을 보정해요 (서울과 최대 16분 차이). 기본 계산(30분 보정)에는 쓰지 않아요. 국내 도시만 고를 수 있어요.
+  </p>
+</div>
