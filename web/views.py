@@ -59,6 +59,7 @@ from saju_engine.engine import STRONG_AT as E_STRONG_AT
 from saju_engine.engine import WEAK_AT as E_WEAK_AT
 from saju_engine.tables import BRANCH_ELEMENT, BRANCH_KO, STEM_ELEMENT, STEM_KO, main_stem, ten_god
 from saju_engine.tables import ELEMENTS as T_ELEMENTS
+from web.flow import TEN_GOD_KEYWORDS, flow_for
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -707,6 +708,31 @@ def reading_detail(request, rid: int):
 
 
 @login_required
+def reading_flow(request, rid: int):
+    """F7 운세 흐름 타임라인. 구간마다 확장·유지·정비와 한 줄 설명, 본인 사주면 "이 시기 상담하기"."""
+    reading = get_object_or_404(SajuReading, id=rid, user=request.user)
+    raw = ensure_analysis(reading)
+    if raw is None:
+        messages.error(request, "출생 정보로 사주를 계산할 수 없어 운세 흐름을 보여 드릴 수 없어요.")
+        return redirect("web:reading_detail", rid=reading.id)
+    flow = flow_for(raw, timezone.localdate())
+    for row in ("daeun", "seun", "wolun"):
+        for p in flow[row]:
+            p["stem_char"] = _char(p["stem"], p["stem_god"])
+            p["branch_char"] = _char(p["branch"], p["branch_god"])
+    return render(
+        request,
+        "saju/flow.html",
+        {
+            "reading": reading,
+            "flow": flow,
+            "can_consult": reading.target_type == "SELF",
+            "max_question_length": MAX_QUESTION_LENGTH,
+        },
+    )
+
+
+@login_required
 @require_POST
 def reading_delete(request, rid: int):
     """함께 볼 사람의 사주를 지운다 (개인정보처리방침, F8 "제3자 삭제"). 그 사람을 불러온 상담과 그 상담에서 만든
@@ -803,18 +829,6 @@ ELEMENT_KEYWORDS = {
     "토": "안정 · 중재",
     "금": "결단 · 원칙",
     "수": "지혜 · 유연함",
-}
-TEN_GOD_KEYWORDS = {
-    "비견": "자립 · 주관",
-    "겁재": "경쟁 · 승부",
-    "식신": "표현 · 여유",
-    "상관": "재능 · 변화",
-    "편재": "기회 · 활동",
-    "정재": "안정 · 관리",
-    "편관": "도전 · 압박",
-    "정관": "책임 · 자리",
-    "편인": "직관 · 탐구",
-    "정인": "배움 · 도움",
 }
 SEUN_YEARS = 5  # 세운: 올해부터 5년 (design v4)
 
