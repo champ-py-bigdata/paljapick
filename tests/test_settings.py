@@ -32,3 +32,26 @@ def test_prod_security_flags(monkeypatch):
     assert prod.SESSION_COOKIE_SECURE and prod.CSRF_COOKIE_SECURE and prod.SECURE_SSL_REDIRECT
     assert "demo.up.railway.app" in prod.ALLOWED_HOSTS
     assert "https://demo.up.railway.app" in prod.CSRF_TRUSTED_ORIGINS
+
+
+def test_prod_render_hosts(monkeypatch):
+    """Render: 공개 주소와 헬스체크 Host(localhost)를 허용한다."""
+    for k in ("RAILWAY_PUBLIC_DOMAIN", "ALLOWED_HOSTS", "CSRF_TRUSTED_ORIGINS"):
+        monkeypatch.delenv(k, raising=False)
+    prod = _import_prod(
+        monkeypatch,
+        SECRET_KEY="x" * 50,
+        DATABASE_URL="postgres://u:p@h/db",
+        RENDER="true",
+        RENDER_EXTERNAL_HOSTNAME="paljapick.onrender.com",
+    )
+    assert "paljapick.onrender.com" in prod.ALLOWED_HOSTS
+    assert "localhost" in prod.ALLOWED_HOSTS
+    assert "https://paljapick.onrender.com" in prod.CSRF_TRUSTED_ORIGINS
+
+
+def test_prod_localhost_only_on_render(monkeypatch):
+    for k in ("RENDER", "RENDER_EXTERNAL_HOSTNAME", "ALLOWED_HOSTS"):
+        monkeypatch.delenv(k, raising=False)
+    prod = _import_prod(monkeypatch, SECRET_KEY="x" * 50, DATABASE_URL="postgres://u:p@h/db")
+    assert "localhost" not in prod.ALLOWED_HOSTS

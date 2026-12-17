@@ -1,0 +1,27 @@
+# Render 무료 배포 설정 (Blueprint). DB는 Neon 무료 Postgres, 하루 1회 작업은 GitHub Actions(.github/workflows/cron.yml).
+# 절차·한계: docs/platform.md 1-1장. sync: false 값은 Render 대시보드에서 직접 넣는다 (레포에 키를 넣지 않음).
+services:
+  - type: web
+    name: paljapick
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass # CI가 통과한 커밋만 배포
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL # Neon 연결 문자열 (pooler가 아닌 직접 연결, sslmode=require)
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PRIVACY_CONTACT_EMAIL # 배포 전에 꼭 채운다
+        sync: false
+      - key: PRIVACY_HOSTING
+        value: Render (싱가포르) · Neon (싱가포르)
+      - key: SENTRY_DSN
+        sync: false
+      # 무료 인스턴스(512MB)라 스트리밍 작업 스레드를 줄인다
+      - key: CHAT_STREAM_WORKERS
+        value: "4"

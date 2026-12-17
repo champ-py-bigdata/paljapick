@@ -1,0 +1,47 @@
+name: Daily jobs
+
+# Render 무료 플랜은 cron 서비스가 없어서, 하루 1회 관리 명령을 여기서 운영 DB(Neon)에 직접 돌린다.
+# 레포 Secrets에 DATABASE_URL·SECRET_KEY·OPENAI_API_KEY가 없으면 아무것도 하지 않는다.
+on:
+  schedule:
+    - cron: "0 18 * * *" # 매일 03:00 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SETTINGS_MODULE: paljapick.settings.prod
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Check secrets
+        id: guard
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$SECRET_KEY" ]; then
+            echo "운영 DB 비밀값이 없어 건너뜁니다."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.guard.outputs.skip != '1'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.guard.outputs.skip != '1'
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - if: steps.guard.outputs.skip != '1'
+        run: uv sync --frozen --no-dev
+      - name: Process ended sessions (메모리 만들기 + 보관 기간 정리)
+        if: steps.guard.outputs.skip != '1'
+        run: uv run --no-dev python manage.py process_ended_sessions
+      - name: Purge trials (체험 계정 정리)
+        if: steps.guard.outputs.skip != '1' && !cancelled()
+        run: uv run --no-dev python manage.py purge_trials
