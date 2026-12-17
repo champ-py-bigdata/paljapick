@@ -147,6 +147,7 @@
         <span class="switch__label">시간을 몰라요</span>
       </label>
       <p class="field__help register__unknown-note">시주를 비워 두고, 상담할 때 "태어난 시간 모름"을 전제로 답해요.</p>
+      {% include "saju/_city_select.html" with selected=form.birth_city %}
       <p class="note register__jasi" data-jasi-note hidden>
         자시(밤 11시~새벽 1시) 무렵이에요. 아래 <strong>야자시/조자시</strong> 설정에 따라 일주가 달라질 수 있어요.
       </p>

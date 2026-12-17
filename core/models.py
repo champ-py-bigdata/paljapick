@@ -79,6 +79,8 @@ class SajuReading(models.Model):
     calendar_type = models.CharField(max_length=5, choices=CALENDAR_CHOICES)
     birth_date_input = models.DateField()
     birth_time_input = models.TimeField(null=True, blank=True)
+    # 태어난 도시 (saju_engine/cities.py). 빈 값은 서울. 시태양시를 켰을 때만 계산에 쓴다 (2026-12-17)
+    birth_city = models.CharField("태어난 도시", max_length=10, blank=True, default="")
 
     # F1 입력 (2026-12-12 추가). 기존 행은 빈 값으로 둔다.
     name = models.CharField("이름 또는 닉네임", max_length=20, blank=True, default="")
@@ -174,6 +176,7 @@ class SajuReading(models.Model):
             "birth_date": self.birth_date_input.isoformat() if self.birth_date_input else None,
             "birth_time": bt,
             "is_leap_month": self.is_leap_month,
+            "birth_city": self.birth_city,
             "name": self.name,
             "gender": self.gender,
             "relation": self.relation,
