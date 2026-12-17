@@ -92,7 +92,13 @@ def test_message_api_records_real_llm_calls(auth_client, session):
 
 def test_summary_records_usage(auth_client, session):
     ConversationMessage.objects.create(session=session, role="user", content="고민이 있어")
-    with override_models(main=FakeChat(responses=["- 요약"])):
+    out = {
+        "concern": "고민",
+        "points": [],
+        "timing": [],
+        "actions": [],
+    }  # 리포트는 소형 모델 구조화 출력 (F6)
+    with override_models(small=FakeChat(responses=[json.dumps(out, ensure_ascii=False)])):
         resp = post_json(auth_client, "/api/consult", {"session_id": session.id, "summarize": True})
     assert resp.status_code == 200
     assert DailyLlmUsage.objects.get(day=today()).calls == 1

@@ -514,6 +514,7 @@ def session_summary(request, sid):
     """상담 요약 (F6, features.md F3 "요약은 상담 기록 화면에서 본다").
 
     요약은 화면의 버튼이 /api/consult(summarize)로 만들어 세션에 저장하고, 여기서는 저장된 것을 보여 준다.
+    구조화 리포트(`session.report`)가 있으면 네 칸으로, 옛 요약은 글 그대로 보여 준다. PDF는 브라우저 인쇄로 저장한다.
     """
     session = _own_session_or_404(request, sid)
     talk = dialog(session.messages.filter(is_deleted=False))  # 함께 보기 알림·카드는 세지 않는다 (F8)
@@ -524,6 +525,7 @@ def session_summary(request, sid):
         "glyph": CATEGORY_GLYPHS.get(session.category.key, "八"),
         "message_count": message_count,
         "summary_html": render_markdown(session.summary, citations=False),
+        "report": session.report if session.summary and session.report else None,
         "stale": bool(
             session.summary
             and session.summary_updated_at
@@ -563,7 +565,9 @@ def session_summary_email(request, sid):
         "사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.\n— 팔자픽"
     )
     try:
-        EmailMessage("[팔자픽] 상담 요약", body, to=[to_email]).send()
+        EmailMessage(
+            "[팔자픽] 상담 리포트" if session.report else "[팔자픽] 상담 요약", body, to=[to_email]
+        ).send()
     except Exception:
         logger.exception("summary email failed")
         messages.error(request, "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")

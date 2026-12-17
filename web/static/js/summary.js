@@ -6,6 +6,9 @@
   const status = root.querySelector("[data-summary-status]");
   const make = root.querySelector("[data-summary-make]");
   const textBox = root.querySelector("[data-summary-text]");
+  // 구조화 리포트는 화면 글 대신 저장된 글(메일 본문과 같은 구조)을 복사·저장한다
+  const plainTag = document.getElementById("summary-plain");
+  const plain = () => (plainTag ? JSON.parse(plainTag.textContent) : textBox.innerText).trim();
 
   function csrf() {
     const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
@@ -51,7 +54,7 @@
   if (copy && textBox) {
     copy.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(textBox.innerText.trim());
+        await navigator.clipboard.writeText(plain());
         say("요약을 복사했어요.");
       } catch {
         say("복사하지 못했어요. 글을 길게 눌러 복사해 주세요.");
@@ -62,7 +65,7 @@
   const download = document.querySelector("[data-summary-download]");
   if (download && textBox) {
     download.addEventListener("click", () => {
-      const blob = new Blob([textBox.innerText.trim() + "\n"], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([plain() + "\n"], { type: "text/plain;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = root.dataset.filename || "paljapick_summary.txt";
@@ -72,4 +75,7 @@
       a.remove();
     });
   }
+
+  const print = document.querySelector("[data-summary-print]");
+  if (print) print.addEventListener("click", () => window.print());
 })();

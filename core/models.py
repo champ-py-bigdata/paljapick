@@ -213,9 +213,12 @@ class ConversationSession(models.Model):
     memory_updated_at = models.DateTimeField(null=True, blank=True)  # 상태를 마지막으로 바꾼 시각
     memory_cursor = models.IntegerField(default=0)
     # F6 상담 요약: 상담 기록 화면에서 만들고 다시 본다 (features.md F3 "요약은 상담 기록 화면에서").
-    # 세션과 함께 지워진다. 구조화 리포트(F6 고도화)는 M5.
+    # 세션과 함께 지워진다. summary는 복사·텍스트 저장·메일에 쓰는 글이고, report는 같은 내용의 구조화 리포트
+    # (F6 고도화, agents/report.py): {"concern", "points": [{text, basis: [{kind, label, desc}]}],
+    # "timing": [{when, advice}], "actions": [...]}. 옛 요약은 report가 비어 있다.
     summary = models.TextField(blank=True, default="")
     summary_updated_at = models.DateTimeField(null=True, blank=True)
+    report = models.JSONField(default=dict, blank=True)
 
     objects = ConversationSessionManager()
 
