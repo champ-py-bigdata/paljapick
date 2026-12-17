@@ -63,9 +63,11 @@
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -80,8 +82,8 @@ flowchart LR
     H --> F1 --> F3 --> F6
     F1 --> F2 -->|운세 흐름 보기| F7 -->|이 시기 상담하기| F3
     F3 --> M
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
     class H,F1,F2,M gray
     class F3,F6,F7 blue
 ```

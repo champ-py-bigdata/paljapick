@@ -134,11 +134,11 @@
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff',
-    'clusterBkg': '#f8fafc',
-    'clusterBorder': '#cbd5e1'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -158,8 +158,8 @@ flowchart LR
     R --> DB[("<b>PostgreSQL + pgvector</b><br/><small>명리 지식 · 상담 메모리 · 계정 · 상담 기록</small>")]
     L --> OA["<b>OpenAI</b><br/><small>상담 · 라우팅 · 임베딩</small>"]
     V --> DB
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
     class U,DB,OA gray
     class V,G,E,R,L blue
 ```
@@ -177,9 +177,11 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -198,9 +200,9 @@ flowchart LR
     A -->|잡담| S
     A -->|범위 밖 · 위험| GR
     F -->|세션 종료 · 백그라운드| M
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
-    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
+    classDef yellow fill:#f6eed9,stroke:#b8860b,stroke-width:1.5px,color:#24211d
     class Q,S,GR,M gray
     class A,D,F blue
     class B,C yellow
@@ -236,9 +238,11 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -250,8 +254,8 @@ flowchart LR
     B["<b>가산점</b><br/><small>카테고리 ×1.15<br/>내 사주 십성 · 오행 ×1.10</small>"]
     T["<b>상위 5개</b><br/><small>한 문서 최대 2조각</small>"]
     Q --> V & K --> F --> B --> T
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
     class Q,T gray
     class V,K,F,B blue
 ```
@@ -286,9 +290,11 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8',
-    'edgeLabelBackground': '#ffffff'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3',
+    'edgeLabelBackground': '#faf7f2'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
@@ -303,8 +309,8 @@ flowchart LR
     RW <--> NE
     DJ --> NE
     U --> RW
-    classDef gray fill:#f5f7fb,stroke:#cbd5e1,stroke-width:1.5px,color:#1e293b
-    classDef blue fill:#e8eefb,stroke:#5b76b8,stroke-width:1.5px,color:#1e293b
+    classDef gray fill:#f2ede4,stroke:#d9d1c3,stroke-width:1.5px,color:#24211d
+    classDef blue fill:#f8e3dd,stroke:#c2412d,stroke-width:1.5px,color:#24211d
     class P,U,NE gray
     class CI,RW,DJ blue
 ```
@@ -355,8 +361,8 @@ flowchart LR
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'xyChart': { 'backgroundColor': 'transparent', 'plotColorPalette': '#d5def2, #5b76b8', 'width': 420 }
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'xyChart': { 'backgroundColor': 'transparent', 'plotColorPalette': '#e3dccf, #c2412d', 'width': 420 }
   }
 }}%%
 xychart-beta
@@ -464,15 +470,17 @@ paljapick/
 %%{init: {
   'theme': 'base',
   'themeVariables': {
-    'fontFamily': 'Pretendard, -apple-system, BlinkMacSystemFont, sans-serif',
-    'lineColor': '#94a3b8'
+    'fontFamily': 'system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, sans-serif',
+    'lineColor': '#6b645a',
+    'clusterBkg': '#faf7f2',
+    'clusterBorder': '#d9d1c3'
   },
   'flowchart': { 'wrappingWidth': 500 }
 }}%%
 flowchart LR
     M0["<b>M0</b><br/><small>정리 · 보안 · 배포 준비</small>"] --> M1["<b>M1</b><br/><small>사주 엔진 · 그래프 골격</small>"] --> M2["<b>M2</b><br/><small>RAG</small>"] --> M3["<b>M3</b><br/><small>에이전트 그래프</small>"] --> M4["<b>M4</b><br/><small>스트리밍 · 메모리 · 회원</small>"] --> D["<b>D</b><br/><small>시안 적용</small>"] --> DP["<b>배포</b><br/><small>Render + Neon</small>"] --> M5["<b>M5</b><br/><small>궁합 · 평가 · 발표</small>"]
-    classDef green fill:#e7f4ec,stroke:#529e6c,stroke-width:1.5px,color:#1e293b
-    classDef yellow fill:#faf3dc,stroke:#d9b85c,stroke-width:1.5px,color:#1e293b
+    classDef green fill:#e5f1e9,stroke:#3f8f5b,stroke-width:1.5px,color:#24211d
+    classDef yellow fill:#f6eed9,stroke:#b8860b,stroke-width:1.5px,color:#24211d
     class M0,M1,M2,D,DP green
     class M3,M4,M5 yellow
 ```
