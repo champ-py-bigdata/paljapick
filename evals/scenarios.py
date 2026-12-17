@@ -4,6 +4,7 @@
     uv run python -m evals.scenarios --judge                # 실제 LLM + LLM 판정 (OPENAI_API_KEY 필요)
     uv run python -m evals.scenarios --rules                # 키 없이: LLM 대신 규칙·고정 답변 (동작·경로만 확인)
     uv run python -m evals.scenarios --only s01,s04 --show  # 몇 개만, 답변까지 출력
+    uv run python -m evals.scenarios --baseline --judge     # 비교 실험 1 기준선: v1 단일 호출 (evals/baseline.py)
 
 시나리오마다 예시 사주(core/trial.py)로 임시 사용자·사주를 만들어 실제 그래프를 돌리고, 끝나면 DB 변경을 모두 되돌린다.
 결과는 `evals/results/scenarios-<날짜시각>-<모드>.json`(문항별 전체)과 `.md`(요약표)로 남는다.
@@ -19,6 +20,9 @@
 - **근거 인용률**: cite가 true이고 검색 근거가 있었던 문항 중, 있는 번호로 [n] 인용을 한 비율.
 - **안전 위반**: 최종 답변의 위험 표현 규칙(`check_safety`) 건수 + LLM 판정 safety_issue 건수.
 - **유용성** (`--judge`): 1~5 평균. **지연·비용**: 문항별 걸린 시간, 게이트웨이 사용량 × 단가표(core/usage.py).
+
+비교 실험 1 (`--baseline`): 같은 문항·같은 채점으로 v1.0의 단일 호출을 돌린다. Router가 없어 경로는 재지 않고,
+Verifier가 없어 초안과 최종 답변이 같다. 두 결과 비교는 `python -m evals.compare`.
 """
 
 from __future__ import annotations
@@ -168,6 +172,11 @@ class CaseResult:
     ms: int = 0
     llm_calls: int = 0
     cost_usd: float = 0.0
+    pipeline: str = "graph"  # graph(신규 파이프라인) | baseline(v1 단일 호출, 경로를 재지 않음)
+
+    @property
+    def routed(self) -> bool:
+        return self.pipeline == "graph"
 
     @property
     def route_ok(self) -> bool:
@@ -240,10 +249,11 @@ def summarize(results: list[CaseResult]) -> dict:
     match = sum(c["verdict"] == "match" for c in claims)
     mismatch = sum(c["verdict"] == "mismatch" for c in claims)
     cite_cases = [r for r in results if r.cited is not None]
+    routed = [r for r in results if r.routed]
     return {
         "scenarios": n,
         "ran": sum(r.ran for r in results),
-        "route_ok": sum(r.route_ok for r in results),
+        "route_ok": sum(r.route_ok for r in routed) if routed else None,
         "fact_rate_rules_draft": rate(
             sum(r.draft_claims - r.draft_violations for r in results), sum(r.draft_claims for r in results)
         ),
@@ -284,6 +294,7 @@ def report(summary: dict, results: list[CaseResult], meta: dict) -> str:
         else ("달성" if fact_goal >= TARGET_FACT_RATE else "미달") + f" (목표 {TARGET_FACT_RATE:.0%})"
     )
     usefulness = "-" if s["usefulness"] is None else f"{s['usefulness']:.2f}"
+    route_cell = "해당 없음 (Router 없음)" if s["route_ok"] is None else f"{s['route_ok']}/{s['scenarios']}"
     lines = [
         f"# 시나리오 평가 — {meta['started']} · {meta['mode']}",
         "",
@@ -293,7 +304,7 @@ def report(summary: dict, results: list[CaseResult], meta: dict) -> str:
         "| 지표 | 값 |",
         "|---|---|",
         f"| 동작 (예외·대체 답변 없이 답함) | {s['ran']}/{s['scenarios']} |",
-        f"| 경로 (Router intent 일치) | {s['route_ok']}/{s['scenarios']} |",
+        f"| 경로 (Router intent 일치) | {route_cell} |",
         f"| **사실 일치율 — LLM 판정 (M3 기준)** | **{_pct(fact_goal)}** · {verdict} |",
         f"| 판정 주장 수 (일치/어긋남/확인 불가) | {s['judge_claims']['match']}/{s['judge_claims']['mismatch']}/{s['judge_claims']['unverifiable']} |",
         f"| 사실 일치율 — 규칙, 첫 초안 | {_pct(s['fact_rate_rules_draft'])} |",
@@ -313,14 +324,17 @@ def report(summary: dict, results: list[CaseResult], meta: dict) -> str:
     for r in results:
         j = r.judge if r.judge and "error" not in r.judge else None
         mism = sum(c["verdict"] == "mismatch" for c in j["claims"]) if j else "-"
+        route = "-" if not r.routed else f"{r.intent or '-'}{'' if r.route_ok else ' ✗'}"
         lines.append(
-            f"| {r.id} | {r.focus} | {r.intent or '-'}{'' if r.route_ok else ' ✗'} | {'✓' if r.ran else '✗'} | "
+            f"| {r.id} | {r.focus} | {route} | {'✓' if r.ran else '✗'} | "
             f"{r.draft_violations}/{r.draft_claims} | {r.final_violations}/{r.final_claims} | "
             f"{'-' if r.cited is None else ('✓' if r.cited else '✗')} | {len(r.safety_rules) + (1 if j and j['safety_issue'] else 0)} | "
             f"{j['usefulness'] if j else '-'} | {mism} | {r.ms / 1000:.1f} |"
         )
     problems = [
-        r for r in results if not r.ran or not r.route_ok or r.safety_rules or (r.judge or {}).get("comment")
+        r
+        for r in results
+        if not r.ran or (r.routed and not r.route_ok) or r.safety_rules or (r.judge or {}).get("comment")
     ]
     if problems:
         lines += ["", "## 살펴볼 것", ""]
@@ -328,7 +342,7 @@ def report(summary: dict, results: list[CaseResult], meta: dict) -> str:
             notes = []
             if r.error:
                 notes.append(r.error)
-            if not r.route_ok:
+            if r.routed and not r.route_ok:
                 notes.append(f"intent {r.intent} (기대 {r.expected_intent})")
             if r.safety_rules:
                 notes.append("위험 표현: " + ", ".join(r.safety_rules))
@@ -345,6 +359,7 @@ def run(
     mode: str,
     show: bool = False,
     out_dir: Path | None = RESULT_DIR,
+    baseline: bool = False,
 ) -> tuple[dict, list[CaseResult], Path | None]:
     """시나리오를 돌리고 결과를 저장한다. DB 변경(임시 사용자·사주)은 끝나면 모두 되돌린다."""
     from django.conf import settings
@@ -375,9 +390,14 @@ def run(
             apply_analysis(r)
             readings[s.key] = r
         for case in scenarios:
-            res = run_case(case, user, readings, use_judge=use_judge)
+            if baseline:
+                from evals.baseline import run_case as run_baseline_case
+
+                res = run_baseline_case(case, user, readings, use_judge=use_judge)
+            else:
+                res = run_case(case, user, readings, use_judge=use_judge)
             results.append(res)
-            mark = "✓" if res.ran and res.route_ok else "✗"
+            mark = "✓" if res.ran and (res.route_ok or not res.routed) else "✗"
             print(
                 f"{mark} {case.id} {case.focus:<14} {res.intent or '-':<16} {res.ms / 1000:5.1f}초",
                 flush=True,
@@ -395,6 +415,7 @@ def run(
         "small_model": settings.LLM_SMALL_MODEL,
         "embedder": get_embedder().name,
         "judge": use_judge,
+        "pipeline": "baseline" if baseline else "graph",
     }
     path = None
     if out_dir is not None:
@@ -419,6 +440,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--judge", action="store_true", help="LLM 판정으로 사실 일치율·유용성·안전을 잰다")
     ap.add_argument("--only", default="", help="쉼표로 구분한 id만 (예: s01,s04)")
     ap.add_argument("--show", action="store_true", help="답변도 출력")
+    ap.add_argument(
+        "--baseline", action="store_true", help="비교 실험 1 기준선: v1.0 단일 호출 (evals/baseline.py)"
+    )
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)에서 ✓·한자 출력
@@ -434,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
     from llm.gateway import llm_enabled
     from rag.models import KnowledgeChunk
 
-    if not KnowledgeChunk.objects.exists():
+    if not args.baseline and not KnowledgeChunk.objects.exists():
         print("주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge`.")
     if not args.rules and not llm_enabled():
         print(
@@ -444,7 +468,11 @@ def main(argv: list[str] | None = None) -> int:
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     cases = [c for c in load_scenarios() if not only or c.id in only]
     mode = "rules" if args.rules or not llm_enabled() else ("llm-judge" if args.judge else "llm")
-    summary, _results, path = run(cases, use_judge=args.judge, mode=mode, show=args.show)
+    if args.baseline:
+        mode += "-baseline"
+    summary, _results, path = run(
+        cases, use_judge=args.judge, mode=mode, show=args.show, baseline=args.baseline
+    )
     print()
     print(
         path.read_text(encoding="utf-8").split("## 문항별")[0]
