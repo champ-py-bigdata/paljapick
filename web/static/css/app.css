@@ -1563,3 +1563,48 @@ ul.note { margin-top: 0; padding-left: var(--space-6); }
 .summary__actions form { margin: 0; }
 .summary__links { margin: 0; }
 .summary[aria-busy="true"] { opacity: 0.6; }
+
+/* F6 상담 리포트 — 고민 · 핵심과 근거 · 시기 · 실천 과제 네 칸 */
+.report { display: grid; gap: var(--space-5); }
+.report__block { padding-top: var(--space-4); border-top: 1px solid var(--color-divider); }
+.report__block:first-child { padding-top: 0; border-top: 0; }
+.report__title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--text-lg); }
+.report__num {
+  display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-seal);
+  background: var(--color-primary-soft); color: var(--color-primary-text); font-size: var(--text-sm);
+}
+.report__concern { margin: 0; font-size: var(--text-lg); line-height: var(--leading-normal); }
+.report__points { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-4); }
+.report__point { margin: 0 0 var(--space-2); line-height: var(--leading-normal); }
+.report__basis { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.report__card {
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  background: var(--color-surface-muted); border-left: 3px solid var(--color-border-strong);
+}
+.report__card--saju { border-left-color: var(--color-primary); }
+.report__card--knowledge { border-left-color: var(--color-info); }
+.report__card-kind { display: block; color: var(--color-text-muted); font-size: var(--text-xs); }
+.report__card-desc { color: var(--color-text-secondary); }
+.report__timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
+.report__timeline li {
+  display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: var(--space-3);
+  padding-left: var(--space-3); border-left: 2px solid var(--color-primary);
+}
+.report__when { font-weight: var(--weight-bold); color: var(--color-primary-text); }
+.report__actions { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.report__actions li { display: flex; gap: var(--space-2); align-items: baseline; }
+.report__print-note { display: none; }
+.report__actions li::before {
+  content: ""; flex: none; width: 0.9rem; height: 0.9rem; border: 2px solid var(--color-border-strong);
+  border-radius: 3px; transform: translateY(0.15rem);
+}
+
+/* 리포트 PDF 저장 (브라우저 인쇄): 메뉴·버튼·안내를 빼고 리포트만 */
+@media print {
+  .site-header, .site-footer, .trial-bar, .back-link, .summary__links, .summary__print-hint,
+  [data-summary-make], [data-summary-status], [aria-labelledby="summary-share-title"], .summary__fine { display: none !important; }
+  body, .site-main { background: #fff; }
+  .panel { box-shadow: none; border: 0; padding: 0; }
+  .report__block, .report__card { break-inside: avoid; }
+  .report__print-note { display: block; margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+}

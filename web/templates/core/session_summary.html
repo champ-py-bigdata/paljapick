@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% load static %}
-{# 상담 요약 (F6) — 상담 기록에서 상담마다 본다 (features.md F3 "요약은 상담 기록 화면에서"). 옛 두루마리 화면을 A안으로 옮김 #}
+{# 상담 요약 (F6) — 상담 기록에서 상담마다 본다 (features.md F3 "요약은 상담 기록 화면에서"). 옛 두루마리 화면을 A안으로 옮김.
+   report가 있으면 네 칸 리포트(고민 · 핵심과 근거 · 시기 · 실천 과제), 옛 요약은 글 그대로. PDF는 인쇄 스타일로 저장 #}
 
 {% block title %}{{ title }} 요약 — 팔자픽{% endblock %}
 {% block wrap_modifier %} wrap--narrow{% endblock %}
@@ -22,7 +23,7 @@
     <div>
       <h2 class="section-head__title" id="summary-title">요약</h2>
       <p class="section-head__desc">
-        {% if session.summary %}{{ session.summary_updated_at|date:"n월 j일 H:i" }}에 만들었어요{% else %}대화를 3~6줄로 정리해요{% endif %}
+        {% if session.summary %}{{ session.summary_updated_at|date:"n월 j일 H:i" }}에 만들었어요{% else %}고민 · 핵심 · 시기 · 실천 과제로 정리해요{% endif %}
       </p>
     </div>
     {% if message_count %}
@@ -38,7 +39,58 @@
 
   <p class="note" data-summary-status role="status" hidden></p>
 
-  {% if session.summary %}
+  {% if report %}
+    <div class="report" data-summary-text>
+      {% if report.concern %}
+        <section class="report__block">
+          <h3 class="report__title"><span class="report__num">1</span>고민</h3>
+          <p class="report__concern">{{ report.concern }}</p>
+        </section>
+      {% endif %}
+      {% if report.points %}
+        <section class="report__block">
+          <h3 class="report__title"><span class="report__num">2</span>사주에서 본 핵심</h3>
+          <ol class="report__points">
+            {% for p in report.points %}
+              <li>
+                <p class="report__point">{{ p.text }}</p>
+                {% if p.basis %}
+                  <ul class="report__basis">
+                    {% for b in p.basis %}
+                      <li class="report__card report__card--{{ b.kind }}">
+                        <span class="report__card-kind">{% if b.kind == "saju" %}사주 근거{% else %}지식 근거{% endif %}</span>
+                        <strong>{{ b.label }}</strong>{% if b.desc %} <span class="report__card-desc">{{ b.desc }}</span>{% endif %}
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
+      {% if report.timing %}
+        <section class="report__block">
+          <h3 class="report__title"><span class="report__num">3</span>시기별 조언</h3>
+          <ol class="report__timeline">
+            {% for t in report.timing %}
+              <li><span class="report__when">{{ t.when }}</span><span>{{ t.advice }}</span></li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
+      {% if report.actions %}
+        <section class="report__block">
+          <h3 class="report__title"><span class="report__num">4</span>이번 주 실천 과제</h3>
+          <ul class="report__actions">
+            {% for a in report.actions %}<li>{{ a }}</li>{% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </div>
+    <p class="report__print-note">팔자픽 상담 리포트 · {{ session.started_at|date:"Y년 n월 j일" }} · 사주 상담은 참고용이에요. 중요한 결정은 전문가와 꼭 상의하세요.</p>
+    {{ session.summary|json_script:"summary-plain" }}
+  {% elif session.summary %}
     <div class="prose summary__text" data-summary-text>{{ summary_html|safe }}</div>
   {% elif message_count %}
     <p class="summary__empty">아직 요약이 없어요. 요약을 만들면 여기에 저장돼서 다시 볼 수 있어요.</p>
@@ -54,6 +106,7 @@
     <div class="summary__actions">
       <button class="btn btn--secondary" type="button" data-summary-copy>복사</button>
       <button class="btn btn--secondary" type="button" data-summary-download>텍스트로 저장</button>
+      <button class="btn btn--secondary" type="button" data-summary-print>PDF로 저장</button>
       {% if email %}
         <form method="post" action="{% url 'web:session_summary_email' sid=session.id %}">
           {% csrf_token %}
@@ -71,6 +124,9 @@
   </section>
 {% endif %}
 
+{% if session.summary %}
+  <p class="summary__fine summary__print-hint">PDF로 저장을 누르면 인쇄 창이 열려요. 대상에서 "PDF로 저장"을 고르세요.</p>
+{% endif %}
 <p class="summary__links">
   <a class="btn btn--secondary" href="{% url 'web:chat_sid' sid=session.id %}">대화 보기</a>
 </p>
