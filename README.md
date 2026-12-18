@@ -109,20 +109,20 @@
 
 ### 팀 프로젝트 (`v1.0`까지)
 
-| 이름 | 역할 | GitHub |
-|:---|:---|:---|
-| **김도환** | 팀원 | https://github.com/y5dmc-3x7tf |
-| **안세훈** | 팀원 | https://github.com/ansehun11 |
-| **이윤중** | 팀원 | https://github.com/idbswnd1000 |
-| **장수연** | 팀원 | https://github.com/syeonris72 |
+| 이름 | 역할 |
+|:---|:---|
+| [**김도환**](https://github.com/y5dmc-3x7tf) | 팀원 |
+| [**안세훈**](https://github.com/ansehun11) | 팀원 |
+| [**이윤중**](https://github.com/idbswnd1000) | 팀원 |
+| [**장수연**](https://github.com/syeonris72) | 팀원 |
 
 > 팀 프로젝트 최종본 = [`v1.0`](https://github.com/champ-py-bigdata/paljapick/tree/v1.0) 태그에 보존
 
 ### 멀티 에이전트 + RAG 고도화 (1인 개발)
 
-| 이름 | 역할 | 담당 업무 | GitHub |
-|:---|:---|:---|:---|
-| **장수연** | 1인 개발 | <ul><li>고도화 설계</li><li>만세력 계산 엔진</li><li>명리 지식 문서 작성</li><li>RAG</li><li>LangGraph 에이전트 그래프</li><li>SSE 스트리밍</li><li>상담 메모리</li><li>회원 · 보안</li><li>프론트엔드 개편</li><li>평가</li></ul> | https://github.com/syeonris72 |
+| 이름 | 역할 | 담당 업무 |
+|:---|:---|:---|
+| [**장수연**](https://github.com/syeonris72) | 1인 개발 | <ul><li>고도화 설계</li><li>만세력 계산 엔진</li><li>명리 지식 문서 작성</li><li>RAG</li><li>LangGraph 에이전트 그래프</li><li>SSE 스트리밍</li><li>상담 메모리</li><li>회원 · 보안</li><li>프론트엔드 개편</li><li>평가</li></ul> |
 
 ## 4️⃣ 기술 스택
 
