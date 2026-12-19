@@ -9,7 +9,7 @@ import pytest
 
 from saju_engine import BirthInput, SajuConfig, compute, seun, wolun
 from saju_engine import tables as T
-from saju_engine.engine import commander_stem, day_index, to_solar
+from saju_engine.engine import branch_root, commander_stem, day_index, strength_level, to_solar
 from saju_engine.golden import case_input, pillars_of
 from saju_engine.terms import TERM_NAMES, term_utc
 
@@ -236,6 +236,55 @@ def test_three_criteria_method():
     f = compute(birth("2000-01-01", "12:00"), SajuConfig(strength_method="three_criteria"))
     d = f.strength_detail
     assert f.strength == ("신강" if sum([d.deukryeong, d.deukji, d.deukse]) >= 2 else "신약")
+
+
+@pytest.mark.parametrize(
+    "dm, branch, share",
+    [
+        ("壬", "子", 1.0),  # 본기 癸水
+        ("壬", "辰", 0.5),  # 지장간 癸水(중기) 뿌리
+        ("壬", "戌", 0.3),  # 지장간 辛金(여기)이 壬水를 생한다
+        ("壬", "午", 0.0),  # 丙·己·丁 모두 돕지 않는다
+        ("甲", "亥", 1.0),  # 본기 壬水가 甲木을 생한다
+        ("丙", "寅", 1.0),  # 본기 甲木이 丙火를 생한다 (여기 戊·중기 丙보다 큰 것 하나)
+    ],
+)
+def test_branch_root(dm, branch, share):
+    assert branch_root(dm, branch)[0] == share
+
+
+def test_strength_counts_hidden_roots():
+    # 丙戌 甲午 壬辰 丙午: 본기만 보면 0점이던 사주 (1.2.0 이전)
+    f = compute(birth("2006-07-02", "13:14"))
+    pts = {i.key: i.points for i in f.strength_detail.items}
+    assert pts["day_branch"] == 7.5 and pts["year_branch"] == 3.0
+    assert f.strength_detail.total == 10.5
+    assert f.strength == "신약" and f.strength_detail.level == "극신약"
+    assert f.strength_detail.deukji  # 중기 뿌리는 득지로 본다
+
+
+@pytest.mark.parametrize(
+    "total, level",
+    [(0, "극신약"), (15, "극신약"), (15.1, "태약"), (30, "태약"), (45, "신약"), (45.1, "중화"),
+     (54.9, "중화"), (55, "신강"), (69.9, "신강"), (70, "태강"), (84.9, "태강"), (85, "극신강"), (100, "극신강")],
+)  # fmt: skip
+def test_strength_level_boundaries(total, level):
+    assert strength_level(total) == level
+
+
+def test_level_matches_verdict_side():
+    f = compute(birth("2000-01-01", "12:00"))
+    lv = f.strength_detail.level
+    side = {
+        "극신약": "신약",
+        "태약": "신약",
+        "신약": "신약",
+        "중화": "중화",
+        "신강": "신강",
+        "태강": "신강",
+        "극신강": "신강",
+    }
+    assert side[lv] == f.strength
 
 
 # ── 대운·세운·월운 ───────────────────────────────────────────────────

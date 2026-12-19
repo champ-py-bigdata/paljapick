@@ -871,6 +871,7 @@ def calc_rules(request):
             "strong_at": E.STRONG_AT,
             "weak_at": E.WEAK_AT,
             "points": E.STRENGTH_POINTS,
+            "root_weight": E.ROOT_WEIGHT,
             "month_weight": E.GUNGSEONG_MONTH_WEIGHT,
             "johu_points": E.JOHU_POINTS,
             "engine_version": E.ENGINE_VERSION,
@@ -1041,7 +1042,7 @@ def _chart_context(raw: dict) -> dict:
                 "points": sum(i["points"] for i in detail["items"] if i["label"] == label),
                 "max": sum(i["max_points"] for i in detail["items"] if i["label"] == label),
                 "chars": "".join(i["char"] for i in detail["items"] if i["label"] == label),
-                "note": next((i["note"] for i in detail["items"] if i["label"] == label and i["note"]), ""),
+                "note": " · ".join(i["note"] for i in detail["items"] if i["label"] == label and i["note"]),
             }
             for label, where, flag in (
                 ("득령", "월지", "deukryeong"),

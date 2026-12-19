@@ -25,7 +25,7 @@ from saju_engine import tables as T
 from saju_engine.astro import equation_of_time_minutes
 from saju_engine.terms import JIE_INDEXES, next_jie, previous_jie
 
-ENGINE_VERSION = "1.1.0"
+ENGINE_VERSION = "1.2.0"
 SEOUL = ZoneInfo("Asia/Seoul")
 
 # 신강·신약 (design.md 4.1 "팔자픽 기준"). 바꾸면 ENGINE_VERSION을 올린다.
@@ -39,6 +39,19 @@ STRENGTH_POINTS = {
     "hour_branch": 15,
 }
 STRONG_AT, WEAK_AT = 55, 45
+# 지지 뿌리 (1.2.0): 월지를 뺀 지지는 지장간 가운데 일간을 돕는 글자가 있으면 그 자리(정기·중기·여기)만큼 점수를 준다.
+# 여럿이 도우면 가장 큰 것 하나만 센다. 월지는 사령으로 본다 (득령).
+ROOT_WEIGHT = {"정기": 1.0, "중기": 0.5, "여기": 0.3}
+# 점수 단계 (1.2.0). 판정(신강·중화·신약)은 그대로 두고, 화면·상담에는 단계를 함께 보여 준다.
+STRENGTH_LEVELS = [
+    (15, "극신약"),
+    (30, "태약"),
+    (WEAK_AT, "신약"),
+    (STRONG_AT - 0.1, "중화"),
+    (70 - 0.1, "신강"),
+    (85 - 0.1, "태강"),
+]
+TOP_LEVEL = "극신강"
 DAEUN_COUNT = 10
 
 
@@ -112,8 +125,8 @@ class StrengthItem:
     key: str  # month_branch …
     label: str  # 득령 / 득지 / 득세
     char: str
-    helps: bool
-    points: int
+    helps: bool  # 돕는 글자(뿌리 포함)가 하나라도 있는지
+    points: float
     max_points: int
     note: str = ""
 
@@ -127,6 +140,7 @@ class StrengthDetail:
     deukse: bool
     commander: str  # 사령 천간
     commander_role: str  # 여기·중기·정기
+    level: str = ""  # 극신약 · 태약 · 신약 · 중화 · 신강 · 태강 · 극신강 (세 기준 방식이면 판정과 같다)
 
 
 @dataclass(frozen=True)
@@ -418,6 +432,31 @@ def _helps(dm: str, element: str) -> bool:
     return element == me or T.generates(element, me)
 
 
+def branch_root(dm: str, branch: str) -> tuple[float, str]:
+    """지지가 일간을 얼마나 받치는지 (0~1)와 설명. 본기가 도우면 1, 아니면 지장간 뿌리 자리만큼."""
+    rows = T.HIDDEN_STEMS[branch]
+    roles = T.HIDDEN_ROLE[len(rows)]
+    best, note = 0.0, ""
+    for (stem, _), role in zip(rows, roles, strict=True):
+        w = ROOT_WEIGHT[role]
+        if w > best and _helps(dm, T.STEM_ELEMENT[stem]):
+            best = w
+            note = (
+                ""
+                if w == 1.0
+                else f"지장간 {stem}{T.ELEMENT_HANJA[T.STEM_ELEMENT[stem]]}({role}) 뿌리 ×{w:g}"
+            )
+    return best, note
+
+
+def strength_level(total: float) -> str:
+    """100점 기준 점수의 단계. 신약(45 이하)·중화·신강(55 이상) 경계는 판정과 같다."""
+    for upper, name in STRENGTH_LEVELS:
+        if total <= upper:
+            return name
+    return TOP_LEVEL
+
+
 def strength(
     pillars: dict[str, Pillar | None], dm: str, since_jie: timedelta, method: str
 ) -> tuple[str, StrengthDetail]:
@@ -443,31 +482,34 @@ def strength(
         ]
     items = []
     for key, label, char, element, note in spots:
-        ok = _helps(dm, element)
         mx = STRENGTH_POINTS[key]
-        items.append(StrengthItem(key, label, char, ok, mx if ok else 0, mx, note))
+        if key == "month_branch" or key.endswith("_stem"):
+            share = 1.0 if _helps(dm, element) else 0.0
+        else:
+            share, note = branch_root(dm, char)
+        items.append(StrengthItem(key, label, char, share > 0, round(mx * share, 1), mx, note))
     raw = sum(i.points for i in items)
     full = sum(i.max_points for i in items)
     total = round(raw * 100 / full, 1)
     se_items = [i for i in items if i.label == "득세"]
     deukse = sum(i.points for i in se_items) * 2 >= sum(i.max_points for i in se_items)
+    deukji = items[1].points * 2 >= items[1].max_points  # 본기나 중기 뿌리면 득지
+    if method == "three_criteria":
+        verdict = "신강" if sum([items[0].helps, deukji, deukse]) >= 2 else "신약"
+        level = verdict
+    else:
+        verdict = "신강" if total >= STRONG_AT else "신약" if total <= WEAK_AT else "중화"
+        level = strength_level(total)
     detail = StrengthDetail(
         items=items,
         total=total,
         deukryeong=items[0].helps,
-        deukji=items[1].helps,
+        deukji=deukji,
         deukse=deukse,
         commander=cmd,
         commander_role=role,
+        level=level,
     )
-    if method == "three_criteria":
-        verdict = "신강" if sum([detail.deukryeong, detail.deukji, deukse]) >= 2 else "신약"
-    elif total >= STRONG_AT:
-        verdict = "신강"
-    elif total <= WEAK_AT:
-        verdict = "신약"
-    else:
-        verdict = "중화"
     return verdict, detail
 
 

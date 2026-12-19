@@ -260,7 +260,7 @@
     </div>
     <div class="strength">
       <p class="strength__verdict">
-        <span class="strength__badge strength__badge--{{ strength }}">{{ strength }}</span>
+        <span class="strength__badge strength__badge--{{ strength }}">{{ strength_detail.level|default:strength }}</span>
         <span class="strength__score">{{ strength_detail.total|floatformat:"-1" }}점</span>
       </p>
       <div class="scale" aria-hidden="true">
@@ -274,13 +274,13 @@
           <span>신강</span>
         </div>
       </div>
-      <p class="field__help">{{ strength_scale.weak_at }}점 이하 신약 · {{ strength_scale.strong_at }}점 이상 신강 · 그 사이 중화.{% if not reading.birth_time_input %} 시주를 몰라 75점 만점을 100점으로 환산했어요.{% endif %} 점수는 팔자픽 기준이라 다른 만세력과 다를 수 있어요.</p>
+      <p class="field__help">{{ strength_scale.weak_at }}점 이하 신약 · {{ strength_scale.strong_at }}점 이상 신강 · 그 사이 중화. 신약은 15점 이하 극신약 · 30점 이하 태약, 신강은 70점 이상 태강 · 85점 이상 극신강으로 나눠요.{% if not reading.birth_time_input %} 시주를 몰라 75점 만점을 100점으로 환산했어요.{% endif %} 점수는 팔자픽 기준이라 다른 만세력과 다를 수 있어요.</p>
       <ul class="strength__list">
         {% for g in strength_groups %}
           <li class="strength__item">
             <span class="strength__label">{{ g.label }} <small>({{ g.where }})</small></span>
             <span class="meter__bar" aria-hidden="true"><span class="meter__fill" style="width: {% widthratio g.points g.max 100 %}%"></span></span>
-            <span class="strength__points">{{ g.points }} / {{ g.max }} <span aria-hidden="true">{% if g.ok %}✔{% else %}✘{% endif %}</span><span class="visually-hidden">{% if g.ok %}얻음{% else %}못 얻음{% endif %}</span></span>
+            <span class="strength__points">{{ g.points|floatformat:"-1" }} / {{ g.max }} <span aria-hidden="true">{% if g.ok %}✔{% else %}✘{% endif %}</span><span class="visually-hidden">{% if g.ok %}얻음{% else %}못 얻음{% endif %}</span></span>
             {% if g.note %}<span class="strength__note">{{ g.note }}</span>{% endif %}
           </li>
         {% endfor %}

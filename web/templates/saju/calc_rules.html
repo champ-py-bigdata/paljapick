@@ -24,9 +24,11 @@
     <p>일간을 돕는 글자(비겁·인성)가 있는 자리의 점수를 더해요.</p>
     <ul>
       <li><strong>득령 (월지) {{ points.month_branch }}점:</strong> 절입 뒤 지난 날수로 그 달을 맡은 천간(사령)을 정하고, 그 천간이 일간을 돕는지 봐요.</li>
-      <li><strong>득지 (일지) {{ points.day_branch }}점</strong></li>
+      <li><strong>득지 (일지) {{ points.day_branch }}점:</strong> 절반 이상 얻으면 득지예요.</li>
       <li><strong>득세 (나머지):</strong> 연간·월간·시간 각 {{ points.year_stem }}점, 연지 {{ points.year_branch }}점, 시지 {{ points.hour_branch }}점</li>
+      <li><strong>지지 뿌리:</strong> 월지를 뺀 지지는 본기가 일간을 도우면 만점, 아니면 지장간 가운데 돕는 글자의 자리만큼 줘요. 중기 ×{{ root_weight.중기 }}, 여기 ×{{ root_weight.여기 }}이고, 여럿이면 가장 큰 것 하나만 세요.</li>
       <li>{{ strong_at }}점 이상 신강, {{ weak_at }}점 이하 신약, 그 사이는 중화예요. 시간을 모르면 75점 만점을 100점으로 바꿔 계산해요.</li>
+      <li><strong>단계:</strong> 15점 이하 극신약, 30점 이하 태약, {{ weak_at }}점 이하 신약, 그 사이 중화, {{ strong_at }}점 이상 신강, 70점 이상 태강, 85점 이상 극신강이에요.</li>
     </ul>
   </section>
 
