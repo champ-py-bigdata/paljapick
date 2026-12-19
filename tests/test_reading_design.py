@@ -98,3 +98,24 @@ def test_register_explains_name_and_gender(auth_client):
     html = auth_client.get("/reading/new").content.decode()
     assert "이름은 화면에만 쓰고 AI에는 보내지 않아요" in html
     assert "대운이 흐르는 방향" in html
+
+
+def test_joseup_shows_on_reading_and_summary(auth_client, user):
+    """여름생 丙戌 甲午 壬辰 丙午: 원국 조습이 명식표 용신 설명과 상담 요약에 들어간다 (1.3.0)."""
+    r = SajuReading.objects.create(
+        user=user,
+        calendar_type="SOLAR",
+        birth_date_input=date(2006, 7, 2),
+        birth_time_input=time(13, 14),
+        gender="F",
+    )
+    ensure_analysis(r)
+    r.refresh_from_db()
+    assert "조습: 戌 조토가 더위를 더함, 辰 습토가 더위를 식힘." in r.summary_text
+    html = auth_client.get(f"/reading/{r.id}").content.decode()
+    assert "원국의 조습: 戌 조토가 더위를 더함, 辰 습토가 더위를 식힘." in html
+
+
+def test_calc_rules_explain_joseup(client):
+    html = client.get("/help/calc").content.decode()
+    assert "조습:" in html and "습토" in html

@@ -75,6 +75,8 @@ def summary_text(f: SajuFacts) -> str:
         parts.append(
             f"용신: {y.yongsin}({y.yongsin_god}), 희신: {y.huisin}({y.huisin_god}), {y.method} 기준."
         )
+        if y.joseup:
+            parts.append("조습: " + ", ".join(y.joseup) + ".")
     if strong:
         parts.append(f"많은 오행: {'·'.join(strong)}.")
     if missing:

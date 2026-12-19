@@ -25,7 +25,7 @@ from saju_engine import tables as T
 from saju_engine.astro import equation_of_time_minutes
 from saju_engine.terms import JIE_INDEXES, next_jie, previous_jie
 
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.3.0"
 SEOUL = ZoneInfo("Asia/Seoul")
 
 # 신강·신약 (design.md 4.1 "팔자픽 기준"). 바꾸면 ENGINE_VERSION을 올린다.
@@ -173,6 +173,7 @@ class Yongsin:
     reason: str
     johu: str | None = None  # 계절상 필요한 오행 (여름 수, 겨울 화). 봄·가을은 None
     johu_agrees: bool | None = None  # 용신·희신에 조후 오행이 들어 있는지
+    joseup: list[str] = field(default_factory=list)  # 원국 조토·습토가 더위·추위에 주는 영향 (1.3.0)
 
 
 @dataclass
@@ -332,6 +333,9 @@ SEASON_OF = {
 }
 JOHU_ELEMENT = {"여름": "화", "겨울": "수"}  # 한난이 치우친 계절만 보정한다
 JOHU_POINTS = 1.0
+# 조습 (1.3.0): 토 지지 가운데 戌未는 마른 흙(조토), 辰丑은 젖은 흙(습토). 조후에만 반영한다.
+DRY_EARTH, WET_EARTH = "戌未", "辰丑"
+JOSEUP_POINTS = 0.5
 GUNGSEONG_MONTH_WEIGHT = 2.0
 ADJACENT = [("year", "month"), ("month", "day"), ("day", "hour")]
 
@@ -374,6 +378,33 @@ def hap_transforms(pillars: dict[str, Pillar | None]) -> list[tuple[str, str, st
     return out
 
 
+def joseup(pillars: dict[str, Pillar | None]) -> tuple[float, list[str]]:
+    """여름·겨울생의 조후 보정을 원국의 조토·습토로 얼마나 늘리고 줄일지와 설명.
+
+    여름: 戌未(조토)는 더위를 더하고, 辰丑(습토)는 더위를 식힌다.
+    겨울: 辰丑(습토)는 추위를 더하고, 戌未(조토)는 추위를 덜어 준다.
+    봄·가을은 보지 않는다. 오행 비율·신강·신약에는 토 그대로 센다.
+    """
+    season = SEASON_OF[pillars["month"].branch]
+    if season not in JOHU_ELEMENT:
+        return 0.0, []
+    feel = "더위" if season == "여름" else "추위"
+    adds = DRY_EARTH if season == "여름" else WET_EARTH
+    delta, notes = 0.0, []
+    for pos in POSITIONS:
+        p = pillars[pos]
+        if p is None or p.branch not in DRY_EARTH + WET_EARTH:
+            continue
+        kind = "조토" if p.branch in DRY_EARTH else "습토"
+        if p.branch in adds:
+            delta += JOSEUP_POINTS
+            notes.append(f"{p.branch} {kind}가 {feel}를 더함")
+        else:
+            delta -= JOSEUP_POINTS
+            notes.append(f"{p.branch} {kind}가 {feel}를 {'식힘' if season == '여름' else '덜어 줌'}")
+    return delta, notes
+
+
 def element_ratio(
     pillars: dict[str, Pillar | None], method: str, cfg: SajuConfig | None = None
 ) -> tuple[dict[str, float], list[str]]:
@@ -408,8 +439,11 @@ def element_ratio(
         notes.append(f"궁성: 월지 {GUNGSEONG_MONTH_WEIGHT:g}배")
         season = SEASON_OF[pillars["month"].branch]
         if season in JOHU_ELEMENT:
-            add(JOHU_ELEMENT[season], JOHU_POINTS)
-            notes.append(f"조후: {season} 출생 → {JOHU_ELEMENT[season]} +{JOHU_POINTS:g}")
+            delta, why = joseup(pillars)
+            points = max(0.0, JOHU_POINTS + delta)
+            add(JOHU_ELEMENT[season], points)
+            extra = f" ({', '.join(why)})" if why else ""
+            notes.append(f"조후: {season} 출생 → {JOHU_ELEMENT[season]} +{points:g}{extra}")
     return _ratio(counts, T.ELEMENTS), notes
 
 
@@ -552,7 +586,13 @@ def group_elements(dm: str) -> dict[str, str]:
     return {g: T.ELEMENTS[(i + k) % 5] for g, k in zip(GROUPS, (0, 1, 2, 3, 4), strict=True)}
 
 
-def yongsin(dm: str, elements: dict[str, float], verdict: str, month_branch: str) -> Yongsin:
+def yongsin(
+    dm: str,
+    elements: dict[str, float],
+    verdict: str,
+    month_branch: str,
+    joseup_notes: list[str] | None = None,
+) -> Yongsin:
     """억부: 신약이면 일간을 가장 세게 누르는 묶음을 상대할 오행, 신강이면 넘치는 힘을 덜 오행. 중화면 조후, 아니면 가장 적은 오행."""
     ge = group_elements(dm)
     share = {g: elements.get(e, 0.0) for g, e in ge.items()}
@@ -585,7 +625,7 @@ def yongsin(dm: str, elements: dict[str, float], verdict: str, month_branch: str
         yg = next(g for g, e in ge.items() if e == el)
         hg = next(g for g, e in ge.items() if T.generates(e, el))
     agrees = None if need is None else need in (ge[yg], ge[hg])
-    return Yongsin(ge[yg], ge[hg], yg, hg, method, why, need, agrees)
+    return Yongsin(ge[yg], ge[hg], yg, hg, method, why, need, agrees, list(joseup_notes or []))
 
 
 # ── 5. 대운 ──────────────────────────────────────────────────────────
@@ -704,7 +744,7 @@ def compute(birth: BirthInput, config: SajuConfig | None = None, *, _with_alt: b
         birth_utc=birth_utc,
         config=cfg,
         caveats=caveats,
-        yongsin=yongsin(dm, elements, verdict, month.branch),
+        yongsin=yongsin(dm, elements, verdict, month.branch, joseup(pillars)[1]),
     )
 
     # 자시 설정에 따라 일주가 달라지는 출생자: 다른 설정의 결과를 함께
