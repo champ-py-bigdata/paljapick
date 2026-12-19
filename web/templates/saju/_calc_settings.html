@@ -10,9 +10,9 @@
   시간은 서울 기준 30분 보정을 써요.
 </p>
 
-<details class="advanced"{% if opts.true_solar or opts.hap_transform or opts.johu_gungseong %} open{% endif %}>
+<details class="advanced"{% if opts.true_solar or opts.hap_transform %} open{% endif %}>
   <summary class="advanced__summary">계산 설정 더 보기</summary>
-  <p class="field__help">만세력마다 다르게 보는 부분이에요. 잘 모르겠으면 모두 꺼 두세요 (기본).</p>
+  <p class="field__help">만세력마다 다르게 보는 부분이에요. 잘 모르겠으면 기본값(조후·궁성만 켬)으로 두세요.</p>
 
   <label class="switch switch--block">
     <input type="checkbox" name="true_solar" value="1" {% if opts.true_solar %}checked{% endif %} aria-describedby="true-solar-help">
@@ -38,7 +38,7 @@
     <span class="switch__label">조후·궁성 해석</span>
   </label>
   <p id="johu-help" class="field__help">
-    태어난 달의 글자(월지)를 2배로 세고, 여름생은 화, 겨울생은 수를 더해 계절의 더위·추위를 반영해요. 오행 비율만 달라져요.
+    태어난 달의 글자(월지)를 2배로 세고, 여름생은 화, 겨울생은 수를 더해 계절의 더위·추위를 반영해요. 오행 비율만 달라져요 (기본으로 켬).
   </p>
   <p class="field__help"><a href="{% url 'web:calc_rules' %}">팔자픽 계산 기준 자세히 보기</a></p>
 </details>

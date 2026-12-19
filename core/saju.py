@@ -67,9 +67,14 @@ def summary_text(f: SajuFacts) -> str:
     parts = [
         f"{pillars} {hour}.",
         f"일간 {f.day_master}({ELEMENT_HANJA[STEM_ELEMENT[f.day_master]]}).",
-        f"신강·신약: {f.strength} ({f.strength_detail.total}점, 팔자픽 기준).",
+        f"신강·신약: {f.strength} ({f.strength_detail.level or f.strength}, {f.strength_detail.total}점, 팔자픽 기준).",
         "오행: " + ", ".join(f"{e} {f.elements[e]:g}%" for e in ELEMENTS) + ".",
     ]
+    if f.yongsin:
+        y = f.yongsin
+        parts.append(
+            f"용신: {y.yongsin}({y.yongsin_god}), 희신: {y.huisin}({y.huisin_god}), {y.method} 기준."
+        )
     if strong:
         parts.append(f"많은 오행: {'·'.join(strong)}.")
     if missing:

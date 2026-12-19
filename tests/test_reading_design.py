@@ -41,9 +41,14 @@ def test_sections_follow_design_order(auth_client, full_reading):
 
 def test_element_toggle_counts_and_hidden_weighted(auth_client, full_reading):
     """features.md F2 ②: 8글자 단순 개수 ↔ 지장간 가중 비율."""
+    full_reading.johu_gungseong = False
+    full_reading.save()
+    from core.saju import apply_analysis
+
+    apply_analysis(full_reading)
     r = auth_client.get(f"/reading/{full_reading.id}")
     views = {v["key"]: v for v in r.context["element_views"]}
-    assert set(views) == {"count", "hidden"}  # 해석 보정을 켜지 않았으면 두 가지
+    assert set(views) == {"count", "hidden"}  # 해석 보정을 모두 끄면 두 가지
     assert sum(row["count"] for row in views["count"]["rows"]) == 8
     assert round(sum(row["value"] for row in views["hidden"]["rows"])) == 100
     html = r.content.decode()
@@ -58,7 +63,7 @@ def test_element_toggle_adds_applied_view_when_corrections_on(auth_client, full_
 
     apply_analysis(full_reading)
     views = auth_client.get(f"/reading/{full_reading.id}").context["element_views"]
-    assert [v["key"] for v in views] == ["count", "hidden", "applied"]
+    assert [v["key"] for v in views] == ["applied", "count", "hidden"]  # 상담에 쓰는 비율을 먼저
 
 
 def test_seun_shows_five_years_with_keywords(auth_client, full_reading):
