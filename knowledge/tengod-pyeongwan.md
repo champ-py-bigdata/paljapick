@@ -7,8 +7,8 @@ tags: [압박, 스트레스, 긴장, 책임, 카리스마, 위기, 통제, 군�
 aliases: [칠살, 편관성, 관성]
 related: [tengod-jeonggwan, tengod-siksin, guide-mind]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 편관은 내 일간을 이기는(극하는) 오행 가운데 음양이 같은 글자다. 나를 강하게 누르고 시험하는 힘, 곧 압박·위기·책임을 뜻하며 칠살(七殺)이라고도 부른다. 잘 다스리면 위기에서 빛나는 결단력과 카리스마가 된다. 정관과 함께 관성이라고 묶는다.

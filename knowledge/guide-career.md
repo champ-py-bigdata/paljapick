@@ -7,8 +7,8 @@ tags: [진로, 적성, 직업, 이직, 취업, 퇴사, 학업, 시험, 승진, �
 aliases: [직업운, 학업운, 시험운]
 related: [tengod-jeonggwan, tengod-sanggwan, tengod-jeongin, guide-decide]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 진로·학업 상담은 사주로 "정답 직업"을 정해 주는 것이 아니라, 타고난 기질과 일하는 방식, 지금 시기의 흐름을 읽어 본인이 고민하는 선택지를 더 잘 비교하도록 돕는 일이다.

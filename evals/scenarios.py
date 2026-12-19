@@ -1,6 +1,6 @@
 """전체 답변 시나리오 평가 (design.md 9장 "전체 답변", 10장 M3 완료 기준).
 
-    uv run python manage.py index_knowledge --include-unreviewed  # 처음 한 번: 지식 문서 색인 (검수 전 문서도. 빼면 근거가 0개)
+    uv run python manage.py index_knowledge  # 처음 한 번: 검수한 지식 문서 색인 (초안까지 넣으려면 --include-unreviewed)
     uv run python -m evals.scenarios --judge                # 실제 LLM + LLM 판정 (OPENAI_API_KEY 필요)
     uv run python -m evals.scenarios --rules                # 키 없이: LLM 대신 규칙·고정 답변 (동작·경로만 확인)
     uv run python -m evals.scenarios --only s01,s04 --show  # 몇 개만, 답변까지 출력
@@ -519,9 +519,7 @@ def main(argv: list[str] | None = None) -> int:
     from rag.models import KnowledgeChunk
 
     if not args.baseline and not KnowledgeChunk.objects.exists():
-        print(
-            "주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge --include-unreviewed`."
-        )
+        print("주의: 지식 색인이 비어 있어 근거 검색이 항상 빈 결과입니다. 먼저 `manage.py index_knowledge`.")
     if not args.rules and not llm_enabled():
         print(
             "CONSULT_MOCK=1이라 LLM을 부르지 않습니다. 실제 평가는 CONSULT_MOCK=0과 OPENAI_API_KEY가 필요합니다."

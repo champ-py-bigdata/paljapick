@@ -7,8 +7,8 @@ tags: [불, 여름, 열정, 표현, 밝음, 급함, 예의, 심장, 남쪽, 적�
 aliases: [화기운, 불기운]
 related: [element-mok, element-to, element-su]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 화는 오행 가운데 불의 기운으로, 밝게 타오르며 위로 퍼지는 열정과 표현을 뜻한다. 계절로는 여름, 방향으로는 남쪽이고, 천간의 병(丙)·정(丁), 지지의 사(巳)·오(午)가 화다. 화는 토를 생하고(화생토), 금을 이긴다(화극금).

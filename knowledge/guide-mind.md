@@ -7,8 +7,8 @@ tags: [불안, 우울, 스트레스, 감정, 마음, 번아웃, 외로움, 분�
 aliases: [마음관리, 감정관리]
 related: [tengod-pyeongwan, tengod-pyeonin, element-su, guide-health]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 심리·감정관리 상담은 사주로 마음의 병을 진단하는 것이 아니라, 지금 느끼는 감정을 존중하고 기질과 시기의 흐름을 빌려 "왜 이렇게 힘든지"를 이해하며 스스로 돌보는 방법을 함께 찾는 일이다.

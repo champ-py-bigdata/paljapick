@@ -7,8 +7,8 @@ tags: [미래, 운세, 앞날, 내년, 올해, 좋은일, 전망, 운의흐름, 
 aliases: [앞날, 운세 흐름]
 related: [luck-daeun, luck-seun, relation-jiji-chung]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 미래예측 상담은 정해진 사건을 맞히는 점이 아니라, 대운·세운·월운의 흐름으로 앞으로의 시기가 어떤 성격을 띠는지 읽고, 그 흐름에 맞춰 무엇을 준비할지 함께 계획하는 일이다.

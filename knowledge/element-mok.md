@@ -7,8 +7,8 @@ tags: [나무, 봄, 성장, 인자함, 추진력, 기획, 교육, 간, 동쪽, �
 aliases: [목기운, 나무기운]
 related: [element-hwa, element-to, element-geum]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 목은 오행 가운데 나무의 기운으로, 위로 뻗어 자라는 성장과 시작을 뜻한다. 계절로는 봄, 방향으로는 동쪽에 해당하고, 천간의 갑(甲)·을(乙), 지지의 인(寅)·묘(卯)가 목이다. 목은 화를 생하고(목생화), 토를 이긴다(목극토).

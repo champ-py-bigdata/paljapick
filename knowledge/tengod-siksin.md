@@ -7,8 +7,8 @@ tags: [표현력, 여유, 먹을복, 식복, 재능, 전문성, 창작, 요리, 
 aliases: [식신성, 식상]
 related: [tengod-sanggwan, tengod-pyeonin, tengod-pyeonjae]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 식신은 내 일간이 생해 주는 오행 가운데 음양이 같은 글자다. 내 안의 힘이 밖으로 자연스럽게 흘러나오는 것, 곧 재능·표현·생산을 뜻하고, 전통적으로 먹을 복(식복)과 여유를 상징한다. 상관과 함께 식상이라고 묶는다.

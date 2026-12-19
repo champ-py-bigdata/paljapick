@@ -7,8 +7,8 @@ tags: [직관, 영감, 특수분야, 독특함, 연구, 종교, 철학, 예민�
 aliases: [효신, 편인성, 인성]
 related: [tengod-jeongin, tengod-siksin, guide-self]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 편인은 나를 생해 주는 오행 가운데 음양이 같은 글자다. 정인이 정석적인 배움과 보살핌이라면, 편인은 남다른 시각·직관·영감처럼 한쪽으로 깊이 들어가는 앎을 뜻한다. 효신(梟神)이라고도 부르며, 정인과 함께 인성이라고 묶는다.

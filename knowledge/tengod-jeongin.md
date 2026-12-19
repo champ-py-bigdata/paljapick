@@ -7,8 +7,8 @@ tags: [학업, 공부, 시험, 자격증, 문서, 어머니, 보살핌, 인내, 
 aliases: [정인성, 인성]
 related: [tengod-pyeonin, tengod-jeonggwan, guide-career]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 정인은 나를 생해 주는 오행 가운데 음양이 다른 글자다. 나를 키우고 받쳐 주는 힘, 곧 배움·학업·자격·문서와 보살핌을 뜻하며, 전통적으로 어머니를 상징한다. 편인과 함께 인성이라고 묶는다.

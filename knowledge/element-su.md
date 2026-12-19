@@ -7,8 +7,8 @@ tags: [물, 겨울, 지혜, 유연함, 적응력, 생각, 휴식, 신장, 북쪽
 aliases: [수기운, 물기운]
 related: [element-geum, element-mok, element-hwa]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 수는 오행 가운데 물의 기운으로, 낮은 곳으로 흐르며 스며드는 지혜와 유연함, 저장과 휴식을 뜻한다. 계절로는 겨울, 방향으로는 북쪽이고, 천간의 임(壬)·계(癸), 지지의 해(亥)·자(子)가 수다. 수는 목을 생하고(수생목), 화를 이긴다(수극화).

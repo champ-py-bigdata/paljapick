@@ -7,8 +7,8 @@ tags: [결정, 선택, 고민, 양자택일, 이직, 이사, 계약, 타이밍, 
 aliases: [선택 고민, 결정 고민]
 related: [element-geum, guide-career, luck-seun]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 결정도우미 상담은 사주가 대신 골라 주는 것이 아니라, 선택지를 정리하고 내 기질과 지금 시기의 흐름을 비춰 보아 본인이 납득할 수 있는 기준으로 결정하도록 돕는 일이다. 최종 선택은 늘 본인의 몫이라고 분명히 한다.

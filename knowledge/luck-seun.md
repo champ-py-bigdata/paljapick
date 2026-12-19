@@ -7,8 +7,8 @@ tags: [세운, 올해운세, 신년운세, 한해운, 연운, 월운, 내년운�
 aliases: [연운, 유년운]
 related: [luck-daeun, relation-jiji-chung, guide-future]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 세운은 해마다 바뀌는 그 해의 운이다. 매년 정해진 간지(예: 2026년은 병오년, 2027년은 정미년)가 있고, 그 간지가 내 사주와 어떤 관계를 맺는지로 한 해의 분위기를 읽는다. 해가 바뀌는 기준은 양력 1월 1일이 아니라 입춘이다.

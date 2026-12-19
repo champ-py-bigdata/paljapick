@@ -7,8 +7,8 @@ tags: [재물, 사업, 투자, 부업, 유동자산, 아버지, 활동성]
 aliases: [편재성, 재성]
 related: [tengod-jeongjae, tengod-geopjae, guide-money]
 sources: []
-reviewed: false
-updated: 2026-12-12
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 편재는 내 일간이 이기는 오행 가운데 음양이 같은 글자로, 넓게 움직이며 얻는 재물과 기회를 뜻한다. 월급처럼 정해진 돈보다는 사업, 거래, 부업처럼 흐름을 타고 들어오고 나가는 돈에 가깝다. 사람 관계에서는 폭넓은 인맥과 바깥 활동을 나타내고, 전통적으로 아버지를 상징하는 글자로도 본다.
