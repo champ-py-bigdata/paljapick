@@ -17,7 +17,34 @@ from django.conf import settings
 from agents.nodes._stage import emit_stage
 from agents.state import ConsultState, Evidence, MemorySnippet
 from core import memory
+from core.categories import CATEGORIES
 from rag.search import get_searcher, saju_doc_ids
+
+CATEGORY_WORDS = {key: label.replace("/", " ") for key, label, *_ in CATEGORIES}  # MONEY → "금전 재물"
+GOD_GROUPS = {
+    "비겁": ("비견", "겁재"),
+    "식상": ("식신", "상관"),
+    "재성": ("편재", "정재"),
+    "관성": ("편관", "정관"),
+    "인성": ("편인", "정인"),
+}
+HEAVY_GROUP_AT = 40.0  # 일간을 뺀 십성 비율에서 한 묶음이 이만큼이면 "많음"으로 검색어에 붙인다
+
+
+def _rule_query(state: ConsultState, category: str) -> str:
+    """검색어를 다시 쓰지 않았을 때(규칙 라우터 · LLM이 비움): 질문 + 카테고리 이름 + 사주에서 두드러진 십성 묶음.
+
+    - "나는 어떤 사람이야?"처럼 일반 낱말만 있는 질문이 다른 카테고리 문서로 새지 않게 한다.
+    - 재성이 많은 사주의 "돈 관리" 질문이 "재성이 많을 때" 구역도 찾게 한다. (2026-12-20)
+    """
+    parts = [state["user_message"], CATEGORY_WORDS.get(category, "")]
+    saju = state.get("saju")
+    gods = (saju.ten_gods if saju else None) or {}
+    parts += [
+        f"{g} 많음" for g, pair in GOD_GROUPS.items() if sum(gods.get(x, 0) for x in pair) >= HEAVY_GROUP_AT
+    ]
+    return " ".join(p for p in parts if p)
+
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +54,10 @@ TOP_K = 5
 def retriever(state: ConsultState) -> dict:
     emit_stage("retrieve")
     route = state.get("route")
-    query = (route.search_query if route else None) or state["user_message"]
     categories = (route.categories if route else None) or [state["session_category"]]
+    # 검색어를 다시 쓴 게 없으면(규칙 라우터 · LLM이 비움) 상담 카테고리 이름을 붙인다.
+    # "나는 어떤 사람이야?"처럼 일반 낱말만 있는 질문이 다른 카테고리 문서로 새지 않게 (2026-12-20)
+    query = (route.search_query if route else None) or _rule_query(state, categories[0])
     saju = state.get("saju")
     saju_docs = saju_doc_ids(saju.ten_gods, saju.elements) if saju else set()
 
@@ -45,8 +74,16 @@ def retriever(state: ConsultState) -> dict:
         texts = [query, state["user_message"]] if use_memory else [query]
         vectors = searcher.embedder.embed(texts) if searcher.chunks or use_memory else None
         if searcher.chunks:
+            # 궁합 문서는 함께 볼 사람이 있거나 개념 질문일 때만 (내 사주 질문에 "올해 두 사람에게"가 끼지 않게)
+            compat_ok = bool(route and (route.about_partner or route.intent == "concept_question"))
             hits = searcher.search(
-                query, categories=categories, saju_docs=saju_docs, k=TOP_K, vector=vectors[0]
+                query,
+                categories=categories,
+                saju_docs=saju_docs,
+                k=TOP_K,
+                vector=vectors[0],
+                exclude_types=frozenset() if compat_ok else frozenset({"compat"}),
+                pin_guide=True,
             )
         if use_memory:
             memories = _memories(state, user_id, vectors[-1], searcher.embedder)

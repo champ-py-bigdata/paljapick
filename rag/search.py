@@ -4,6 +4,7 @@
          └ BM25 키워드 검색 (top 20, Kiwi 형태소 분석)
                ▼
      RRF 결합 → 사주·카테고리 가산점 → 상위 5개 (한 문서에서 최대 2조각)
+     → 카테고리 가이드가 하나도 없으면 마지막 자리에 넣는다 (2026-12-20)
 
 LLM을 부르지 않는다. 임베딩만 쓴다.
 """
@@ -25,6 +26,9 @@ RRF_K = 60  # RRF 상수 (원 논문 값). 순위가 낮은 후보의 영향을 
 MAX_PER_DOC = 2  # 근거 카드가 한 문서로 채워지지 않게
 CATEGORY_BOOST = 0.15  # 현재 상담 카테고리와 맞는 문서
 SAJU_BOOST = 0.10  # 사주에 실제로 있는 십성·오행 문서
+# 카테고리 가이드(type: guide)는 그 카테고리 상담의 지침이라 근거에 늘 한 조각은 들어가게 한다.
+# 검색어에 가이드와 겹치는 낱말이 없을 때 고를 구역 (없으면 첫 구역 다음)
+GUIDE_FALLBACK_HEADING = "사주에서 보는 것"
 
 # 엔진이 쓰는 이름 → 문서 id
 TEN_GOD_DOCS = {
@@ -130,8 +134,14 @@ class HybridSearcher:
         k: int = 5,
         mode: str = "hybrid",
         vector: np.ndarray | None = None,
+        exclude_types: set[str] | frozenset[str] = frozenset(),
+        pin_guide: bool = False,
     ) -> list[Hit]:
-        """mode: hybrid | vector | bm25. 가산점은 모든 mode에 똑같이 붙인다."""
+        """mode: hybrid | vector | bm25. 가산점은 모든 mode에 똑같이 붙인다.
+
+        exclude_types: 빼는 문서 종류 (예: 함께 볼 사람이 없는 사주 질문에서 궁합 문서).
+        pin_guide: 카테고리 가이드 조각이 결과에 없으면 마지막 자리를 가이드로 바꾼다.
+        """
         vec = self.vector_ranking(query, vector=vector) if mode in ("hybrid", "vector") else []
         kw = self.bm25_ranking(query) if mode in ("hybrid", "bm25") else []
         vrank = {key: i + 1 for i, key in enumerate(vec)}
@@ -141,6 +151,8 @@ class HybridSearcher:
         hits: list[Hit] = []
         for key in vrank.keys() | brank.keys():
             chunk = self.by_key[key]
+            if chunk.type in exclude_types:
+                continue
             score = sum(1.0 / (RRF_K + r[key]) for r in (vrank, brank) if key in r)
             boosts = []
             if cats & set(chunk.categories):
@@ -160,7 +172,30 @@ class HybridSearcher:
             picked.append(h)
             if len(picked) == k:
                 break
+        if pin_guide and cats and picked:
+            picked = self._pin_guide(picked, hits, cats, k)
         return picked
+
+    def _pin_guide(self, picked: list[Hit], hits: list[Hit], cats: set[str], k: int) -> list[Hit]:
+        def is_guide(c: Chunk) -> bool:
+            return c.type == "guide" and bool(cats & set(c.categories))
+
+        if any(is_guide(h.chunk) for h in picked):
+            return picked
+        guide = next((h for h in hits if is_guide(h.chunk)), None)
+        if guide is None:
+            chunks = [c for c in self.chunks if is_guide(c)]
+            if not chunks:
+                return picked
+            chunk = next(
+                (c for c in chunks if c.heading == GUIDE_FALLBACK_HEADING), chunks[min(1, len(chunks) - 1)]
+            )
+            guide = Hit(chunk, 0.0, None, None, ("guide",))
+        else:
+            guide = Hit(
+                guide.chunk, guide.score, guide.vector_rank, guide.bm25_rank, (*guide.boosts, "guide")
+            )
+        return [*picked[: k - 1], guide] if len(picked) >= k else [*picked, guide]
 
 
 # ── DB에 저장된 색인으로 검색 (Retriever가 쓴다) ──────────────────────────

@@ -160,3 +160,32 @@ def test_index_command_if_possible_does_not_fail(monkeypatch, capsys):
     monkeypatch.setattr("rag.management.commands.index_knowledge.build_index", boom)
     call_command("index_knowledge", "--embedder", "hashing", "--if-possible")
     assert "이전 색인을 그대로 쓴다" in capsys.readouterr().err
+
+
+# ── 카테고리 가이드 고정 · 종류 빼기 (2026-12-20) ─────────────────────────
+def _typed(doc_id, heading, text, type_, categories):
+    return Chunk(doc_id, doc_id, heading, text, type_, tuple(categories), ())
+
+
+def test_pin_guide_adds_category_guide_when_missing():
+    chunks = [_typed(f"doc-{i}", "구역", "사람 이야기 " * 10, "ten_god", ("LOVE",)) for i in range(6)]
+    chunks += [
+        _typed("guide-self", "한 줄 정의", "성격 자아성찰 " * 10, "guide", ("SELF",)),
+        _typed("guide-self", "사주에서 보는 것", "일간 십성 " * 10, "guide", ("SELF",)),
+    ]
+    searcher = HybridSearcher.in_memory(chunks, HashingEmbedder())
+    plain = searcher.search("사람", categories=["SELF"], k=5)
+    assert "guide-self" not in {h.doc_id for h in plain}
+    pinned = searcher.search("사람", categories=["SELF"], k=5, pin_guide=True)
+    assert len(pinned) == 5 and pinned[-1].doc_id == "guide-self" and "guide" in pinned[-1].boosts
+
+
+def test_exclude_types_drops_compat():
+    chunks = [
+        _typed("compat-overview", "올해 두 사람에게", "올해 운세 " * 10, "compat", ("LOVE",)),
+        _typed("luck-seun", "세운을 읽는 법", "올해 운세 " * 10, "luck", ("FUTURE",)),
+    ]
+    searcher = HybridSearcher.in_memory(chunks, HashingEmbedder())
+    assert "compat-overview" in {h.doc_id for h in searcher.search("올해 운세", k=5)}
+    hits = searcher.search("올해 운세", k=5, exclude_types={"compat"})
+    assert [h.doc_id for h in hits] == ["luck-seun"]
