@@ -182,3 +182,58 @@ def test_concept_question_goes_through_retriever_to_counselor(monkeypatch, make_
     assert out["route"].intent == "concept_question"
     assert out["evidence"] and out["evidence"][0].doc_id == "tengod-pyeonin"
     assert out["answer"]  # CONSULT_MOCK 고정 답변
+
+
+# ── 규칙 검색어 · 실제 문서로 본 세 질문 (2026-12-20) ───────────────────────
+def test_rule_query_adds_category_and_heavy_groups():
+    from agents.nodes.retriever import _rule_query
+
+    state = _state(
+        user_message="돈 관리 어떻게 해야 할까",
+        saju=SajuFacts(
+            reading_id=1,
+            name="x",
+            birth_date="2006-07-02",
+            day_master="壬",
+            pillars={},
+            strength="신약",
+            ten_gods={"편재": 28.6, "정재": 28.6, "편관": 28.6, "식신": 14.3},
+            elements={},
+            is_stub=False,
+        ),
+    )
+    assert _rule_query(state, "MONEY") == "돈 관리 어떻게 해야 할까 금전 재물 재성 많음"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "category, message, want, banned",
+    [
+        ("SELF", "나는 어떤 사람이야?", "guide-self", "guide-love"),
+        ("FUTURE", "올해 운세 어때?", "guide-future", "compat-overview"),
+        ("MONEY", "돈 관리 어떻게 해야 할까", "guide-money", "guide-mind"),
+    ],
+)
+def test_retriever_vague_questions_stay_in_category(monkeypatch, category, message, want, banned):
+    monkeypatch.setenv("RAG_EMBEDDER", "hashing")
+    build_index(HashingEmbedder())
+    state = _state(
+        session_category=category,
+        user_message=message,
+        route=RouteDecision(intent="saju_question", categories=[category]),
+        saju=SajuFacts(
+            reading_id=1,
+            name="x",
+            birth_date="2006-07-02",
+            day_master="壬",
+            pillars={},
+            strength="신약",
+            ten_gods={"편재": 28.6, "정재": 28.6, "편관": 28.6, "식신": 14.3},
+            elements={"화": 52.0, "토": 21.0, "목": 13.0, "수": 11.0, "금": 3.0},
+            is_stub=False,
+        ),
+    )
+    docs = [e.doc_id for e in retriever(state)["evidence"]]
+    assert want in docs and banned not in docs
+    if category == "MONEY":
+        assert any(e.heading == "재성이 많을 때" for e in retriever(state)["evidence"])
