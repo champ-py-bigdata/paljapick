@@ -189,11 +189,14 @@ def test_twelve_stages():
 
 
 def test_element_and_ten_god_ratios():
-    f = compute(birth("2000-01-01", "12:00", gender="M"))  # 己卯 丙子 戊午 戊午
+    simple = SajuConfig(element_count="simple", johu_gungseong=False)
+    f = compute(birth("2000-01-01", "12:00", gender="M"), simple)  # 己卯 丙子 戊午 戊午
     assert f.elements == {"목": 12.5, "화": 37.5, "토": 37.5, "금": 0.0, "수": 12.5}
     assert sum(f.ten_gods.values()) == pytest.approx(100, abs=0.5)
     assert f.pillar_ten_gods["day"]["stem"] == "일간"
-    hidden = compute(birth("2000-01-01", "12:00"), SajuConfig(element_count="hidden_weighted"))
+    hidden = compute(
+        birth("2000-01-01", "12:00"), SajuConfig(element_count="hidden_weighted", johu_gungseong=False)
+    )
     assert hidden.elements != f.elements
     assert sum(hidden.elements.values()) == pytest.approx(100, abs=0.5)
 
@@ -334,7 +337,15 @@ def test_to_json_is_serializable():
 def test_config_hash():
     assert SajuConfig().hash() == SajuConfig().hash()
     assert SajuConfig().hash() != SajuConfig(day_boundary="yajasi_split").hash()
-    assert SajuConfig().describe() == "30분 보정 · 자시부터 다음 날"
+    assert SajuConfig().describe() == "30분 보정 · 자시부터 다음 날 · 조후·궁성"  # 1.2.0부터 조후·궁성 기본
+    assert SajuConfig(johu_gungseong=False).describe() == "30분 보정 · 자시부터 다음 날"
+
+
+def test_default_counts_hidden_stems_and_johu():
+    f = compute(birth("2006-07-02", "13:14"))  # 丙戌 甲午 壬辰 丙午, 여름생
+    assert f.config.element_count == "hidden_weighted" and f.config.johu_gungseong
+    assert f.elements == {"목": 13.0, "화": 52.0, "토": 21.0, "금": 3.0, "수": 11.0}
+    assert "조후: 여름 출생 → 화 +1" in f.element_notes
 
 
 def test_invalid_lunar_date():
@@ -375,7 +386,7 @@ def test_hap_transform_needs_month_support_and_no_clash():
 
 def test_element_options_change_ratio_not_pillars():
     b = birth("1990-06-11", "12:00", gender="M")  # 庚午 壬午 丁未 丙午, 여름생
-    plain = compute(b)
+    plain = compute(b, SajuConfig(johu_gungseong=False))
     adj = compute(b, SajuConfig(hap_transform=True, johu_gungseong=True))
     assert pillars_of(plain) == pillars_of(adj)
     assert adj.elements_plain == plain.elements
@@ -387,7 +398,7 @@ def test_element_options_change_ratio_not_pillars():
 
 
 def test_hap_note_when_nothing_combines():
-    f = compute(birth("2000-01-01", "12:00"), SajuConfig(hap_transform=True))
+    f = compute(birth("2000-01-01", "12:00"), SajuConfig(hap_transform=True, johu_gungseong=False))
     assert f.element_notes == ["합 오행 변화: 조건을 갖춘 합 없음"]
     assert f.elements == f.elements_plain
 
@@ -401,3 +412,47 @@ def test_true_solar_describe_and_hash():
     cfg = SajuConfig(time_correction="true_solar", hap_transform=True, johu_gungseong=True)
     assert cfg.describe() == "진태양시 · 자시부터 다음 날 · 합 오행 변화 · 조후·궁성"
     assert cfg.hash() != SajuConfig().hash()
+
+
+# ── 용신·희신 (1.2.0) ────────────────────────────────────────────────
+def test_yongsin_weak_with_heavy_wealth():
+    y = compute(birth("2006-07-02", "13:14")).yongsin  # 壬水 극신약, 재성 많음, 여름생
+    assert (y.yongsin, y.yongsin_god, y.huisin, y.huisin_god) == ("수", "비겁", "금", "인성")
+    assert y.method == "억부" and y.johu == "수" and y.johu_agrees
+
+
+def test_yongsin_strong_with_heavy_companions():
+    f = compute(birth("2000-01-01", "12:00"))  # 戊土 신강, 비겁 > 인성, 관성(목) 있음
+    assert f.strength == "신강"
+    y = f.yongsin
+    assert (y.yongsin_god, y.huisin_god) == ("관성", "재성") and y.yongsin == "목"
+    assert y.johu == "화" and not y.johu_agrees  # 겨울생: 억부와 조후가 갈리면 그대로 알린다
+
+
+@pytest.mark.parametrize(
+    "verdict, elements, expected",
+    [
+        (
+            "신약",
+            {"목": 10, "화": 10, "토": 10, "금": 50, "수": 20},
+            ("인성", "비겁"),
+        ),  # 甲 일간: 관성(금) 많음
+        ("신약", {"목": 10, "화": 50, "토": 10, "금": 10, "수": 20}, ("인성", "비겁")),  # 식상(화) 많음
+        ("신강", {"목": 20, "화": 10, "토": 10, "금": 10, "수": 50}, ("재성", "식상")),  # 인성(수) 많음
+        ("신강", {"목": 60, "화": 10, "토": 30, "금": 0, "수": 0}, ("식상", "재성")),  # 관성 없음
+    ],
+)
+def test_yongsin_rules(verdict, elements, expected):
+    from saju_engine.engine import yongsin
+
+    y = yongsin("甲", elements, verdict, "卯")  # 봄생이라 조후 없음
+    assert (y.yongsin_god, y.huisin_god) == expected and y.johu is None
+
+
+def test_yongsin_balanced_uses_johu_or_weakest():
+    from saju_engine.engine import yongsin
+
+    summer = yongsin("甲", {"목": 30, "화": 30, "토": 20, "금": 10, "수": 10}, "중화", "午")
+    assert (summer.method, summer.yongsin) == ("조후", "수")
+    spring = yongsin("甲", {"목": 30, "화": 30, "토": 20, "금": 5, "수": 15}, "중화", "卯")
+    assert spring.yongsin == "금" and spring.huisin == "토"

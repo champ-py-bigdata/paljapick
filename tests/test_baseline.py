@@ -37,7 +37,7 @@ def test_profile_brief_uses_engine_values():
     brief = profile_brief(_raw())
     assert "일간: 戊 (토)" in brief and "일주: 戊辰" in brief and "신강" in brief
     assert "12운성(연/월/일/시): 묘/관대/관대/관대" in brief
-    assert "토:75.0" in brief
+    assert "토:55.6" in brief  # 지장간 가중 + 조후·궁성 (1.2.0 기본)
 
 
 def test_first_turn_uses_category_template_followup_does_not():

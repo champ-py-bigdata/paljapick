@@ -596,7 +596,8 @@ def reading_new(request):
     )
     ctx = {
         "target_type": target_type,
-        "form": request.POST,
+        # 처음 열 때는 모델 기본값(조후·궁성 켬)으로 스위치를 채운다
+        "form": request.POST if request.method == "POST" else {"johu_gungseong": True},
         "years": range(timezone.localdate().year, 1899, -1),
         "months": range(1, 13),
         "days": range(1, 32),
@@ -928,7 +929,8 @@ def _element_views(raw: dict, applied: dict) -> dict:
         {"key": "hidden", "label": "지장간 포함", "rows": rows(hidden)},
     ]
     if raw.get("element_notes"):
-        views.append({"key": "applied", "label": "보정 적용", "rows": rows(applied)})
+        # 상담에 쓰는 비율(지장간 + 해석 보정)을 먼저 보여 준다 (1.2.0부터 조후·궁성 기본)
+        views.insert(0, {"key": "applied", "label": "보정 적용", "rows": rows(applied)})
     return {"element_views": views, "pentagon": _pentagon(rows(applied))}
 
 
@@ -1034,6 +1036,7 @@ def _chart_context(raw: dict) -> dict:
         "seun": seun_rows,
         "strength": raw["strength"],
         "strength_detail": detail,
+        "yongsin": raw.get("yongsin"),
         "strength_groups": [
             {
                 "label": label,

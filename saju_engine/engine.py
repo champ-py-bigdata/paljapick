@@ -60,12 +60,12 @@ class SajuConfig:
     time_correction: Literal["kr_30min", "none", "longitude", "true_solar"] = "kr_30min"
     day_boundary: Literal["jasi_23", "yajasi_split", "midnight"] = "jasi_23"
     strength_method: Literal["weighted", "three_criteria"] = "weighted"
-    element_count: Literal["simple", "hidden_weighted"] = "simple"
+    element_count: Literal["simple", "hidden_weighted"] = "hidden_weighted"  # 1.2.0부터 지장간 가중이 기본
     twelve_stages: Literal["yang_saeng_eum_sa", "eum_yang_dong_saeng"] = "yang_saeng_eum_sa"
     birth_longitude: float | None = None  # longitude·true_solar일 때만 (서울 126.98)
     # 오행 해석 보정 (4.3, 팔자픽 기준). 네 기둥은 바꾸지 않고 오행 비율만 바꾼다.
     hap_transform: bool = False  # 합에 따른 오행 변화
-    johu_gungseong: bool = False  # 조후·궁성
+    johu_gungseong: bool = True  # 조후·궁성 (1.2.0부터 기본으로 켬)
 
     def hash(self) -> str:
         raw = json.dumps(asdict(self), sort_keys=True)
@@ -161,6 +161,20 @@ class Relation:
     element: str | None = None
 
 
+@dataclass(frozen=True)
+class Yongsin:
+    """용신·희신 (팔자픽 기준: 억부 우선 + 조후 확인, design.md 4.1)."""
+
+    yongsin: str  # 오행 (목화토금수)
+    huisin: str
+    yongsin_god: str  # 일간 기준 묶음 (비겁·식상·재성·관성·인성)
+    huisin_god: str
+    method: str  # 억부 | 조후
+    reason: str
+    johu: str | None = None  # 계절상 필요한 오행 (여름 수, 겨울 화). 봄·가을은 None
+    johu_agrees: bool | None = None  # 용신·희신에 조후 오행이 들어 있는지
+
+
 @dataclass
 class SajuFacts:
     year: Pillar
@@ -185,6 +199,7 @@ class SajuFacts:
     birth_utc: datetime | None
     config: SajuConfig
     caveats: list[str] = field(default_factory=list)
+    yongsin: Yongsin | None = None
     jasi_alternative: SajuFacts | None = None
     engine_version: str = ENGINE_VERSION
 
@@ -362,8 +377,8 @@ def hap_transforms(pillars: dict[str, Pillar | None]) -> list[tuple[str, str, st
 def element_ratio(
     pillars: dict[str, Pillar | None], method: str, cfg: SajuConfig | None = None
 ) -> tuple[dict[str, float], list[str]]:
-    """오행 비율과 적용한 보정 설명."""
-    cfg = cfg or SajuConfig()
+    """오행 비율과 적용한 보정 설명. cfg가 없으면 해석 보정 없이 센다 (보정 전 비율 · 명식표 토글용)."""
+    cfg = cfg or SajuConfig(hap_transform=False, johu_gungseong=False)
     notes: list[str] = []
     changed: dict[tuple[str, str], str] = {}
     if cfg.hap_transform:
@@ -513,6 +528,54 @@ def strength(
     return verdict, detail
 
 
+# ── 4-1. 용신·희신 ───────────────────────────────────────────────────
+GROUPS = ("비겁", "식상", "재성", "관성", "인성")
+JOHU_NEED = {"여름": "수", "겨울": "화"}  # 더운 달엔 물, 추운 달엔 불
+
+
+def group_elements(dm: str) -> dict[str, str]:
+    """일간 기준 다섯 묶음의 오행."""
+    me = T.STEM_ELEMENT[dm]
+    i = T.ELEMENTS.index(me)
+    return {g: T.ELEMENTS[(i + k) % 5] for g, k in zip(GROUPS, (0, 1, 2, 3, 4), strict=True)}
+
+
+def yongsin(dm: str, elements: dict[str, float], verdict: str, month_branch: str) -> Yongsin:
+    """억부: 신약이면 일간을 가장 세게 누르는 묶음을 상대할 오행, 신강이면 넘치는 힘을 덜 오행. 중화면 조후, 아니면 가장 적은 오행."""
+    ge = group_elements(dm)
+    share = {g: elements.get(e, 0.0) for g, e in ge.items()}
+    season = SEASON_OF[month_branch]
+    need = JOHU_NEED.get(season)
+    if verdict == "신약":
+        top = max(("재성", "관성", "식상"), key=lambda g: share[g])
+        if top == "재성":
+            yg, hg, why = "비겁", "인성", "재성이 많아 신약하니 비겁으로 재를 나누고 인성으로 받친다"
+        elif top == "관성":
+            yg, hg, why = "인성", "비겁", "관성이 많아 신약하니 인성으로 관을 받아 나를 생한다"
+        else:
+            yg, hg, why = "인성", "비겁", "식상이 많아 기운이 새니 인성으로 식상을 누르고 나를 생한다"
+        method = "억부"
+    elif verdict == "신강":
+        if share["인성"] > share["비겁"]:
+            yg, hg, why = "재성", "식상", "인성이 많아 신강하니 재성으로 인성을 덜어 낸다"
+        elif share["관성"] > 0:
+            yg, hg, why = "관성", "재성", "비겁이 많아 신강하니 관성으로 다스린다"
+        else:
+            yg, hg, why = "식상", "재성", "비겁이 많아 신강한데 관성이 없으니 식상으로 힘을 빼 쓴다"
+        method = "억부"
+    else:
+        if need:
+            el = need
+            method, why = "조후", f"중화라 억부로 정하지 않고 {season} 출생의 조후({el})를 쓴다"
+        else:
+            el = min(T.ELEMENTS, key=lambda e: (elements.get(e, 0.0), T.ELEMENTS.index(e)))
+            method, why = "억부", f"중화라 가장 적은 오행({el})을 보탠다"
+        yg = next(g for g, e in ge.items() if e == el)
+        hg = next(g for g, e in ge.items() if T.generates(e, el))
+    agrees = None if need is None else need in (ge[yg], ge[hg])
+    return Yongsin(ge[yg], ge[hg], yg, hg, method, why, need, agrees)
+
+
 # ── 5. 대운 ──────────────────────────────────────────────────────────
 def _add_years(d: datetime, years: float) -> datetime:
     return d + timedelta(days=years * 365.2425)
@@ -629,6 +692,7 @@ def compute(birth: BirthInput, config: SajuConfig | None = None, *, _with_alt: b
         birth_utc=birth_utc,
         config=cfg,
         caveats=caveats,
+        yongsin=yongsin(dm, elements, verdict, month.branch),
     )
 
     # 자시 설정에 따라 일주가 달라지는 출생자: 다른 설정의 결과를 함께

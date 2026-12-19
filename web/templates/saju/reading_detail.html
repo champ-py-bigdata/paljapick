@@ -285,6 +285,12 @@
           </li>
         {% endfor %}
       </ul>
+      {% if yongsin %}
+        <p class="strength__yongsin">
+          <strong>용신</strong> {{ yongsin.yongsin }}({{ yongsin.yongsin_god }}) · <strong>희신</strong> {{ yongsin.huisin }}({{ yongsin.huisin_god }})
+          <span class="field__help">{{ yongsin.method }}: {{ yongsin.reason }}.{% if yongsin.johu %} 조후로는 {{ yongsin.johu }}가 필요해요{% if yongsin.johu_agrees %} (같은 방향){% else %} (억부와 다른 방향){% endif %}.{% endif %}</span>
+        </p>
+      {% endif %}
     </div>
   </section>
 

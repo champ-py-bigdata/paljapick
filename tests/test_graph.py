@@ -79,7 +79,7 @@ def test_saju_analyst_reads_reading_and_caveats(user, reading):
     assert out["saju"].reading_id == reading.id
     assert "시주 미상" in out["caveats"]  # fixture에는 태어난 시간이 없다
     assert out["luck"].seun and out["saju"].is_stub is False
-    assert out["saju"].config_line == "30분 보정 · 자시부터 다음 날"
+    assert out["saju"].config_line == "30분 보정 · 자시부터 다음 날 · 조후·궁성"
     assert out["answer"]  # CONSULT_MOCK 고정 답변
 
 

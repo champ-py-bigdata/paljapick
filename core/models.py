@@ -88,10 +88,10 @@ class SajuReading(models.Model):
     is_leap_month = models.BooleanField("윤달", default=False)
     # 계산 설정: 야자시/조자시 적용 (기본 꺼짐 = 자시부터 다음 날). design.md 4.1
     yajasi_split = models.BooleanField("야자시/조자시 적용", default=False)
-    # 고급 계산 설정 (design.md 4.3, 2026-12-12). 기본은 모두 꺼짐
+    # 고급 계산 설정 (design.md 4.3, 2026-12-12). 조후·궁성만 기본으로 켬 (2026-12-20, 엔진 1.2.0)
     true_solar = models.BooleanField("시태양시 적용", default=False)
     hap_transform = models.BooleanField("합에 따른 오행 변화", default=False)
-    johu_gungseong = models.BooleanField("조후·궁성 해석", default=False)
+    johu_gungseong = models.BooleanField("조후·궁성 해석", default=True)
     relation = models.CharField(max_length=10, choices=RELATION_CHOICES, blank=True, default="")
     # 함께 볼 사람의 출생 정보 사용 동의 시각 (본인 사주는 비움)
     consent_at = models.DateTimeField(null=True, blank=True)
