@@ -7,8 +7,8 @@ tags: [자존심, 독립심, 주체성, 고집, 동료, 형제, 친구, 경쟁, 
 aliases: [비견성, 비겁]
 related: [tengod-geopjae, strength-overview]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 비견은 내 일간과 오행도 같고 음양도 같은 글자다. 말 그대로 "어깨를 나란히 하는 사람"으로, 나와 비슷한 힘을 가진 동료·형제·친구를 뜻하고, 성향으로는 스스로 서려는 독립심과 주체성을 나타낸다. 겁재와 함께 비겁이라고 묶어 부른다.

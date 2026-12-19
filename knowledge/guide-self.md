@@ -7,8 +7,8 @@ tags: [성격, 자아, 정체성, 장점, 단점, 기질, 나다움, 자기이�
 aliases: [성격분석, 자기이해]
 related: [strength-overview, tengod-bigyeon, tengod-pyeonin, element-mok]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 성격·자아성찰 상담은 사주로 사람을 한 단어로 규정하는 것이 아니라, 타고난 기질의 결을 언어로 정리해 "나는 왜 이렇게 반응할까"를 이해하고 강점을 살리는 방법을 찾도록 돕는 일이다.

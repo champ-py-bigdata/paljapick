@@ -7,8 +7,8 @@ tags: [규칙, 책임감, 명예, 직장, 승진, 공무원, 조직, 신뢰, 질
 aliases: [정관성, 관성]
 related: [tengod-pyeongwan, tengod-sanggwan, guide-career]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 정관은 내 일간을 이기는 오행 가운데 음양이 다른 글자다. 나를 바르게 다스리는 질서와 규칙, 사회적 신뢰와 명예, 직장과 직위를 뜻한다. 편관보다 부드럽고 합리적인 통제로 본다. 편관과 함께 관성이라고 묶는다.

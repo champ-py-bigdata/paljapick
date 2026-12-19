@@ -7,8 +7,8 @@ tags: [말솜씨, 직설, 반항, 비판, 창의성, 예술, 언변, 윗사람, 
 aliases: [상관성, 식상]
 related: [tengod-siksin, tengod-jeonggwan, guide-career]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 상관은 내 일간이 생해 주는 오행 가운데 음양이 다른 글자다. 이름은 "관(官)을 상하게 한다"는 뜻으로, 정해진 규칙과 권위에 질문을 던지는 힘, 날카로운 표현력과 창의성을 나타낸다. 식신과 함께 식상이라고 묶는다.

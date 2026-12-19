@@ -7,8 +7,8 @@ tags: [지지충, 육충, 충, 자오충, 축미충, 인신충, 묘유충, 진�
 aliases: [충살]
 related: [relation-cheongan-chung, relation-jiji-hap, luck-seun]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 지지충은 열두 지지 가운데 정반대 자리에 있는 두 글자가 부딪히는 관계다. 자오(子午), 축미(丑未), 인신(寅申), 묘유(卯酉), 진술(辰戌), 사해(巳亥)의 여섯 쌍이 있어 육충이라고도 한다. 생활 환경의 변동, 이동, 관계의 변화로 읽는다.

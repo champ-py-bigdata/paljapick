@@ -48,51 +48,51 @@ CI도 같은 검사를 돌린다. 형식이 틀린 문서가 있으면 PR이 통
 
 ## 쓸 문서 목록 (M2까지 핵심 31개)
 
-**31개 모두 LLM 초안이 있다 (2026-12-13, `reviewed: false`).** 직접 읽고 고친 뒤 머리말을 `reviewed: true`로 바꾸고 여기서 `[x]`로 표시한다. 검수한 문서만 운영 검색에 들어간다. 순서는 위에서부터 권장한다 (상담에 가장 자주 쓰이는 것부터).
+**31개 모두 LLM 초안을 직접 읽고 고쳐 검수했다 (2026-12-20, `reviewed: true`).** 새 문서는 직접 읽고 고친 뒤 머리말을 `reviewed: true`로 바꾸고 여기서 `[x]`로 표시한다. 검수한 문서만 운영 검색에 들어간다. 순서는 위에서부터 권장한다 (상담에 가장 자주 쓰이는 것부터).
 
 검수할 때 볼 것: 명리 내용이 맞는지(합·충 짝, 오행 대응, 팔자픽 신강·신약 기준), 단정·겁주는 말이 없는지, 내 말투로 읽히는지. `tags`는 사용자가 실제로 쓸 말로 고치되, `evals/retrieval.yaml` 질문에 맞추려고 고치지 않는다.
 
 **십성 10** (`type: ten_god`)
-- [ ] `tengod-bigyeon` 비견(比肩)
-- [ ] `tengod-geopjae` 겁재(劫財)
-- [ ] `tengod-siksin` 식신(食神)
-- [ ] `tengod-sanggwan` 상관(傷官)
-- [ ] `tengod-pyeonjae` 편재(偏財)
-- [ ] `tengod-jeongjae` 정재(正財)
-- [ ] `tengod-pyeongwan` 편관(偏官)
-- [ ] `tengod-jeonggwan` 정관(正官)
-- [ ] `tengod-pyeonin` 편인(偏印)
-- [ ] `tengod-jeongin` 정인(正印)
+- [x] `tengod-bigyeon` 비견(比肩)
+- [x] `tengod-geopjae` 겁재(劫財)
+- [x] `tengod-siksin` 식신(食神)
+- [x] `tengod-sanggwan` 상관(傷官)
+- [x] `tengod-pyeonjae` 편재(偏財)
+- [x] `tengod-jeongjae` 정재(正財)
+- [x] `tengod-pyeongwan` 편관(偏官)
+- [x] `tengod-jeonggwan` 정관(正官)
+- [x] `tengod-pyeonin` 편인(偏印)
+- [x] `tengod-jeongin` 정인(正印)
 
 **오행 5** (`type: element`)
-- [ ] `element-mok` 목(木)
-- [ ] `element-hwa` 화(火)
-- [ ] `element-to` 토(土)
-- [ ] `element-geum` 금(金)
-- [ ] `element-su` 수(水)
+- [x] `element-mok` 목(木)
+- [x] `element-hwa` 화(火)
+- [x] `element-to` 토(土)
+- [x] `element-geum` 금(金)
+- [x] `element-su` 수(水)
 
 **신강·신약 1** (`type: strength`)
-- [ ] `strength-overview` 신강·신약 읽는 법 (팔자픽 기준: 득령·득지·득세)
+- [x] `strength-overview` 신강·신약 읽는 법 (팔자픽 기준: 득령·득지·득세)
 
 **합·충 4** (`type: relation`)
-- [ ] `relation-cheongan-hap` 천간합
-- [ ] `relation-jiji-hap` 지지합 (육합·삼합·방합)
-- [ ] `relation-cheongan-chung` 천간충
-- [ ] `relation-jiji-chung` 지지충
+- [x] `relation-cheongan-hap` 천간합
+- [x] `relation-jiji-hap` 지지합 (육합·삼합·방합)
+- [x] `relation-cheongan-chung` 천간충
+- [x] `relation-jiji-chung` 지지충
 
 **대운·세운 2** (`type: luck`)
-- [ ] `luck-daeun` 대운 읽는 법
-- [ ] `luck-seun` 세운 읽는 법
+- [x] `luck-daeun` 대운 읽는 법
+- [x] `luck-seun` 세운 읽는 법
 
 **카테고리 가이드 8** (`type: guide`, 사주풀이 제외)
-- [ ] `guide-love` 연애/인간관계
-- [ ] `guide-money` 금전/재물
-- [ ] `guide-career` 진로/학업
-- [ ] `guide-health` 건강/생활습관
-- [ ] `guide-self` 성격/자아성찰
-- [ ] `guide-mind` 심리/감정관리
-- [ ] `guide-future` 미래예측
-- [ ] `guide-decide` 결정도우미
+- [x] `guide-love` 연애/인간관계
+- [x] `guide-money` 금전/재물
+- [x] `guide-career` 진로/학업
+- [x] `guide-health` 건강/생활습관
+- [x] `guide-self` 성격/자아성찰
+- [x] `guide-mind` 심리/감정관리
+- [x] `guide-future` 미래예측
+- [x] `guide-decide` 결정도우미
 
 **궁합 1** (`type: compat`, F8)
-- [ ] `compat-overview` 두 사람의 사주를 함께 읽는 법 (일간 관계·합충, 오행 보완, 서로의 십성)
+- [x] `compat-overview` 두 사람의 사주를 함께 읽는 법 (일간 관계·합충, 오행 보완, 서로의 십성)

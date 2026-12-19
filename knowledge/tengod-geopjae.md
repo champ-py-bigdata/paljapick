@@ -7,8 +7,8 @@ tags: [경쟁심, 승부욕, 돈거래, 보증, 손재, 배신, 동업, 형제, 
 aliases: [겁재성, 비겁]
 related: [tengod-bigyeon, tengod-jeongjae, guide-money]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 겁재는 내 일간과 오행은 같지만 음양이 다른 글자다. 이름의 뜻은 "재물을 빼앗는다"로, 나와 같은 몫을 노리는 경쟁자나 내 것을 나눠 가져가는 사람을 상징한다. 성향으로는 강한 승부욕과 과감한 실행력을 나타낸다.

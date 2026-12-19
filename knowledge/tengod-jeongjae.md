@@ -7,8 +7,8 @@ tags: [월급, 저축, 고정수입, 안정, 성실, 절약, 가계부, 재테�
 aliases: [정재성, 재성]
 related: [tengod-pyeonjae, tengod-geopjae, guide-money]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 정재는 내 일간이 이기는 오행 가운데 음양이 다른 글자다. 내가 일한 만큼 정직하게 들어오는 재물, 곧 월급·고정 수입·저축처럼 차곡차곡 쌓이는 돈을 뜻한다. 편재와 함께 재성이라고 묶는다.

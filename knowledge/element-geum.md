@@ -7,8 +7,8 @@ tags: [쇠, 바위, 가을, 결단력, 원칙, 정의, 결실, 냉철함, 폐, �
 aliases: [금기운, 쇠기운]
 related: [element-to, element-su, element-mok]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 금은 오행 가운데 쇠와 바위의 기운으로, 단단하게 거두고 잘라 내는 결단과 결실을 뜻한다. 계절로는 가을, 방향으로는 서쪽이고, 천간의 경(庚)·신(辛), 지지의 신(申)·유(酉)가 금이다. 금은 수를 생하고(금생수), 목을 이긴다(금극목).

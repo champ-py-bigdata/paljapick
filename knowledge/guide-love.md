@@ -7,8 +7,8 @@ tags: [연애, 썸, 짝사랑, 재회, 결혼, 이별, 인연, 인간관계, 친
 aliases: [연애운, 애정운, 관계운]
 related: [compat-overview, tengod-jeongjae, tengod-jeonggwan, relation-jiji-hap]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 연애·인간관계 상담은 사주로 "이 사람과 될까"를 맞히는 것이 아니라, 내가 관계를 맺는 방식과 지금 시기의 흐름을 읽어 더 나은 선택과 대화를 돕는 일이다. 상대의 사주가 없으면 내 사주만으로 이야기하고, 상대를 단정하지 않는다.

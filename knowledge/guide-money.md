@@ -7,8 +7,8 @@ tags: [재물운, 금전운, 돈, 저축, 투자, 부업, 빚, 대출, 지출, �
 aliases: [재물운, 금전운]
 related: [tengod-pyeonjae, tengod-jeongjae, tengod-geopjae, strength-overview]
 sources: []
-reviewed: false
-updated: 2026-12-13
+reviewed: true
+updated: 2026-12-20
 ---
 ## 한 줄 정의
 금전·재물 상담은 사주로 "얼마를 벌까"를 맞히는 것이 아니라, 내가 돈을 벌고 쓰고 지키는 방식과 지금 시기의 흐름을 읽어 현실적인 돈 관리 습관을 함께 찾는 일이다.
