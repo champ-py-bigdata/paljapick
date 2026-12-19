@@ -9,7 +9,7 @@ import pytest
 
 from saju_engine import BirthInput, SajuConfig, compute, seun, wolun
 from saju_engine import tables as T
-from saju_engine.engine import branch_root, commander_stem, day_index, strength_level, to_solar
+from saju_engine.engine import branch_root, commander_stem, day_index, joseup, strength_level, to_solar
 from saju_engine.golden import case_input, pillars_of
 from saju_engine.terms import TERM_NAMES, term_utc
 
@@ -345,7 +345,7 @@ def test_default_counts_hidden_stems_and_johu():
     f = compute(birth("2006-07-02", "13:14"))  # 丙戌 甲午 壬辰 丙午, 여름생
     assert f.config.element_count == "hidden_weighted" and f.config.johu_gungseong
     assert f.elements == {"목": 13.0, "화": 52.0, "토": 21.0, "금": 3.0, "수": 11.0}
-    assert "조후: 여름 출생 → 화 +1" in f.element_notes
+    assert "조후: 여름 출생 → 화 +1 (戌 조토가 더위를 더함, 辰 습토가 더위를 식힘)" in f.element_notes
 
 
 def test_invalid_lunar_date():
@@ -473,3 +473,37 @@ def test_month_partial_root():
     # 辰 = 乙(여기) · 癸(중기) · 戊(정기)
     assert branch_root("甲", "辰")[0] == 0.5  # 癸水가 甲木을 생한다 (중기)
     assert branch_root("丙", "辰")[0] == 0.3  # 乙木이 丙火를 생한다 (여기)
+
+
+# ── 조습 (1.3.0): 토 지지의 조토·습토는 조후에만 반영 ─────────────────
+@pytest.mark.parametrize(
+    "date_, time_, delta, notes",
+    [
+        ("2006-07-02", "13:14", 0.0, ["戌 조토가 더위를 더함", "辰 습토가 더위를 식힘"]),  # 여름, 서로 상쇄
+        ("1990-07-25", "12:00", 0.5, ["未 조토가 더위를 더함"]),  # 癸未 庚午 辛卯 甲午
+        ("1985-11-20", "12:00", 0.5, ["丑 습토가 추위를 더함"]),  # 丁亥 乙丑 癸亥 戊午, 겨울
+        ("2000-01-01", "12:00", 0.0, []),  # 겨울이지만 토 지지 없음
+        ("1990-04-15", "12:00", 0.0, []),  # 봄은 보지 않음
+    ],
+)
+def test_joseup(date_, time_, delta, notes):
+    f = compute(birth(date_, time_))
+    pillars = {"year": f.year, "month": f.month, "day": f.day, "hour": f.hour}
+    assert joseup(pillars) == (delta, notes)
+    assert f.yongsin.joseup == notes
+
+
+def test_joseup_changes_only_johu_points():
+    f = compute(birth("1990-07-25", "12:00"))  # 여름생 + 未 조토 → 화 +1.5
+    assert "조후: 여름 출생 → 화 +1.5 (未 조토가 더위를 더함)" in f.element_notes
+    off = compute(birth("1990-07-25", "12:00"), SajuConfig(johu_gungseong=False))
+    assert not any(n.startswith("조후") for n in off.element_notes)
+    assert off.yongsin.joseup == ["未 조토가 더위를 더함"]  # 상담 근거는 보정 설정과 상관없이 보여 준다
+    assert f.strength_detail.total == off.strength_detail.total  # 신강·신약 점수는 그대로
+
+
+def test_joseup_wet_earth_cools_summer():
+    f = compute(birth("2006-07-02", "13:14"))
+    # 戌(조토)과 辰(습토)이 상쇄돼 비율은 1.2.0과 같다
+    assert f.elements == {"목": 13.0, "화": 52.0, "토": 21.0, "금": 3.0, "수": 11.0}
+    assert f.strength_detail.total == 10.5 and f.yongsin.yongsin == "수"

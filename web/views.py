@@ -875,6 +875,7 @@ def calc_rules(request):
             "root_weight": E.ROOT_WEIGHT,
             "month_weight": E.GUNGSEONG_MONTH_WEIGHT,
             "johu_points": E.JOHU_POINTS,
+            "joseup_points": E.JOSEUP_POINTS,
             "engine_version": E.ENGINE_VERSION,
         },
     )
