@@ -498,8 +498,19 @@ def strength(
     items = []
     for key, label, char, element, note in spots:
         mx = STRENGTH_POINTS[key]
-        if key == "month_branch" or key.endswith("_stem"):
+        if key.endswith("_stem"):
             share = 1.0 if _helps(dm, element) else 0.0
+        elif key == "month_branch":
+            # 득령 (1.2.0): 사령이 도우면 만점, 아니면 월지 자체의 뿌리(본기 1 · 중기 0.5 · 여기 0.3)만큼
+            if _helps(dm, element):
+                share = 1.0
+            else:
+                share, root_note = branch_root(dm, char)
+                if share:
+                    root_note = (
+                        root_note or f"월지 본기 {T.main_stem(char)}{T.ELEMENT_HANJA[T.BRANCH_ELEMENT[char]]}"
+                    )
+                    note = f"{note} · {root_note}"
         else:
             share, note = branch_root(dm, char)
         items.append(StrengthItem(key, label, char, share > 0, round(mx * share, 1), mx, note))
@@ -508,9 +519,10 @@ def strength(
     total = round(raw * 100 / full, 1)
     se_items = [i for i in items if i.label == "득세"]
     deukse = sum(i.points for i in se_items) * 2 >= sum(i.max_points for i in se_items)
+    deukryeong = items[0].points * 2 >= items[0].max_points  # 사령, 또는 월지 본기·중기 뿌리면 득령
     deukji = items[1].points * 2 >= items[1].max_points  # 본기나 중기 뿌리면 득지
     if method == "three_criteria":
-        verdict = "신강" if sum([items[0].helps, deukji, deukse]) >= 2 else "신약"
+        verdict = "신강" if sum([deukryeong, deukji, deukse]) >= 2 else "신약"
         level = verdict
     else:
         verdict = "신강" if total >= STRONG_AT else "신약" if total <= WEAK_AT else "중화"
@@ -518,7 +530,7 @@ def strength(
     detail = StrengthDetail(
         items=items,
         total=total,
-        deukryeong=items[0].helps,
+        deukryeong=deukryeong,
         deukji=deukji,
         deukse=deukse,
         commander=cmd,

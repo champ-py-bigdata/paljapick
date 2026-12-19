@@ -456,3 +456,20 @@ def test_yongsin_balanced_uses_johu_or_weakest():
     assert (summer.method, summer.yongsin) == ("조후", "수")
     spring = yongsin("甲", {"목": 30, "화": 30, "토": 20, "금": 5, "수": 15}, "중화", "卯")
     assert spring.yongsin == "금" and spring.huisin == "토"
+
+
+def test_month_root_counts_when_commander_does_not_help():
+    # 乙丑 丁亥 癸亥 乙卯: 亥월 초순이라 사령은 甲木(중기)이지만 월지 본기 壬水가 癸水를 돕는다
+    f = compute(birth("1985-11-20", "06:30"))
+    m = f.strength_detail.items[0]
+    assert f.strength_detail.commander == "甲" and m.points == 30.0
+    assert "월지 본기 壬水" in m.note and f.strength_detail.deukryeong
+    assert f.strength == "중화" and f.strength_detail.total == 50.0
+
+
+def test_month_partial_root():
+    from saju_engine.engine import branch_root
+
+    # 辰 = 乙(여기) · 癸(중기) · 戊(정기)
+    assert branch_root("甲", "辰")[0] == 0.5  # 癸水가 甲木을 생한다 (중기)
+    assert branch_root("丙", "辰")[0] == 0.3  # 乙木이 丙火를 생한다 (여기)

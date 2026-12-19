@@ -23,7 +23,7 @@
     <h2 class="panel__title">신강·신약</h2>
     <p>일간을 돕는 글자(비겁·인성)가 있는 자리의 점수를 더해요.</p>
     <ul>
-      <li><strong>득령 (월지) {{ points.month_branch }}점:</strong> 절입 뒤 지난 날수로 그 달을 맡은 천간(사령)을 정하고, 그 천간이 일간을 돕는지 봐요.</li>
+      <li><strong>득령 (월지) {{ points.month_branch }}점:</strong> 절입 뒤 지난 날수로 그 달을 맡은 천간(사령)을 정하고, 그 천간이 일간을 돕는지 봐요. 사령이 돕지 않아도 월지에 뿌리가 있으면 아래 지지 뿌리 규칙만큼 줘요. 15점 이상이면 득령이에요.</li>
       <li><strong>득지 (일지) {{ points.day_branch }}점:</strong> 절반 이상 얻으면 득지예요.</li>
       <li><strong>득세 (나머지):</strong> 연간·월간·시간 각 {{ points.year_stem }}점, 연지 {{ points.year_branch }}점, 시지 {{ points.hour_branch }}점</li>
       <li><strong>지지 뿌리:</strong> 월지를 뺀 지지는 본기가 일간을 도우면 만점, 아니면 지장간 가운데 돕는 글자의 자리만큼 줘요. 중기 ×{{ root_weight.중기 }}, 여기 ×{{ root_weight.여기 }}이고, 여럿이면 가장 큰 것 하나만 세요.</li>
