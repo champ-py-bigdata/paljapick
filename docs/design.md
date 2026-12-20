@@ -608,7 +608,6 @@ paljapick/                    # 새 레포
    ```markdown
    ## 기여
    ### 팀 프로젝트 (v1.0 까지)
-   - 원본 레포: y5dmc-3x7tf/paljapick-team2
    - 팀원: (이름 / GitHub 계정 / 담당) …
    ### 멀티 에이전트 + RAG 고도화 (v1.0 이후)
    - (본인 이름 / GitHub 계정) — 사주 엔진, RAG, 에이전트 그래프, 스트리밍, 평가
