@@ -111,7 +111,7 @@
 
 | 이름 | 역할 |
 |:---|:---|
-| [**김도환**](https://github.com/y5dmc-3x7tf) | 팀원 |
+| [**김도환**](https://github.com/y5dmc-3x7tf) | 팀장 |
 | [**안세훈**](https://github.com/ansehun11) | 팀원 |
 | [**이윤중**](https://github.com/idbswnd1000) | 팀원 |
 | [**장수연**](https://github.com/syeonris72) | 팀원 |
