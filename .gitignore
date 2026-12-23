@@ -68,3 +68,5 @@ body_*.json
 msgs.json
 end_headers.txt
 end.json
+# 비교 실험 1 모의 실행 결과 (evals.experiment1 --mock, 커밋하지 않음)
+/evals/results/mock/
