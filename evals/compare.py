@@ -81,6 +81,11 @@ def warnings(base: dict, new: dict) -> list[str]:
         out.append("첫 번째 파일이 `--baseline` 결과가 아닙니다")
     if "rules" in (base["meta"].get("mode", "") + new["meta"].get("mode", "")):
         out.append("규칙 모드(LLM 없음) 결과입니다. 동작 확인용이라 수치에 의미가 없습니다")
+    if "mock" in (base["meta"].get("mode", "") + new["meta"].get("mode", "")):
+        out.append(
+            "모의 모델 결과입니다 (`evals.experiment1 --mock`). 호출 수와 프롬프트 크기만 실제와 같고, "
+            "답변 품질 지표와 지연에는 의미가 없습니다"
+        )
     return out
 
 
