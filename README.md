@@ -615,7 +615,7 @@ paljapick/
 ├── agents/         ★ LangGraph 그래프 · 노드 · 프롬프트(YAML) · 검증 규칙
 ├── rag/            임베딩 · pgvector 저장소 · 하이브리드 검색 · 색인
 ├── llm/            LLM 게이트웨이 (모든 호출의 단일 진입점)
-├── knowledge/      직접 작성한 명리 지식 문서 (마크다운)
+├── knowledge/      LLM 초안을 직접 검수한 명리 지식 문서 (마크다운)
 ├── evals/          평가셋 (YAML) · 실행 스크립트 · 결과
 ├── tests/          pytest · 골든셋 · 천문연 자료
 └── docs/           설계 문서
